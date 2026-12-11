@@ -1,17 +1,28 @@
 'use client';
 
-import { use, useState } from 'react';
+import { Suspense, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ContractService } from '@/lib/api/contract';
 import { extractApiError } from '@/lib/api/result-codes';
 
-interface Params {
-  id: string;
+export default function ContractRenewPage() {
+  return (
+    <Suspense fallback={null}>
+      <PageById />
+    </Suspense>
+  );
 }
 
-export default function ContractRenewPage({ params }: { params: Promise<Params> }) {
-  const { id } = use(params);
+function PageById() {
+  const id = useSearchParams().get('id');
+  if (!id?.trim()) {
+    return <p role="alert" className="p-6">상세 정보를 열려면 ID가 필요합니다.</p>;
+  }
+  return <PageContent key={id} id={id} />;
+}
+
+function PageContent({ id }: { id: string }) {
   const router = useRouter();
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -21,7 +32,7 @@ export default function ContractRenewPage({ params }: { params: Promise<Params> 
     setError('');
     try {
       const created = await ContractService.renew(id);
-      router.replace(`/contract/${created.id}`);
+      router.replace(`/contract/detail?id=${encodeURIComponent(created.id)}`);
     } catch (e) {
       setError(extractApiError(e, '갱신에 실패했습니다.'));
     } finally {
@@ -32,7 +43,7 @@ export default function ContractRenewPage({ params }: { params: Promise<Params> 
   return (
     <div className="mx-auto max-w-xl px-6 py-12">
       <div className="mb-4">
-        <Link href={`/contract/${id}`} className="text-xs text-brand-gray-500 hover:underline">
+        <Link href={`/contract/detail?id=${encodeURIComponent(id)}`} className="text-xs text-brand-gray-500 hover:underline">
           ← 계약 상세
         </Link>
       </div>
@@ -55,7 +66,7 @@ export default function ContractRenewPage({ params }: { params: Promise<Params> 
 
       <div className="mt-6 flex justify-end gap-2">
         <Link
-          href={`/contract/${id}`}
+          href={`/contract/detail?id=${encodeURIComponent(id)}`}
           className="rounded-md border border-brand-gray-300 px-4 py-2 text-sm font-semibold text-brand-gray-700 hover:bg-brand-gray-50"
         >
           취소

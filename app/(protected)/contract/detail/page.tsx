@@ -1,16 +1,28 @@
 'use client';
 
-import { use, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ContractService, type Contract } from '@/lib/api/contract';
 import { extractApiError } from '@/lib/api/result-codes';
 
-interface Params {
-  id: string;
+export default function ContractDetailPage() {
+  return (
+    <Suspense fallback={null}>
+      <PageById />
+    </Suspense>
+  );
 }
 
-export default function ContractDetailPage({ params }: { params: Promise<Params> }) {
-  const { id } = use(params);
+function PageById() {
+  const id = useSearchParams().get('id');
+  if (!id?.trim()) {
+    return <p role="alert" className="p-6">상세 정보를 열려면 ID가 필요합니다.</p>;
+  }
+  return <PageContent key={id} id={id} />;
+}
+
+function PageContent({ id }: { id: string }) {
   const [contract, setContract] = useState<Contract | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -71,7 +83,7 @@ export default function ContractDetailPage({ params }: { params: Promise<Params>
               전자서명 (캔버스 구현 대기)
             </button>
             <Link
-              href={`/contract/${id}/renew`}
+              href={`/contract/renew?id=${encodeURIComponent(id)}`}
               className="rounded-md border border-brand-blue px-4 py-2.5 text-center text-sm font-bold text-brand-blue hover:bg-brand-blue-soft"
             >
               갱신 진행
