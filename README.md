@@ -7,7 +7,7 @@
 - Next.js 16.2.2, React 19, TypeScript
 - Tailwind CSS v4
 - Zustand v5: 인증 상태와 사용자 정보 관리
-- axios: 공통 API 클라이언트, JWT 자동 첨부, 401 토큰 재발급 큐
+- axios: 공통 API 클라이언트, `X-Site` 헤더 첨부, 로그인 만료 처리
 - SWR v2: API 응답 봉투 언래핑용 fetcher
 - react-hook-form, zod: 폼 상태와 검증
 - Sentry for Next.js: DSN 미설정 시 no-op
@@ -79,8 +79,8 @@ npm run gen:api  # 백엔드 OpenAPI 스펙으로 타입 생성
 - 게이트웨이 뒤에는 iam(`8181`), stop(`8182`), reservation(`8183`) 서비스가 있습니다.
 - 공통 응답은 `{ code, message, data }` 형태이며 `code === "00000"`을 성공으로 처리합니다.
 - 페이지 응답은 백엔드의 `{ items, totalCnt, pageRows, pageNum }`을 `toPageResult()`로 프론트엔드 표준 `{ content, page, size, totalElements, totalPages }`로 변환합니다.
-- Access Token은 Zustand 메모리에 보관하고, Refresh Token은 백엔드가 설정한 HttpOnly 쿠키로 관리합니다.
-- 401 응답을 받으면 `POST /api/v1/auth/token/refresh`로 토큰을 갱신한 뒤 원 요청을 재시도합니다.
+- 로그인은 백엔드가 설정한 HttpOnly 세션 쿠키로 유지합니다. 프론트엔드는 토큰을 다루지 않습니다.
+- 응답 코드가 `A0031`일 때만 로그아웃 처리합니다. 다른 401이나 503은 로그인 상태와 무관합니다.
 - `/api/v1/internal/**` 경로는 서비스 간 통신 전용이므로 프론트엔드에서 직접 호출하지 않습니다.
 - 날짜/시간 요청값은 `lib/api/date-serializer.ts`의 공통 serializer를 사용합니다.
 
@@ -121,11 +121,11 @@ public/              정적 에셋
 
 ## 인증 흐름
 
-1. 루트 레이아웃에서 `AuthGate`가 앱 부팅 시 silent refresh를 시도합니다.
-2. 토큰 복원에 성공하면 `MemberService.getMe()`로 현재 사용자를 조회합니다.
+1. 루트 레이아웃에서 `AuthGate`가 앱 부팅 시 `MemberService.getMe()`로 로그인 여부를 확인합니다.
+2. 로그인 상태면 사용자 정보를 저장하고, 아니면 비로그인 상태로 시작합니다.
 3. 보호 페이지는 `ProtectedShell`과 `useRequireAuth()`를 통해 부트스트랩 완료, 로그인 여부, 이메일 인증, 권한을 확인합니다.
-4. API 요청에는 `Authorization: Bearer <accessToken>`이 자동으로 첨부됩니다.
-5. 인증 실패 시 refresh 경로를 제외한 요청은 토큰 갱신 후 재시도됩니다.
+4. API 요청에는 로그인한 사이트를 알리는 `X-Site` 헤더가 자동으로 첨부되고, 세션 쿠키는 브라우저가 보냅니다.
+5. 로그인이 끝나면(`A0031`) 로그아웃 상태가 되어 로그인 화면으로 이동합니다.
 
 ## 참고 문서
 

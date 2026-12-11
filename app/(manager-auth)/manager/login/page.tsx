@@ -13,7 +13,7 @@ import { extractApiError } from '@/lib/api/result-codes';
  * 관리자 사이트 로그인.
  *
  * `(manager)` 레이아웃은 `ManagerShell`(인증 가드)로 감싸져 있어, 로그인 페이지는 별도 route group 에 둔다.
- * 관리자 계정만 로그인할 수 있고(일반 계정은 403), 발급된 토큰만 `/api/v1/admin/**` 를 호출할 수 있다.
+ * 관리자 계정만 로그인할 수 있고(일반 계정은 403), 관리자 로그인으로만 `/api/v1/admin/**` 를 호출할 수 있다.
  */
 const loginSchema = z.object({
   loginId: z.string().min(4, '아이디는 최소 4자 이상이어야 합니다.'),
@@ -25,7 +25,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 function AdminLoginInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const setTokens = useAuthStore((state) => state.setTokens);
+  const startSession = useAuthStore((state) => state.startSession);
   const [serverError, setServerError] = useState('');
 
   const {
@@ -37,8 +37,8 @@ function AdminLoginInner() {
   const onSubmit = async (data: LoginForm) => {
     try {
       setServerError('');
-      const response = await AuthService.adminLogin(data);
-      setTokens(response.accessToken, 'admin');
+      await AuthService.adminLogin(data);
+      startSession('admin');
       const rawNext = searchParams.get('next');
       const next = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/manager';
       router.push(next);

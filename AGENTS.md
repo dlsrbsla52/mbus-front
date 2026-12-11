@@ -15,8 +15,8 @@
 
 - **Next.js 16.2.2** App Router, React 19, TypeScript strict mode
 - **Tailwind CSS v4**: `tailwind.config.js` 없이 `app/globals.css`의 `@theme inline`으로 토큰 정의
-- **Zustand v5**: auth 전역 상태. `persist` 사용 안 함. accessToken은 메모리 보관, 부팅 시 silent refresh로 복원
-- **axios**: `lib/api/client.ts`에 JWT interceptor와 401 자동 재발급 queue
+- **Zustand v5**: auth 전역 상태. `persist` 사용 안 함. 로그인은 백엔드의 HttpOnly 세션 쿠키로 유지하고, 부팅 시 내 정보 조회로 확인
+- **axios**: `lib/api/client.ts`에 `X-Site` 헤더 interceptor와 로그인 만료 처리
 - **SWR v2**: `lib/api/swr.ts`의 `apiFetcher` / `apiKeyFetcher`
 - **react-hook-form v7 + zod v4**: form validation
 - **@sentry/nextjs**: DSN이 비어 있으면 no-op
@@ -42,7 +42,7 @@ npm run test:lint
 
 | 작업 | 먼저 확인할 코드 | 적용 기준 |
 | --- | --- | --- |
-| 토큰 발급·복원 | `store/useAuthStore.ts`, `components/auth/AuthGate.tsx` | 발급된 토큰은 `setTokens`로 저장하고 부팅 시 현재 사이트의 refresh 쿠키로 복원한다. |
+| 로그인·복원 | `store/useAuthStore.ts`, `components/auth/AuthGate.tsx` | 로그인에 성공하면 `startSession`으로 사이트를 기록하고, 부팅 시 내 정보 조회로 로그인 여부를 확인한다. |
 | 일반 예약의 정류소 선택 | `lib/api/stop.ts`, `app/(protected)/reservation/new/page.tsx` | `StopService.list()`로 공개 목록을 조회한다. |
 | 관리자 정류소 관리 | `lib/api/admin/stop.ts`, `app/(manager)/manager/stop/page.tsx` | `AdminStopService.list()`와 `.detail()`을 사용한다. 지도와 단가도 같은 admin 폴더의 서비스를 사용한다. |
 | 정류소 표시와 응답 변환 | `lib/api/stop-model.ts` | 양쪽 화면은 `Stop` 타입과 라벨을 공유하고, 서비스는 `toStop`으로 좌표와 단가를 변환한다. |
@@ -65,9 +65,10 @@ npm run test:lint
 ## 프로젝트 핵심 규칙
 
 - `@/*`는 프로젝트 루트를 가리킨다.
-- accessToken은 `localStorage`나 `sessionStorage`에 저장하지 않는다.
-- refresh token은 HttpOnly cookie를 전제로 한다.
-- 인증 API는 사이트별로 나뉜다(`lib/auth/site.ts`의 `AUTH_PATHS`). 일반 사이트는 `/api/v1/auth/{login,token/refresh,logout}`, 관리자 사이트(`/manager` 경로 또는 `NEXT_PUBLIC_ADMIN_HOST`)는 `/api/v1/auth/admin/{login,token/refresh,logout}`이다. 관리자 계정은 일반 로그인을 할 수 없고, `/api/v1/admin/**`는 관리자 사이트 토큰으로만 호출된다.
+- 로그인은 백엔드의 HttpOnly 세션 쿠키로만 유지한다. 프론트는 토큰을 다루지 않고, `localStorage`나 `sessionStorage`에 로그인 정보를 저장하지 않는다.
+- 모든 요청에 `X-Site: user|admin` 헤더를 보낸다(`lib/api/client.ts`가 붙인다). 백엔드가 어느 로그인 쿠키를 쓸지 정하고 CSRF도 막는다. 없으면 403(`A0032`)이다.
+- **에러 코드가 `A0031`일 때만 로그아웃한다**(`isLoginRequired`). 비밀번호 불일치(401)나 서버 장애(503)로 로그아웃시키지 않는다.
+- 인증 API는 사이트별로 나뉜다(`lib/auth/site.ts`의 `AUTH_PATHS`). 일반 사이트는 `/api/v1/auth/{login,logout}`, 관리자 사이트(`/manager` 경로 또는 `NEXT_PUBLIC_ADMIN_HOST`)는 `/api/v1/auth/admin/{login,logout}`이다. 관리자 계정은 일반 로그인을 할 수 없고, `/api/v1/admin/**`는 관리자 사이트 로그인으로만 호출된다.
 - 관리자 화면에서 서비스 공개 API(`/api/v1/stop/**` 등)를 직접 호출하지 않는다. 필요한 기능은 백엔드 iam의 `/api/v1/admin/**` API를 쓴다.
 - axios client는 cookie 전송을 위해 `withCredentials: true`를 사용한다.
 - API 응답은 `ApiResponse<T> = { code, message, data }` 형태다.
@@ -91,12 +92,11 @@ App Router route group 이름은 URL에 포함되지 않는다.
 ## 인증 흐름
 
 1. `components/auth/AuthGate.tsx`가 root layout에서 mount된다.
-2. 메모리에 `accessToken`이 없으면 `AuthService.refreshFor(currentAuthSite())`로 현재 사이트의 refresh 쿠키를 써서 silent refresh를 시도한다.
-3. refresh 성공 후 `MemberService.getMe()`로 사용자 정보를 로드한다.
+2. `MemberService.getMe()`를 호출한다. 성공하면 현재 사이트(`currentAuthSite()`)에 로그인한 상태로 기록하고, `A0031`이면 로그인하지 않은 상태로 둔다.
+3. 서버 장애처럼 로그인 여부를 알 수 없으면 `userFetchError`를 남긴다. 보호 화면은 로그인 화면으로 보내지 않고 다시 시도 화면을 보여준다.
 4. bootstrap이 끝나면 `isBootstrapped=true`가 된다. route guard는 이 값을 기다린다.
-5. `lib/api/client.ts` request interceptor가 현재 accessToken을 `Authorization: Bearer <token>`으로 붙인다.
-6. response interceptor는 401을 받으면 현재 사이트의 refresh 경로로 token refresh 후 원요청을 재시도한다. refresh 중 들어온 요청은 `failedQueue`에 대기시킨다.
-7. login/register/logout/refresh 계열 요청은 401이어도 refresh를 재시도하지 않는다.
+5. `lib/api/client.ts` request interceptor가 로그인한 사이트를 `X-Site` 헤더로 붙인다. 쿠키는 브라우저가 보낸다.
+6. response interceptor는 `A0031`을 받으면 로그아웃 상태로 바꾼다. route guard가 로그인 화면으로 보낸다.
 
 ## 권한 모델
 

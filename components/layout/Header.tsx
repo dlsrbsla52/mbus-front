@@ -21,12 +21,11 @@ const Header = ({ overlay }: HeaderProps) => {
   const router = useRouter();
 
   const user = useAuthStore((s) => s.user);
-  const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isBootstrapped = useAuthStore((s) => s.isBootstrapped);
   const hasPermission = useAuthStore((s) => s.hasPermission);
   const logout = useAuthStore((s) => s.logout);
 
-  const isLoggedIn = isBootstrapped && isAuthenticated && !!user;
+  const isLoggedIn = isBootstrapped && !!user;
   const canManage = isLoggedIn && hasPermission("MANAGE");
 
   const handleLogout = async () => {

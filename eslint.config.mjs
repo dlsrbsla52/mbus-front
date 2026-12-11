@@ -39,7 +39,7 @@ const eslintConfig = defineConfig([
         paths: [{
           name: "zustand/middleware",
           importNames: ["persist"],
-          message: "인증 상태는 메모리에 보관하세요. 재시작 후 복원은 components/auth/AuthGate.tsx가 담당합니다.",
+          message: "인증 상태는 메모리에만 둡니다. 새로고침 후 복원은 components/auth/AuthGate.tsx가 담당합니다.",
         }],
       }],
     },
