@@ -31,7 +31,7 @@ function ManagerLayout({ children }: { children: React.ReactNode }) {
 
   const onLogout = async () => {
     try {
-      // 토큰을 발급한 사이트의 세션만 정리한다(같은 브라우저의 다른 사이트 세션은 유지).
+      // 지금 로그인한 사이트만 정리한다(같은 브라우저의 다른 사이트 로그인은 유지).
       await AuthService.logoutCurrent();
     } catch {
       /* ignore */

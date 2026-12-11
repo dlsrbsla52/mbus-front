@@ -7,7 +7,8 @@ import { useRequireAuth, type RequireAuthOptions } from '@/hooks/useRequireAuth'
 import { useAuthStore } from '@/store/useAuthStore';
 import { MemberService } from '@/lib/api/member';
 import { AuthService } from '@/lib/api/auth';
-import { authSiteOfPath, loginPathFor, siteOfToken } from '@/lib/auth/site';
+import { describeApiError, isLoginRequired } from '@/lib/api/result-codes';
+import { authSiteOfPath, currentAuthSite, loginPathFor } from '@/lib/auth/site';
 
 // Give each signed-in account its own request cache.
 const sessionQueries = {
@@ -28,7 +29,6 @@ export default function ProtectedShell({
   ...options
 }: ProtectedShellProps) {
   const { isReady, isBootstrapping } = useRequireAuth(options);
-  const accessToken = useAuthStore((s) => s.accessToken);
   const user = useAuthStore((s) => s.user);
   const userFetchError = useAuthStore((s) => s.userFetchError);
 
@@ -36,8 +36,8 @@ export default function ProtectedShell({
     return <SWRConfig key={user?.id} value={sessionQueries}>{children}</SWRConfig>;
   }
 
-  // 사용자 조회 실패 — 토큰은 있는데 user가 없는 상태 → 명시적 재시도 UI
-  if (!isBootstrapping && accessToken && !user && userFetchError) {
+  // 서버 장애로 로그인 여부나 회원 정보를 확인하지 못한 상태 → 명시적 재시도 UI
+  if (!isBootstrapping && !user && userFetchError) {
     return <UserFetchErrorView detail={userFetchError} />;
   }
 
@@ -52,6 +52,7 @@ export default function ProtectedShell({
 function UserFetchErrorView({ detail }: { detail: string }) {
   const router = useRouter();
   const pathSite = authSiteOfPath(usePathname());
+  const startSession = useAuthStore((s) => s.startSession);
   const setUser = useAuthStore((s) => s.setUser);
   const setUserFetchError = useAuthStore((s) => s.setUserFetchError);
   const logout = useAuthStore((s) => s.logout);
@@ -59,29 +60,22 @@ function UserFetchErrorView({ detail }: { detail: string }) {
 
   const onRetry = async () => {
     setRetrying(true);
-    setUserFetchError(null);
     try {
+      const site = useAuthStore.getState().sessionSite ?? currentAuthSite();
       const me = await MemberService.getMe();
+      startSession(site);
       setUser(me);
     } catch (e) {
-      const err = e as {
-        response?: { status?: number; data?: { code?: string; message?: string } };
-        message?: string;
-      };
-      const status = err?.response?.status ?? '?';
-      const code = err?.response?.data?.code ?? '';
-      const msg = err?.response?.data?.message ?? err?.message ?? 'unknown';
-      setUserFetchError(`[${status}${code ? ` ${code}` : ''}] ${msg}`);
+      if (!isLoginRequired(e)) setUserFetchError(describeApiError(e));
     } finally {
       setRetrying(false);
     }
   };
 
   const onLogout = async () => {
-    // 로그아웃 API는 토큰 기준, 이동할 로그인 화면은 현재 영역 기준으로 고른다.
-    const tokenSite = useAuthStore.getState().tokenSite;
+    // 로그아웃 API는 로그인한 사이트 기준, 이동할 로그인 화면은 현재 영역 기준으로 고른다.
     try {
-      await AuthService.logoutFor(siteOfToken(tokenSite));
+      await AuthService.logoutCurrent();
     } catch {
       /* ignore */
     } finally {
@@ -95,8 +89,7 @@ function UserFetchErrorView({ detail }: { detail: string }) {
       <div className="max-w-md rounded-lg border border-danger/30 bg-danger-soft p-6 text-sm text-brand-gray-700">
         <p className="text-base font-bold text-danger">회원 정보를 불러올 수 없습니다.</p>
         <p className="mt-2">
-          로그인 토큰은 있으나 <code className="rounded bg-white px-1 py-0.5 font-mono text-xs">/api/v1/member/me</code> 호출이 실패했습니다.
-          백엔드 iam 서비스 상태 또는 게이트웨이 라우팅을 확인해 주세요.
+          서버에서 로그인 정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.
         </p>
         <pre className="mt-3 overflow-auto rounded bg-white p-2 text-[11px] font-mono text-brand-gray-700">
           {detail}

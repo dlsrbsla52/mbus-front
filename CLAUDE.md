@@ -8,8 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - **Next.js 16.2.2** App Router — **React 19**, TypeScript strict 모드
 - **Tailwind CSS v4** — `tailwind.config.js` 없이 `app/globals.css`의 `@theme inline`으로 토큰 정의
-- **Zustand v5** — 전역 상태 (auth). `persist` 사용 안 함 — accessToken은 메모리 보관, 부팅 시 silent refresh 로 복원
-- **axios** — `lib/api/client.ts`에 JWT 인터셉터 + 401 자동 재발급 큐
+- **Zustand v5** — 전역 상태 (auth). `persist` 사용 안 함 — 로그인은 백엔드의 HttpOnly 세션 쿠키로 유지, 부팅 시 내 정보 조회로 확인
+- **axios** — `lib/api/client.ts`에 `X-Site` 헤더 인터셉터 + 로그인 만료 처리
 - **SWR v2** — `lib/api/swr.ts`의 `apiFetcher` / `apiKeyFetcher` 가 `ApiResponse<T>` 를 자동 언래핑
 - **react-hook-form v7 + zod v4** — 폼 유효성 검사
 - **@sentry/nextjs** — DSN 비어 있으면 자동 no-op
@@ -44,10 +44,9 @@ npm run gen:api  # OpenAPI 타입 재생성 (iam:8181 / stop:8182 / reservation:
 - **페이지 응답**: 백엔드 실제 형태는 `{ items, totalCnt, pageRows, pageNum }` (`BackendPage<T>`).
   `toPageResult()` 가 프론트 `PageResult<T> = { content, page, size, totalElements, totalPages }` 로 변환.
   `page` 는 0-base.
-- **인증 토큰**:
-  - Access Token → 응답 `data.accessToken` (60분, 메모리 보관)
-  - Refresh Token → HttpOnly 쿠키 `refresh_token` (Path=`/api/v1/auth`, 7일)
-  - 재발급 경로는 **`POST /api/v1/auth/token/refresh`** (legacy `/auth/refresh` 가 아님).
+- **로그인**: 백엔드의 HttpOnly 세션 쿠키로 유지한다. 프론트는 토큰을 다루지 않는다.
+  - 모든 요청에 `X-Site: user|admin` 헤더가 필요하다(`lib/api/client.ts`가 붙임). 없으면 403 `A0032`.
+  - 에러 코드가 **`A0031`일 때만** 로그아웃한다. 비밀번호 불일치(401)나 서버 장애(503)는 로그아웃하지 않는다.
 - **CORS**: axios 클라이언트는 `withCredentials: true` (쿠키 자동 전송).
 - **날짜/시간 직렬화**: API 요청 시 raw 문자열 직접 사용 금지. 반드시 `lib/api/date-serializer.ts`의 공통 serializer를 거친다.
   - `LocalDate` 필드 → `toApiLocalDate(str)` → `YYYY-MM-DD`
@@ -68,13 +67,10 @@ App Router. 그룹명은 URL에 포함되지 않음.
 ### 인증 흐름 (중요)
 
 1. **부팅** (`components/auth/AuthGate.tsx`, root layout 에서 마운트):
-   메모리에 `accessToken` 이 없으면 `AuthService.refresh()` 로 silent refresh 시도 →
-   성공 시 `MemberService.getMe()` 로 사용자 로딩 → 실패 시 `logout()`.
-   완료 후 `isBootstrapped=true`. 이 플래그가 라우트 가드 race condition 차단.
-2. **요청 인터셉터** (`lib/api/client.ts`): 모든 요청에 `Authorization: Bearer <token>` 자동 부착.
-3. **응답 인터셉터**: 401 수신 시 토큰 재발급 + 원요청 재시도. 갱신 중 발생한 다른 요청은
-   `failedQueue` 에 대기 후 일괄 재시도. `AUTH_NO_REFRESH_PATHS` (login/register/logout/refresh)
-   는 401 이라도 재발급 시도하지 않음.
+   `MemberService.getMe()` 로 로그인 여부를 확인 → 성공 시 사용자 저장, `A0031` 이면 비로그인,
+   서버 장애면 `userFetchError` 를 남겨 다시 시도 화면 표시. 완료 후 `isBootstrapped=true`. 이 플래그가 라우트 가드 race condition 차단.
+2. **요청 인터셉터** (`lib/api/client.ts`): 로그인한 사이트를 `X-Site` 헤더로 자동 부착. 쿠키는 브라우저가 보냄.
+3. **응답 인터셉터**: `A0031` 수신 시 로그아웃 상태로 전환. 로그인 화면 이동은 클라이언트 가드가 담당.
 4. **클라이언트 가드** (`hooks/useRequireAuth.ts`): `isBootstrapped` 대기 → 미인증이면
    `/login?next=<path>`, 이메일 미인증이면 `/verify-email`, 권한 부족이면 `/403`.
    `ProtectedShell` 이 이 훅을 래핑하여 부팅 중에는 로딩 UI 표시.

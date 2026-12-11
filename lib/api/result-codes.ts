@@ -9,6 +9,9 @@
 export const RESULT_CODES = {
   SUCCESS: '00000',
 
+  // 로그인하지 않았거나 로그인이 끝났다. 비밀번호가 틀린 401 등과 구분하는 유일한 기준이다.
+  AUTH_LOGIN_REQUIRED: 'A0031',
+
   AUTH_INVALID_CREDENTIALS: '00301',
   AUTH_TOKEN_EXPIRED: '00302',
   AUTH_TOKEN_INVALID: '00303',
@@ -74,7 +77,9 @@ interface FieldError {
 }
 
 type AxiosLikeError = {
+  message?: string;
   response?: {
+    status?: number;
     data?: {
       code?: string;
       message?: string;
@@ -82,6 +87,18 @@ type AxiosLikeError = {
       errors?: unknown;
     };
   };
+};
+
+/** 로그인이 필요하거나 로그인이 끝나서 난 에러인지 확인한다. */
+export const isLoginRequired = (e: unknown): boolean =>
+  (e as AxiosLikeError).response?.data?.code === RESULT_CODES.AUTH_LOGIN_REQUIRED;
+
+/** 원인을 찾을 때 볼 수 있게 상태·코드·메시지를 한 줄로 만든다. */
+export const describeApiError = (e: unknown): string => {
+  const { message, response } = e as AxiosLikeError;
+  if (!response) return message ?? 'unknown';
+  const code = response.data?.code;
+  return `[${response.status ?? '?'}${code ? ` ${code}` : ''}] ${response.data?.message || message || 'unknown'}`;
 };
 
 /**

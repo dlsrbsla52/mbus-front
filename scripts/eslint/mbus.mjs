@@ -33,7 +33,7 @@ const noStoredAccessToken = {
     type: "problem",
     schema: [],
     messages: {
-      memory: "accessToken은 store/useAuthStore.ts의 setTokens로 메모리에 보관하세요. 새로고침 복원은 components/auth/AuthGate.tsx가 처리합니다.",
+      memory: "로그인은 백엔드의 HttpOnly 쿠키로만 유지합니다. 토큰을 Web Storage에 저장하지 마세요. 새로고침 복원은 components/auth/AuthGate.tsx가 처리합니다.",
     },
   },
   create(context) {

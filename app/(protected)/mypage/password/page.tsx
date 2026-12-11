@@ -7,6 +7,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { AuthService } from '@/lib/api/auth';
 import { extractApiError } from '@/lib/api/result-codes';
+import { loginPathFor, siteOfSession } from '@/lib/auth/site';
+import { useAuthStore } from '@/store/useAuthStore';
 
 const schema = z
   .object({
@@ -24,12 +26,12 @@ type FormValues = z.infer<typeof schema>;
 export default function ChangePasswordPage() {
   const [serverError, setServerError] = useState('');
   const [done, setDone] = useState(false);
+  const sessionSite = useAuthStore((s) => s.sessionSite);
 
   const {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-    reset,
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
   const onSubmit = async (data: FormValues) => {
@@ -40,11 +42,28 @@ export default function ChangePasswordPage() {
         newPassword: data.newPassword,
       });
       setDone(true);
-      reset();
     } catch (e) {
       setServerError(extractApiError(e, '비밀번호 변경에 실패했습니다.'));
     }
   };
+
+  if (done) {
+    return (
+      <div className="mx-auto max-w-xl px-6 py-12">
+        <div className="rounded-lg border border-success/30 bg-success-soft p-6 text-sm text-success">
+          <p className="text-base font-bold">비밀번호가 변경되었습니다.</p>
+          <p className="mt-2">안전을 위해 모든 기기에서 로그아웃했습니다. 새 비밀번호로 다시 로그인해 주세요.</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => window.location.assign(`${loginPathFor(siteOfSession(sessionSite))}/`)}
+          className="mt-6 w-full rounded-lg bg-brand-black px-4 py-3 text-sm font-bold text-white hover:bg-brand-gray-800"
+        >
+          로그인 화면으로
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-xl px-6 py-12">
@@ -60,11 +79,6 @@ export default function ChangePasswordPage() {
         {serverError && (
           <div className="p-3 bg-danger-soft text-danger text-sm font-bold rounded-lg border border-danger/30">
             {serverError}
-          </div>
-        )}
-        {done && (
-          <div className="p-3 bg-success-soft text-success text-sm font-bold rounded-lg border border-success/30">
-            비밀번호가 변경되었습니다.
           </div>
         )}
         <div>

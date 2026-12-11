@@ -15,7 +15,7 @@ mbus v1 프론트엔드 구현에 필요하지만 **현재 백엔드(iam:8181, s
   { "content": [...], "page": 0, "size": 20, "totalElements": 137, "totalPages": 7 }
   ```
   `page` 는 0-base.
-- **인증**: `Authorization: Bearer <accessToken>` 헤더. 401 시 프론트가 `POST /api/v1/auth/token/refresh` 로 갱신.
+- **인증**: HttpOnly 세션 쿠키 + `X-Site: user|admin` 헤더. 로그인이 필요하면 401 `A0031`.
 - **관리자 권한**: `Member.permissions` 에 `MANAGE` 가 포함된 회원만 호출 가능. 본 문서에서 `(관리자)` 표기.
 - **ADMIN_MASTER 권한**: `Member.memberType === 'ADMIN_MASTER'` 만 가능. `(MASTER)` 표기.
 - **날짜·시각**: ISO 8601 (`2026-06-01`, `2026-06-01T09:00:00Z`).

@@ -24,7 +24,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 function LoginInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const setTokens = useAuthStore((state) => state.setTokens);
+  const startSession = useAuthStore((state) => state.startSession);
 
   const [serverError, setServerError] = useState('');
   // 관리자 계정이 일반 로그인을 시도한 경우(A0019) 관리자 로그인으로 안내한다.
@@ -42,8 +42,8 @@ function LoginInner() {
     try {
       setServerError('');
       setShowAdminLoginLink(false);
-      const response = await AuthService.login(data);
-      setTokens(response.accessToken, 'user');
+      await AuthService.login(data);
+      startSession('user');
       const rawNext = searchParams.get('next');
       const next = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
       router.push(next);

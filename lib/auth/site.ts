@@ -1,15 +1,17 @@
 /**
- * 인증 사이트(발급처) 판정.
+ * 인증 사이트 판정.
  *
- * 백엔드는 로그인한 사이트를 토큰 `aud` 로 구분한다.
- * - 일반 사이트: `/api/v1/auth/*` → aud=USER. 관리자 계정은 로그인할 수 없다.
- * - 관리자 사이트: `/api/v1/auth/admin/*` → aud=ADMIN. 관리자 계정만 로그인할 수 있고,
- *   gateway 는 `/api/v1/admin/**` 에 aud=ADMIN 토큰만 통과시킨다.
+ * 로그인은 사이트별로 따로 유지된다. 로그인 쿠키도 사이트마다 다르다.
+ * - 일반 사이트: `/api/v1/auth/*`. 관리자 계정은 로그인할 수 없다.
+ * - 관리자 사이트: `/api/v1/auth/admin/*`. 관리자 계정만 로그인할 수 있고,
+ *   `/api/v1/admin/**` 은 관리자 사이트 로그인으로만 호출된다.
  *
- * refresh 쿠키도 사이트별로 분리되어 있으므로(`refresh_token` / `admin_refresh_token`),
- * 현재 화면이 어느 사이트인지에 따라 로그인·갱신·로그아웃 경로를 골라야 한다.
+ * 백엔드는 `X-Site` 헤더를 보고 어느 쿠키를 쓸지 정하므로 모든 요청에 사이트를 담아 보낸다.
  */
 export type AuthSite = 'user' | 'admin';
+
+/** 로그인한 사이트를 백엔드에 알리는 헤더. */
+export const SITE_HEADER = 'X-Site';
 
 const ADMIN_PATH_PREFIX = '/manager';
 
@@ -35,10 +37,10 @@ export const authSiteOfPath = (pathname: string | null | undefined): AuthSite =>
   isAdminPath(pathname) || currentAuthSite() === 'admin' ? 'admin' : 'user';
 
 /**
- * 현재 보유한 토큰의 사이트. 토큰이 없으면 현재 위치로 판정한다.
+ * 로그인한 사이트. 로그인하지 않았으면 현재 위치로 판정한다.
  * 저장소(useAuthStore)를 직접 import 하지 않도록 값을 인자로 받는다(순환 참조 방지).
  */
-export const siteOfToken = (tokenSite: AuthSite | null): AuthSite => tokenSite ?? currentAuthSite();
+export const siteOfSession = (sessionSite: AuthSite | null): AuthSite => sessionSite ?? currentAuthSite();
 
 /** 사이트별 로그인 페이지 경로. */
 export const loginPathFor = (site: AuthSite): string =>
@@ -48,12 +50,10 @@ export const loginPathFor = (site: AuthSite): string =>
 export const AUTH_PATHS = {
   user: {
     login: '/api/v1/auth/login',
-    refresh: '/api/v1/auth/token/refresh',
     logout: '/api/v1/auth/logout',
   },
   admin: {
     login: '/api/v1/auth/admin/login',
-    refresh: '/api/v1/auth/admin/token/refresh',
     logout: '/api/v1/auth/admin/logout',
   },
-} as const satisfies Record<AuthSite, { login: string; refresh: string; logout: string }>;
+} as const satisfies Record<AuthSite, { login: string; logout: string }>;
