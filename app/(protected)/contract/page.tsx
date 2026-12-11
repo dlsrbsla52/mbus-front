@@ -37,7 +37,7 @@ export default function ContractListPage() {
         {page?.content.map((c) => (
           <li key={c.id}>
             <Link
-              href={`/contract/${c.id}`}
+              href={`/contract/detail?id=${encodeURIComponent(c.id)}`}
               className="flex items-center justify-between px-5 py-4 hover:bg-brand-gray-50"
             >
               <div>

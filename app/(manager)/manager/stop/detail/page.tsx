@@ -1,6 +1,7 @@
 'use client';
 
-import { use, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import PageHeader from '@/components/common/PageHeader';
 import EmptyState from '@/components/common/EmptyState';
@@ -9,16 +10,27 @@ import { AdminStopService } from '@/lib/api/admin/stop';
 import type { Stop } from '@/lib/api/stop-model';
 import { extractApiError } from '@/lib/api/result-codes';
 
-interface Params {
-  id: string;
-}
-
 /**
  * 정류장 상세 딥링크 페이지.
  * 목록(`/manager/stop`)에서는 모달로 처리하므로, 이 라우트는 북마크·직접 URL 접근용 대체 경로다.
  */
-export default function ManagerStopDetailPage({ params }: { params: Promise<Params> }) {
-  const { id } = use(params);
+export default function ManagerStopDetailPage() {
+  return (
+    <Suspense fallback={null}>
+      <PageById />
+    </Suspense>
+  );
+}
+
+function PageById() {
+  const id = useSearchParams().get('id');
+  if (!id?.trim()) {
+    return <p role="alert" className="p-6">상세 정보를 열려면 ID가 필요합니다.</p>;
+  }
+  return <PageContent key={id} id={id} />;
+}
+
+function PageContent({ id }: { id: string }) {
   const [stop, setStop] = useState<Stop | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
