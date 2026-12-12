@@ -1,3 +1,5 @@
+import type { ApiSchema } from './schema';
+
 /** 서울 열린데이터광장 STOPS_TYPE 에 대응하는 정류소 유형 (백엔드 StopType enum). */
 export type StopType =
   | 'VILLAGE_BUS'
@@ -66,35 +68,31 @@ export interface StopListParams {
 }
 
 /**
- * 백엔드 stop 서비스의 정류소 응답 원형 (BusStopResponse / 어드민 StopResponse 공통 형태).
- * 서버가 null 칸을 빼고 보내므로(`NON_NULL`) 번호 없는 정류소는 `arsNo` 키가 없다.
+ * 공개 정류소 응답 원형(`GET /api/v1/stop` 항목, stop `BusStopResponse`).
+ * 서버가 null 칸을 빼고 보내므로(`NON_NULL`) 번호 없는 정류소는 `arsNo` 키가 없다. 좌표는 문자열(`xCrd` 경도, `yCrd` 위도)이다.
  */
-export interface BusStopResponseRaw {
-  id: string;
-  /** 9자리 표준 정류소 ID. */
-  stopId: string;
-  /** 5자리 정류장 번호(ARS). 없으면 키가 빠진다. */
-  arsNo?: string | null;
-  stopName: string;
-  xCrd: string; // 경도(longitude) 문자열
-  yCrd: string; // 위도(latitude) 문자열
-  stopsType: StopType;
-  createdAt: string;
-  updatedAt: string;
-  /** 어드민 StopResponse 전용. BigDecimal 이라 number("1500") 또는 string("1500.00"). 미등록 시 null/부재. */
-  unitPrice?: number | string | null;
-}
+export type BusStopResponseRaw = ApiSchema<'BusStopResponse'>;
 
-export const toStop = (raw: BusStopResponseRaw): Stop => ({
+/** 관리자 정류소 응답 원형(`GET /api/v1/admin/stop` 항목, iam `StopResponse`). 공개 응답에 현재 단가 `unitPrice` 가 더 온다. */
+export type AdminStopResponseRaw = ApiSchema<'StopResponse'>;
+
+/**
+ * 스펙은 정류소 유형을 `string` 으로 적지만 백엔드는 `StopType` enum 이름(`stopsType.name`)을 보낸다.
+ * 화면은 라벨이 없으면 원래 값을 보여 주므로(`STOP_TYPE_LABEL[...] ?? 값`) 모르는 값도 거르지 않고 넘긴다.
+ */
+export const toStopType = (value: string): StopType => value as StopType;
+
+export const toStop = (raw: BusStopResponseRaw | AdminStopResponseRaw): Stop => ({
   id: raw.id,
   stopId: raw.stopId,
   arsNo: normalizeArsNo(raw.arsNo),
   name: raw.stopName,
   latitude: Number(raw.yCrd),
   longitude: Number(raw.xCrd),
-  stopsType: raw.stopsType,
+  stopsType: toStopType(raw.stopsType),
   createdAt: raw.createdAt,
   updatedAt: raw.updatedAt,
+  // 관리자 응답에만 있다. BigDecimal 이라 숫자 대신 문자열(`'1500.00'`)로 와도 받는다. 미등록이면 null 또는 칸이 빠진다.
   unitPrice: raw.unitPrice == null ? null : Number(raw.unitPrice),
 });
 

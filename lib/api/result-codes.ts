@@ -57,6 +57,14 @@ export const RESULT_CODES = {
   // 판매 조건: 할증 월액이 있는데 할증 상한 개월이 혜택 최소 개월 이상이다(400). 폼의 할증 적용 개월 칸에 단다.
   PRICING_SURCHARGE_OVERLAPS_BENEFIT: 'C0027',
 
+  // 수수료 요율 판(요율표·할증 자치구) 등록. 모두 400이고 폼의 칸이나 영역에 단다.
+  COMMISSION_EFFECTIVE_FROM_CLOSED: 'A0040',
+  COMMISSION_TIER_FIELDS_REQUIRED: 'A0041',
+  COMMISSION_TIER_FIELDS_NOT_ALLOWED: 'A0042',
+  PREMIUM_DISTRICT_DUPLICATED: 'A0043',
+  COMMISSION_POLICY_VERSIONS_EMPTY: 'A0047',
+  PREMIUM_DISTRICT_REGION_INVALID: 'A0048',
+
   INTERNAL_ERROR: '99999',
 } as const;
 
@@ -86,7 +94,7 @@ export const messageForCode = (code: string, fallback: string): string =>
 
 export const isSuccess = (code: string): boolean => code === RESULT_CODES.SUCCESS;
 
-interface FieldError {
+export interface FieldError {
   field: string;
   message: string;
 }
@@ -108,6 +116,18 @@ const codeOf = (e: unknown): string | undefined => (e as AxiosLikeError | null |
 
 /** 에러 응답의 결과 코드. 서버 응답이 없으면(네트워크 오류·브라우저 단계 오류) `undefined`. 서버 오류를 폼 칸에 연결할 때 쓴다. */
 export const resultCodeOf = (e: unknown): string | undefined => codeOf(e);
+
+/**
+ * 400 `00260` 의 칸별 오류(`errors: [{ field, message }]`). `field` 는 백엔드 요청 본문 경로다
+ * (예: `incentive.baseRate`, `premiumDistricts[0].sigunguCode`). 없으면 빈 목록.
+ */
+export function fieldErrorsOf(e: unknown): FieldError[] {
+  const errors = (e as AxiosLikeError | null | undefined)?.response?.data?.errors;
+  if (!Array.isArray(errors)) return [];
+  return errors.filter(
+    (item): item is FieldError => typeof item?.field === 'string' && typeof item?.message === 'string' && item.message !== '',
+  );
+}
 
 /** 로그인이 필요하거나 로그인이 끝나서 난 에러인지 확인한다. */
 export const isLoginRequired = (e: unknown): boolean => codeOf(e) === RESULT_CODES.AUTH_LOGIN_REQUIRED;

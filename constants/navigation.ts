@@ -50,6 +50,12 @@ export const SITE_MENU: SiteMenuItem[] = [
   },
 ];
 
+/** 공개 사이트 행동 유도 버튼. 헤더(데스크톱·모바일 메뉴)와 홈 첫 화면·문의 영역이 함께 쓴다. */
+export const SITE_INQUIRY_LINK = { label: "광고 문의", href: "/inquiry" } as const;
+
+/** 홈 첫 화면 보조 버튼. */
+export const SITE_MEDIA_LINK = { label: "매체 소개", href: "/media" } as const;
+
 export interface ManagerNavItem {
   label: string;
   href: string;
@@ -81,6 +87,19 @@ export const CONTRACT_CREATE_NAV = {
   requireMemberType: ["ADMIN_USER", "ADMIN_MASTER", "ADMIN_DEVELOPER"],
 } satisfies ManagerNavItem;
 
+/**
+ * 판매 정책 개요. 기준일에 적용되는 판매 조건·요율표·할증 자치구·대행사 요율을 한 화면에 모은다.
+ * 판매 조건 영역은 `SALES_PRICING_NAV` 를 만족할 때만 보인다(마스터 관리자).
+ */
+export const SALES_OVERVIEW_NAV = {
+  label: "개요",
+  href: "/manager/sales",
+  icon: "LayoutGrid",
+  exact: true,
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
 /** 판매 조건 판(할인·보너스·할증·해지 조건). 백엔드가 마스터 관리자에게만 연다. */
 export const SALES_PRICING_NAV = {
   label: "판매 조건",
@@ -107,8 +126,8 @@ export const SELLER_TYPE_NAV = {
 } satisfies ManagerNavItem;
 
 /**
- * 판매자 유형별 요율표, 할증 자치구, 대행사별 요율. 조회는 마스터·개발자 관리자가 하고,
- * 등록은 마스터 관리자만 한다(`COMMISSION_RATE_EDITORS`). 대행사 목록도 읽으므로 대행사 메뉴와 권한이 같다.
+ * 판매자 유형별 요율표와 할증 자치구. 조회는 마스터·개발자 관리자가 하고, 등록은 마스터 관리자만 한다
+ * (`COMMISSION_RATE_EDIT`). 대행사별 요율은 대행사 화면의 대행사 상세에서 다룬다.
  */
 export const COMMISSION_RATE_NAV = {
   label: "수수료 요율",
@@ -119,6 +138,32 @@ export const COMMISSION_RATE_NAV = {
 } satisfies ManagerNavItem;
 
 export const COMMISSION_RATE_EDITORS: MemberType[] = ["ADMIN_MASTER"];
+
+/** 요율표·할증 자치구·대행사 요율 등록 조건. 화면은 `canAccessNavItem` 으로 판단한다. */
+export const COMMISSION_RATE_EDIT = {
+  requirePermission: "MANAGE",
+  requireMemberType: COMMISSION_RATE_EDITORS,
+} satisfies Pick<ManagerNavItem, "requirePermission" | "requireMemberType">;
+
+/** 판매 정책 화면의 등록 드로어를 주소로 여는 값(`?register=`). 개요의 "새 판 등록" 링크가 쓴다. */
+export const SALES_REGISTER_TARGETS = ["pricing", "incentive", "salaried", "premium-district"] as const;
+
+export type SalesRegisterTarget = (typeof SALES_REGISTER_TARGETS)[number];
+
+export const SALES_REGISTER_PARAM = "register";
+
+/** 대행사 화면에서 대행사 상세 드로어를 주소로 여는 값(`?agency=<id>`). */
+export const SALES_AGENCY_PARAM = "agency";
+
+/** 등록 드로어를 연 채로 여는 판매 정책 화면 주소. */
+export function salesRegisterHref(target: SalesRegisterTarget): string {
+  const base = target === "pricing" ? SALES_PRICING_NAV.href : COMMISSION_RATE_NAV.href;
+  return `${base}?${SALES_REGISTER_PARAM}=${target}`;
+}
+
+/** 대행사 상세 드로어를 연 채로 여는 대행사 화면 주소. */
+export const salesAgencyHref = (agencyId: string): string =>
+  `${SALES_AGENCY_NAV.href}?${SALES_AGENCY_PARAM}=${encodeURIComponent(agencyId)}`;
 
 export const MANAGER_NAV: ManagerNavGroup[] = [
   {
@@ -155,7 +200,7 @@ export const MANAGER_NAV: ManagerNavGroup[] = [
   },
   {
     title: "판매 정책",
-    items: [SALES_PRICING_NAV, SALES_AGENCY_NAV, SELLER_TYPE_NAV, COMMISSION_RATE_NAV],
+    items: [SALES_OVERVIEW_NAV, SALES_PRICING_NAV, COMMISSION_RATE_NAV, SALES_AGENCY_NAV, SELLER_TYPE_NAV],
   },
   {
     title: "회원·알림",

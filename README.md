@@ -71,7 +71,7 @@ npm run lint     # ESLint 검사
 npm run gen:api  # 백엔드 OpenAPI 스펙으로 타입 생성
 ```
 
-`npm run gen:api`는 iam(`8181`), stop(`8182`), reservation(`8183`) 서비스가 로컬에서 실행 중이어야 합니다. 생성 결과는 `lib/api/generated/`에 기록됩니다.
+`npm run gen:api`는 로컬 백엔드(`http://localhost:8080/api-docs`)의 스펙으로 `lib/api/generated/bus.ts`를 만듭니다. 서버 없이 만들려면 백엔드 저장소에서 `./gradlew generateAllOpenApiDocs`로 만든 `openapi.yaml` 경로를 `OPENAPI_SOURCE=<경로> npm run gen:api`로 넘깁니다.
 
 ## 백엔드 연동 규약
 

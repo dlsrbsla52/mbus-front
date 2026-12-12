@@ -1,16 +1,23 @@
 import { api } from '../client';
 import { toApiLocalDate } from '../date-serializer';
-import type { ApiResponse } from '../types';
+import { toPageResult, type ApiResponse, type BackendPage, type PageResult } from '../types';
 import {
   requireList,
+  toSeller,
   toSalesAgency,
   toSellerTypePeriod,
   toSellerTypePeriodCancelResult,
   type SalesAgency,
+  type SalesAgencyCreateBody,
   type SalesAgencyCreateInput,
   type SalesAgencyRaw,
+  type SalesAgencyUpdateBody,
   type SalesAgencyUpdateInput,
+  type Seller,
+  type SellerListParams,
+  type SellerRaw,
   type SellerTypePeriod,
+  type SellerTypePeriodBody,
   type SellerTypePeriodCancelRaw,
   type SellerTypePeriodCancelResult,
   type SellerTypePeriodInput,
@@ -18,6 +25,8 @@ import {
 } from '../sales-model';
 
 const AGENCY_PATH = '/api/v1/admin/sales/agency';
+
+const agencyPath = (agencyId: string) => `${AGENCY_PATH}/${encodeURIComponent(agencyId)}`;
 
 const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
   p.then((res) => res.data.data);
@@ -31,15 +40,21 @@ export const AdminSalesAgencyService = {
   list: (): Promise<SalesAgency[]> =>
     unwrap<SalesAgencyRaw[]>(api.get(AGENCY_PATH)).then((list) => requireList(list, '대행사').map(toSalesAgency)),
 
-  /** `POST /api/v1/admin/sales/agency` — 대행사 등록. */
-  create: (input: SalesAgencyCreateInput) =>
-    unwrap<unknown>(api.post(AGENCY_PATH, { name: input.name.trim() })),
+  /** `GET /api/v1/admin/sales/agency/{agencyId}` — 대행사 하나. */
+  detail: (agencyId: string): Promise<SalesAgency> =>
+    unwrap<SalesAgencyRaw>(api.get(agencyPath(agencyId))).then(toSalesAgency),
+
+  /** `POST /api/v1/admin/sales/agency` — 대행사 등록. 등록한 대행사를 돌려준다(바로 상세를 열 때 쓴다). */
+  create: (input: SalesAgencyCreateInput): Promise<SalesAgency> => {
+    const body: SalesAgencyCreateBody = { name: input.name.trim() };
+    return unwrap<SalesAgencyRaw>(api.post(AGENCY_PATH, body)).then(toSalesAgency);
+  },
 
   /** `PUT /api/v1/admin/sales/agency/{agencyId}` — 이름·상태 수정. */
-  update: (agencyId: string, input: SalesAgencyUpdateInput) =>
-    unwrap<unknown>(
-      api.put(`${AGENCY_PATH}/${encodeURIComponent(agencyId)}`, { name: input.name.trim(), status: input.status }),
-    ),
+  update: (agencyId: string, input: SalesAgencyUpdateInput): Promise<SalesAgency> => {
+    const body: SalesAgencyUpdateBody = { name: input.name.trim(), status: input.status };
+    return unwrap<SalesAgencyRaw>(api.put(agencyPath(agencyId), body)).then(toSalesAgency);
+  },
 };
 
 const sellerTypePath = (memberId: string) => `/api/v1/admin/sales/seller/${encodeURIComponent(memberId)}/type`;
@@ -58,14 +73,14 @@ export const AdminSellerTypeService = {
     ),
 
   /** `POST /api/v1/admin/sales/seller/{memberId}/type` — 새 기간 등록. */
-  create: (memberId: string, input: SellerTypePeriodInput) =>
-    unwrap<unknown>(
-      api.post(sellerTypePath(memberId), {
-        sellerType: input.sellerType,
-        effectiveFrom: toApiLocalDate(input.effectiveFrom),
-        reason: input.reason,
-      }),
-    ),
+  create: (memberId: string, input: SellerTypePeriodInput) => {
+    const body: SellerTypePeriodBody = {
+      sellerType: input.sellerType,
+      effectiveFrom: toApiLocalDate(input.effectiveFrom),
+      reason: input.reason,
+    };
+    return unwrap<unknown>(api.post(sellerTypePath(memberId), body));
+  },
 
   /**
    * `DELETE /api/v1/admin/sales/seller/{memberId}/type/{periodId}` — 마지막 기간 취소.
@@ -76,4 +91,27 @@ export const AdminSellerTypeService = {
     unwrap<SellerTypePeriodCancelRaw>(
       api.delete(`${sellerTypePath(memberId)}/${encodeURIComponent(periodId)}`),
     ).then(toSellerTypePeriodCancelResult),
+};
+
+/**
+ * 판매자 목록. 판매자 유형 기간을 넣을 수 있는 활성 관리자를 기준일 유형·다음 기간·지금 취소할 수 있는 기간과 함께
+ * 페이지로 준다(가입일 최신순). 유형 조건은 페이지 전에 거른다. `ADMIN_MASTER`·`ADMIN_DEVELOPER` + `MANAGE` 전용.
+ */
+export const AdminSellerService = {
+  /** `GET /api/v1/admin/sales/sellers` */
+  list: (params: SellerListParams): Promise<PageResult<Seller>> =>
+    unwrap<BackendPage<SellerRaw>>(
+      api.get('/api/v1/admin/sales/sellers', {
+        params: {
+          date: toApiLocalDate(params.date),
+          sellerType: params.sellerType,
+          keyword: params.keyword?.trim() || undefined,
+          page: params.page,
+          size: params.size,
+        },
+      }),
+    ).then((page) => {
+      if (!page || !Array.isArray(page.items)) throw new Error('서버 응답 형식이 맞지 않습니다: 판매자 목록이 없습니다.');
+      return toPageResult(page, toSeller);
+    }),
 };

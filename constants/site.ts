@@ -30,21 +30,51 @@ export const SUB_VISUALS: Record<string, { title: string; image: string }> = {
 
 export const SUB_VISUAL_CAPTION = '믿음과 신뢰를 위하여 최선을 다하는 기업';
 
-/** 메인 슬라이더. 문구가 이미지 안에 들어 있어 대체 텍스트로 옮겨 둔다. */
-export const HOME_SLIDES = [
-  {
-    image: '/images/site/main-visual-1.webp',
-    alt: '시선을 점유하는 단 하나의 프리미엄 광고, 서울버스TV 정류장 안내 광고',
-  },
-  {
-    image: '/images/site/main-visual-2.webp',
-    alt: '정류장 도착 전, 하차 승객의 시선이 모이는 그 순간. 당신의 브랜드가 정류장을 독점합니다',
-  },
-  {
-    image: '/images/site/main-visual-3.webp',
-    alt: '서울버스TV 정류장 안내 광고 전문 판매사, 미디어버스',
-  },
+/**
+ * 회사소개 > 인사말(`app/company/page.tsx`). 홈 회사 소개(`HOME_COMPANY_SUMMARY`)가 이 중 두 문장을 함께 쓴다.
+ */
+const GREETING_INTRO =
+  '미디어 버스는 서울 시내버스 TV 내부에 노출되는 정류장 안내 광고 매체를 독점 운영하는 미디어 전문 기업입니다.';
+const GREETING_DIRECT = '불필요한 유통 단계를 최소화한 직접 운영 구조로 합리적인 비용과 높은 효율을 동시에 실현하고 있습니다.';
+
+export const COMPANY_GREETING = [
+  '안녕하십니까. 미디어 버스 홈페이지를 찾아주셔서 진심으로 감사드립니다.',
+  GREETING_INTRO,
+  '버스 이용객이 하차 직전 정류장을 확인하는 순간에 자연스럽게 노출되어, 높은 주목도와 강제 인지 효과를 동시에 확보하는 것이 특징입니다.',
+  '또한 실제 이동 상황과 결합된 광고 환경을 통해 단순 노출을 넘어, 브랜드 인지도 향상과 행동 유도를 함께 이끌어내는 실효성 높은 매체를 제공합니다.',
+  '데이터 기반의 운영 구조를 통해 광고 노출 및 반응을 분석할 수 있으며, 이를 바탕으로 보다 효율적인 캠페인 운영이 가능합니다.',
+  GREETING_DIRECT,
+  '감사합니다.',
 ] as const;
+
+/*
+ * 홈 문구 원칙: 새 주장·숫자를 만들지 않고 기존 사이트 문구(인사말·매체소개·매체안내·서브 비주얼)에서만 가져온다.
+ * 제안서 내용(커버리지 수치·등급별 단가)과 가격은 홈에 넣지 않는다. DESIGN.md "공개 사이트" 참고.
+ */
+
+/** 홈 첫 화면의 정류장 안내 화면 모형. 정류장 이름은 일반 예시이고, 광고 칸은 자리 표시다(실제 광고주를 넣지 않는다). */
+export interface HomeScreenSlide {
+  current: { name: string; en: string };
+  next: { name: string; en: string };
+  /** 광고 칸 자리 표시 디자인 */
+  ad: 'pink' | 'light' | 'navy';
+}
+
+export const HOME_SCREEN_SLIDES: HomeScreenSlide[] = [
+  { current: { name: '중앙공원', en: 'Jungang Park' }, next: { name: '시민광장', en: 'Simin Square' }, ad: 'pink' },
+  { current: { name: '시민광장', en: 'Simin Square' }, next: { name: '문화회관', en: 'Munhwa Hall' }, ad: 'light' },
+  { current: { name: '문화회관', en: 'Munhwa Hall' }, next: { name: '중앙시장', en: 'Jungang Market' }, ad: 'navy' },
+];
+
+/** 홈 매체 강점. 제목은 매체소개(`/media`) POINT 문구, 설명은 매체안내(`/media/guide`)·인사말 문구에서 가져온다. */
+export const HOME_STRENGTHS = [
+  { title: '병행 송출되는 시스템 독점 판매', description: '1개 정류장 1개 광고주 독점 미디어' },
+  { title: '선택이 아닌 눈으로 인식하는 매체', description: '하차 시 정류장 명을 확인하는 순간 바로 함께 노출되는 구조' },
+  { title: '24시간 노출', description: '실제 이동 상황과 결합된 광고 환경' },
+] as const;
+
+/** 홈 회사 소개 문장(인사말에서). 제목은 `SUB_VISUAL_CAPTION`을 쓴다. */
+export const HOME_COMPANY_SUMMARY = [GREETING_INTRO, GREETING_DIRECT] as const;
 
 /** 홈 소개 영상(YouTube). */
 export const HOME_VIDEO_ID = '5pM03VBgaKc';
@@ -95,12 +125,15 @@ export const PARTNERS: Partner[] = [
   { name: '서울점프정형외과', label: '서울점프정형외과', logo: null },
 ];
 
-/** 홈 회사 소개 바로가기 타일. */
-export const HOME_TILES = [
-  { label: '회사소개', href: '/company', image: '/images/site/home-tile-1.webp' },
-  { label: '매체소개', href: '/media', image: '/images/site/home-tile-2.webp' },
-  { label: '포트폴리오', href: '/portfolio', image: '/images/site/home-tile-3.webp' },
-  { label: '고객센터', href: '/support/notice', image: '/images/site/home-tile-4.webp' },
+/**
+ * 홈 바로가기. 노선선 위의 정류장 카드로 보인다. 설명은 각 페이지의 기존 문구에서 가져온다
+ * (인사말 문장, 매체소개 제목, 홈 파트너 제목, 고객센터 하위 메뉴).
+ */
+export const HOME_STOPS = [
+  { label: '회사소개', href: '/company', description: '정류장 안내 광고 매체를 독점 운영하는 미디어 전문 기업' },
+  { label: '매체소개', href: '/media', description: '광고비를 쓰는 것이 아니라 성과를 투자합니다' },
+  { label: '포트폴리오', href: '/portfolio', description: '이미 서울버스TV와 함께한 의료기관' },
+  { label: '고객센터', href: '/support/notice', description: '공지사항 · FAQ' },
 ] as const;
 
 /** 푸터 SNS. 기존 사이트는 링크가 비어 있어 주소를 넣은 항목만 노출한다. */

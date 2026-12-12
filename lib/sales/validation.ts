@@ -1,25 +1,27 @@
 import * as z from 'zod';
 import { addDaysToLocalDate, isValidLocalDate } from '../api/date-serializer';
-import { SALES_AGENCY_STATUSES, SELLER_TYPES, lastSellerTypePeriod } from '../api/sales-model';
+import { SALES_AGENCY_STATUSES, SELLER_TYPES } from '../api/sales-model';
 import type {
+  CommissionPolicyVersionsInput,
   CommissionRateTable,
-  CommissionRateTableInput,
   PaymentPlan,
+  PolicyArea,
   PremiumDistrictVersion,
-  PremiumDistrictVersionInput,
   PricingPolicy,
   PricingPolicyInput,
   SalesAgencyRateInput,
-  SellerType,
   SellerTypePeriod,
   SellerTypePeriodInput,
 } from '../api/sales-model';
+import { isRegionPair } from '../api/region-model';
 
 /**
  * 판매 정책 관리 화면의 폼 검증과 적용 시작일 규칙.
  *
- * 입력칸 값은 문자열로 받아 여기서 형식을 확인하고, `to*Input` 이 숫자로 바꾼다. 숫자 칸을 `valueAsNumber` 로
- * 받으면 빈칸이 NaN 이 되고 소수 자릿수를 확인할 수 없어서다. 값의 범위는 백엔드 검증과 맞춘다.
+ * 입력칸 값은 문자열로 받아 여기서 형식을 확인하고, 스키마 끝의 `.transform()` 이 요청 입력(숫자, 빈 사유는 `null`)으로
+ * 바꾼다. 화면은 `useForm<z.input<…>, unknown, z.output<…>>` 로 받아 검증을 통과한 요청 입력만 `handleSubmit` 에서 받는다.
+ * 숫자 칸을 `valueAsNumber` 로 받으면 빈칸이 NaN 이 되고 소수 자릿수를 확인할 수 없어서 문자열로 받는다.
+ * 값의 범위는 백엔드 검증과 맞춘다.
  *
  * 적용 시작일의 하한·안내 문구·판매자 유형 취소 조건은 이 파일의 함수 하나에서 정한다. 화면은 오늘(KST,
  * `lib/api/date-serializer.ts` 의 `kstToday`)만 넘기고, 돌려받은 날짜와 문구를 날짜 칸 `min`·안내·설명에 그대로 쓴다.
@@ -35,7 +37,6 @@ export const RATE_MESSAGE = '0~100 사이 숫자로, 소수 둘째 자리까지 
 export const WHOLE_MESSAGE = '0 이상의 정수를 입력하세요.';
 export const REASON_MAX_LENGTH = 500;
 export const AGENCY_NAME_MAX_LENGTH = 100;
-export const DISTRICT_CODE_MAX_LENGTH = 50;
 export const PREMIUM_DISTRICT_MAX_COUNT = 100;
 
 /** 판매 조건 값의 범위(백엔드 검증과 같다). 정책 값이 아니라 입력 한도다. */
@@ -187,13 +188,14 @@ export function effectiveFromIssue(
 
 const rangeMessage = (min: number, max: number) => `${min}~${max} 사이의 정수를 입력하세요.`;
 
-const rateText = z.string().trim().min(1, '비율을 입력하세요.').refine(isRateText, RATE_MESSAGE);
-const wholeText = z.string().trim().min(1, '값을 입력하세요.').refine(isWholeText, WHOLE_MESSAGE);
+// 빈칸이면 "입력하세요" 하나만 알린다(`abort`: 뒤의 형식 확인을 건너뛴다).
+const rateText = z.string().trim().min(1, { message: '비율을 입력하세요.', abort: true }).refine(isRateText, RATE_MESSAGE);
+const wholeText = z.string().trim().min(1, { message: '값을 입력하세요.', abort: true }).refine(isWholeText, WHOLE_MESSAGE);
 const wholeInRange = (min: number, max: number) =>
   z
     .string()
     .trim()
-    .min(1, '값을 입력하세요.')
+    .min(1, { message: '값을 입력하세요.', abort: true })
     .refine((value) => isWholeInRange(value, min, max), rangeMessage(min, max));
 
 const effectiveFromText = (kind: EffectiveFromKind, today: string, latest: LatestSellerTypePeriod = null) =>
@@ -320,8 +322,30 @@ export const pricingPolicyFormSchema = (today: string) =>
       }
       const issue = surchargeOverlapIssue(values);
       if (issue) ctx.addIssue({ code: 'custom', path: ['shortTermMaxMonths'], message: issue });
+    })
+    .transform((values): PricingPolicyInput => {
+      const plan = (key: PaymentPlan) => ({
+        paymentPlan: key,
+        bonusMonths: Number(values.plans[key].bonusMonths),
+        discountTiers: values.plans[key].discountTiers.map((tier) => ({
+          minPaidStops: Number(tier.minPaidStops),
+          discountRate: Number(tier.discountRate),
+        })),
+      });
+      return {
+        effectiveFrom: values.effectiveFrom,
+        shortTermSurchargeMonthly: Number(values.shortTermSurchargeMonthly),
+        shortTermMaxMonths: Number(values.shortTermMaxMonths),
+        benefitMinMonths: Number(values.benefitMinMonths),
+        benefitMaxMonths: Number(values.benefitMaxMonths),
+        freeDesignChangesPerYear: Number(values.freeDesignChangesPerYear),
+        terminationNoticeDays: Number(values.terminationNoticeDays),
+        billingMonthsAfterTermination: Number(values.billingMonthsAfterTermination),
+        planRules: { MONTHLY: plan('MONTHLY'), LUMP_SUM: plan('LUMP_SUM') },
+      };
     });
 
+/** 판매 조건 폼 입력칸 값(문자열). */
 export type PricingPolicyFormValues = z.input<ReturnType<typeof pricingPolicyFormSchema>>;
 
 const emptyPlan = () => ({ bonusMonths: '0', discountTiers: [{ minPaidStops: '1', discountRate: '0' }] });
@@ -369,29 +393,6 @@ export function pricingPolicyFormDefaults(base?: PricingPolicy | null): PricingP
   };
 }
 
-/** 검증을 통과한 폼 값을 요청 입력으로 바꾼다. */
-export function toPricingPolicyInput(values: PricingPolicyFormValues): PricingPolicyInput {
-  const plan = (key: PaymentPlan) => ({
-    paymentPlan: key,
-    bonusMonths: Number(values.plans[key].bonusMonths),
-    discountTiers: values.plans[key].discountTiers.map((tier) => ({
-      minPaidStops: Number(tier.minPaidStops),
-      discountRate: Number(tier.discountRate),
-    })),
-  });
-  return {
-    effectiveFrom: values.effectiveFrom,
-    shortTermSurchargeMonthly: Number(values.shortTermSurchargeMonthly),
-    shortTermMaxMonths: Number(values.shortTermMaxMonths),
-    benefitMinMonths: Number(values.benefitMinMonths),
-    benefitMaxMonths: Number(values.benefitMaxMonths),
-    freeDesignChangesPerYear: Number(values.freeDesignChangesPerYear),
-    terminationNoticeDays: Number(values.terminationNoticeDays),
-    billingMonthsAfterTermination: Number(values.billingMonthsAfterTermination),
-    planRules: { MONTHLY: plan('MONTHLY'), LUMP_SUM: plan('LUMP_SUM') },
-  };
-}
-
 // ─── 대행사 ──────────────────────────────────────────────────────────────────
 
 const agencyName = z
@@ -417,183 +418,223 @@ export type SalesAgencyUpdateFormValues = z.input<typeof salesAgencyUpdateSchema
  * 마지막 기간이 열려 있으면 백엔드가 그 종료일을 새 시작일 전날로 채운다.
  */
 export const sellerTypeFormSchema = (today: string, latest: LatestSellerTypePeriod) =>
-  z.object({
-    sellerType: z.enum(SELLER_TYPES, { message: '판매자 유형을 선택하세요.' }),
-    effectiveFrom: effectiveFromText('SELLER_TYPE', today, latest),
-    reason: reasonText,
-  });
+  z
+    .object({
+      sellerType: z.enum(SELLER_TYPES, { message: '판매자 유형을 선택하세요.' }),
+      effectiveFrom: effectiveFromText('SELLER_TYPE', today, latest),
+      reason: reasonText,
+    })
+    .transform(
+      (values): SellerTypePeriodInput => ({
+        sellerType: values.sellerType,
+        effectiveFrom: values.effectiveFrom,
+        reason: optionalReason(values.reason),
+      }),
+    );
 
+/** 판매자 유형 폼 입력칸 값. */
 export type SellerTypeFormValues = z.input<ReturnType<typeof sellerTypeFormSchema>>;
 
-export const toSellerTypePeriodInput = (values: SellerTypeFormValues): SellerTypePeriodInput => ({
-  sellerType: values.sellerType,
-  effectiveFrom: values.effectiveFrom,
-  reason: optionalReason(values.reason),
-});
-
 /**
- * 판매자 유형 기간을 취소할 수 없는 까닭. 취소할 수 있으면 `null`.
- * 마지막 기간(시작일이 가장 늦은 기간)만, 시작일이 판매자 유형 하한(이번 달 1일) 이후일 때만 취소한다
- * (백엔드 409 `A0045`·`A0046` 과 같은 기준). 이번 달에 이미 시작한 기간도 취소할 수 있다.
+ * 판매자 목록 아래에 두는 취소 조건 설명. 취소할 수 있는 기간은 백엔드가 판매자마다 정해 준다(`cancellablePeriodId`,
+ * 취소 API와 같은 판정: 마지막 기간이고 시작일이 이번 달 1일 이후).
  */
-export function sellerTypeCancelBlock(
-  periods: readonly Pick<SellerTypePeriod, 'id' | 'effectiveFrom'>[],
-  period: Pick<SellerTypePeriod, 'id' | 'effectiveFrom'>,
-  today: string,
-): string | null {
-  if (lastSellerTypePeriod(periods)?.id !== period.id) return '마지막 기간만 취소할 수 있습니다.';
-  const earliest = earliestEffectiveFrom('SELLER_TYPE', today);
-  if (period.effectiveFrom < earliest) {
-    return `${earliest}(${EARLIEST_RULE_LABEL[EARLIEST_RULE.SELLER_TYPE]}) 전에 시작한 기간은 취소할 수 없습니다.`;
-  }
-  return null;
-}
-
-/** 기간 목록 아래에 두는 취소 조건 설명. */
 export const sellerTypeCancelRule = (today: string): string =>
   `마지막 기간만, 시작일이 ${earliestEffectiveFrom('SELLER_TYPE', today)}(${EARLIEST_RULE_LABEL[EARLIEST_RULE.SELLER_TYPE]}) 이후일 때 취소할 수 있습니다. ` +
   '취소하면 그 기간을 넣을 때 자동으로 끝난 이전 기간이 다시 이어집니다.';
 
-// ─── 수수료 요율표 ────────────────────────────────────────────────────────────
+// ─── 요율 판 묶음(요율표·할증 자치구) ─────────────────────────────────────────
 
-/** 유형별 요율표 새 판 폼. `today` 는 오늘(KST)이다. 급여형만 낮은 요율 구간 칸을 받는다. */
-export const commissionRateTableFormSchema = (today: string) =>
-  z
-    .object({
-      sellerType: z.enum(SELLER_TYPES, { message: '판매자 유형을 선택하세요.' }),
-      effectiveFrom: effectiveFromText('COMMISSION_RATE_TABLE', today),
-      baseRate: rateText,
-      premiumRate: rateText,
-      lowTierCount: z.string(),
-      lowTierRate: z.string(),
-      premiumCountsTowardTier: z.boolean(),
-      reason: reasonText,
-    })
-    .superRefine((values, ctx) => {
-      if (values.sellerType !== 'SALARIED') return;
-      if (!isWholeInRange(values.lowTierCount, 0, LOW_TIER_COUNT_MAX)) {
-        ctx.addIssue({ code: 'custom', path: ['lowTierCount'], message: rangeMessage(0, LOW_TIER_COUNT_MAX) });
-      }
-      if (!isRateText(values.lowTierRate)) {
-        ctx.addIssue({ code: 'custom', path: ['lowTierRate'], message: RATE_MESSAGE });
-      }
-    });
-
-export type CommissionRateTableFormValues = z.input<ReturnType<typeof commissionRateTableFormSchema>>;
-
-/** 요율표 새 판 폼의 처음 값. 같은 유형의 가장 최근 판이 있으면 그 값을 채운다. */
-export function commissionRateTableFormDefaults(
-  sellerType: SellerType,
-  base?: CommissionRateTable | null,
-): CommissionRateTableFormValues {
-  return {
-    sellerType,
-    effectiveFrom: '',
-    baseRate: base ? String(base.baseRate) : '',
-    premiumRate: base ? String(base.premiumRate) : '',
-    lowTierCount: base?.lowTierCount != null ? String(base.lowTierCount) : '',
-    lowTierRate: base?.lowTierRate != null ? String(base.lowTierRate) : '',
-    premiumCountsTowardTier: base?.premiumCountsTowardTier ?? false,
-    reason: '',
-  };
+/** 비율 칸 확인. 문제가 없으면 `null`. */
+export function rateIssue(value: string): string | null {
+  if (!value.trim()) return '비율을 입력하세요.';
+  return isRateText(value) ? null : RATE_MESSAGE;
 }
 
-/** 인센티브형은 구간 칸을 보내지 않는다(백엔드가 값이 있으면 거절한다). */
-export function toCommissionRateTableInput(values: CommissionRateTableFormValues): CommissionRateTableInput {
-  const salaried = values.sellerType === 'SALARIED';
-  return {
-    sellerType: values.sellerType,
-    effectiveFrom: values.effectiveFrom,
-    baseRate: Number(values.baseRate),
-    premiumRate: Number(values.premiumRate),
-    lowTierCount: salaried ? Number(values.lowTierCount) : null,
-    lowTierRate: salaried ? Number(values.lowTierRate) : null,
-    premiumCountsTowardTier: salaried ? values.premiumCountsTowardTier : null,
-    reason: optionalReason(values.reason),
-  };
+/** `min`~`max` 정수 칸 확인. 문제가 없으면 `null`. */
+export function wholeRangeIssue(value: string, min: number, max: number): string | null {
+  if (!value.trim()) return '값을 입력하세요.';
+  return isWholeInRange(value, min, max) ? null : rangeMessage(min, max);
 }
-
-// ─── 할증 자치구 ──────────────────────────────────────────────────────────────
 
 export interface PremiumDistrictText {
   sidoCode: string;
   sigunguCode: string;
 }
 
+export interface PremiumDistrictIssue {
+  index: number;
+  field: keyof PremiumDistrictText;
+  message: string;
+}
+
 /**
- * 할증 자치구 목록 새 판 폼. `today` 는 오늘(KST)이다. 목록은 비워도 된다(그날부터 할증 자치구 없음).
- * 줄마다 시/도와 자치구를 모두 채우고, 같은 자치구를 두 번 넣지 않는다.
+ * 할증 자치구 편집 표 확인. 줄마다 시도와 시군구를 고르고, 둘은 기준 데이터의 짝이어야 하며(시군구 앞 2자리 = 시도,
+ * 예전에 자유 문자열로 저장한 값은 다시 고르게 한다, 백엔드 A0048), 같은 시군구를 두 번 넣지 않는다(백엔드 A0043).
+ * 목록을 비우는 것은 받는다(그날부터 할증 자치구 없음).
  */
-export const premiumDistrictFormSchema = (today: string) =>
+export function premiumDistrictIssues(districts: readonly PremiumDistrictText[]): PremiumDistrictIssue[] {
+  const issues: PremiumDistrictIssue[] = [];
+  const seen = new Set<string>();
+  districts.forEach((district, index) => {
+    const sido = district.sidoCode.trim();
+    const sigungu = district.sigunguCode.trim();
+    if (!sido) issues.push({ index, field: 'sidoCode', message: '시/도를 고르세요.' });
+    if (!sigungu) {
+      issues.push({ index, field: 'sigunguCode', message: '시군구를 고르세요.' });
+    } else if (sido && !isRegionPair(sido, sigungu)) {
+      issues.push({ index, field: 'sigunguCode', message: '지역 목록에 없는 값입니다. 시/도와 시군구를 다시 고르세요.' });
+    } else if (seen.has(sigungu)) {
+      issues.push({ index, field: 'sigunguCode', message: '같은 시군구가 위에 있습니다.' });
+    }
+    if (sigungu) seen.add(sigungu);
+  });
+  return issues;
+}
+
+export const NO_POLICY_AREA_MESSAGE = '등록할 판을 하나 이상 켜세요.';
+
+const rateArea = z.object({ enabled: z.boolean(), baseRate: z.string(), premiumRate: z.string() });
+
+/**
+ * 요율 판 묶음 폼. 공통 시작일·사유와 영역 셋(인센티브형 요율표, 급여형 요율표, 할증 자치구). 켠 영역만 확인하고
+ * 보낸다. 아무 영역도 켜지 않으면 `areas` 경로로 거절한다(백엔드 A0047을 화면에서 먼저 막는다).
+ * 출력은 요청 입력(`CommissionPolicyVersionsInput`)이고 끈 영역은 `null` 이다.
+ */
+export const commissionPolicyFormSchema = (today: string) =>
   z
     .object({
-      effectiveFrom: effectiveFromText('PREMIUM_DISTRICT', today),
-      districts: z
-        .array(z.object({ sidoCode: z.string(), sigunguCode: z.string() }))
-        .max(PREMIUM_DISTRICT_MAX_COUNT, `할증 자치구는 ${PREMIUM_DISTRICT_MAX_COUNT}개까지 입력할 수 있습니다.`),
+      effectiveFrom: effectiveFromText('COMMISSION_RATE_TABLE', today),
       reason: reasonText,
+      incentive: rateArea,
+      salaried: rateArea.extend({
+        lowTierCount: z.string(),
+        lowTierRate: z.string(),
+        premiumCountsTowardTier: z.boolean(),
+      }),
+      premiumDistricts: z.object({
+        enabled: z.boolean(),
+        districts: z.array(z.object({ sidoCode: z.string(), sigunguCode: z.string() })),
+      }),
     })
     .superRefine((values, ctx) => {
-      const seen = new Set<string>();
-      values.districts.forEach((district, index) => {
-        const sido = district.sidoCode.trim();
-        const sigungu = district.sigunguCode.trim();
-        for (const [field, value, label] of [
-          ['sidoCode', sido, '시/도'],
-          ['sigunguCode', sigungu, '자치구'],
-        ] as const) {
-          if (!value) {
-            ctx.addIssue({ code: 'custom', path: ['districts', index, field], message: `${label}를 입력하세요.` });
-          } else if (value.length > DISTRICT_CODE_MAX_LENGTH) {
-            ctx.addIssue({
-              code: 'custom',
-              path: ['districts', index, field],
-              message: `${label}는 ${DISTRICT_CODE_MAX_LENGTH}자 이하로 입력하세요.`,
-            });
-          }
+      const issue = (path: (string | number)[], message: string | null) => {
+        if (message) ctx.addIssue({ code: 'custom', path, message });
+      };
+      const { incentive, salaried, premiumDistricts } = values;
+      if (!incentive.enabled && !salaried.enabled && !premiumDistricts.enabled) issue(['areas'], NO_POLICY_AREA_MESSAGE);
+      if (incentive.enabled) {
+        issue(['incentive', 'baseRate'], rateIssue(incentive.baseRate));
+        issue(['incentive', 'premiumRate'], rateIssue(incentive.premiumRate));
+      }
+      if (salaried.enabled) {
+        issue(['salaried', 'lowTierCount'], wholeRangeIssue(salaried.lowTierCount, 0, LOW_TIER_COUNT_MAX));
+        issue(['salaried', 'lowTierRate'], rateIssue(salaried.lowTierRate));
+        issue(['salaried', 'baseRate'], rateIssue(salaried.baseRate));
+        issue(['salaried', 'premiumRate'], rateIssue(salaried.premiumRate));
+      }
+      if (premiumDistricts.enabled) {
+        if (premiumDistricts.districts.length > PREMIUM_DISTRICT_MAX_COUNT) {
+          issue(['premiumDistricts', 'districts'], `할증 자치구는 ${PREMIUM_DISTRICT_MAX_COUNT}곳까지 넣을 수 있습니다.`);
         }
-        const key = `${sido}\u0000${sigungu}`;
-        if (sido && sigungu && seen.has(key)) {
-          ctx.addIssue({ code: 'custom', path: ['districts', index, 'sigunguCode'], message: '같은 자치구가 위에 있습니다.' });
+        for (const { index, field, message } of premiumDistrictIssues(premiumDistricts.districts)) {
+          issue(['premiumDistricts', 'districts', index, field], message);
         }
-        seen.add(key);
-      });
-    });
+      }
+    })
+    .transform(
+      (values): CommissionPolicyVersionsInput => ({
+        effectiveFrom: values.effectiveFrom,
+        reason: optionalReason(values.reason),
+        incentive: values.incentive.enabled
+          ? { baseRate: Number(values.incentive.baseRate), premiumRate: Number(values.incentive.premiumRate) }
+          : null,
+        salaried: values.salaried.enabled
+          ? {
+              baseRate: Number(values.salaried.baseRate),
+              premiumRate: Number(values.salaried.premiumRate),
+              lowTierCount: Number(values.salaried.lowTierCount),
+              lowTierRate: Number(values.salaried.lowTierRate),
+              premiumCountsTowardTier: values.salaried.premiumCountsTowardTier,
+            }
+          : null,
+        premiumDistricts: values.premiumDistricts.enabled
+          ? values.premiumDistricts.districts.map((district) => ({
+              sidoCode: district.sidoCode.trim(),
+              sigunguCode: district.sigunguCode.trim(),
+            }))
+          : null,
+      }),
+    );
 
-export type PremiumDistrictFormValues = z.input<ReturnType<typeof premiumDistrictFormSchema>>;
+/** 요율 판 묶음 폼 입력칸 값. */
+export type CommissionPolicyFormValues = z.input<ReturnType<typeof commissionPolicyFormSchema>>;
 
-/** 할증 자치구 새 판 폼의 처음 값. 가장 최근 판의 목록을 채운다. */
-export const premiumDistrictFormDefaults = (base?: PremiumDistrictVersion | null): PremiumDistrictFormValues => ({
-  effectiveFrom: '',
-  districts: base?.districts.length
-    ? base.districts.map((district) => ({ sidoCode: district.sidoCode, sigunguCode: district.sigunguCode }))
-    : [{ sidoCode: '', sigunguCode: '' }],
-  reason: '',
-});
+/** 영역마다 미리 채울 기준 판(같은 유형의 가장 최근 판). */
+export interface CommissionPolicyBases {
+  incentive: CommissionRateTable | null;
+  salaried: CommissionRateTable | null;
+  premiumDistricts: PremiumDistrictVersion | null;
+}
 
-export const toPremiumDistrictVersionInput = (values: PremiumDistrictFormValues): PremiumDistrictVersionInput => ({
-  effectiveFrom: values.effectiveFrom,
-  districts: values.districts.map((district) => ({
-    sidoCode: district.sidoCode.trim(),
-    sigunguCode: district.sigunguCode.trim(),
-  })),
-  reason: optionalReason(values.reason),
-});
+/**
+ * 묶음 폼의 처음 값. 영역마다 가장 최근 판의 값을 채우고 `enabled` 에 넣은 영역만 켠다.
+ * 할증 자치구 판이 없으면 빈 줄 하나로 시작한다(비운 목록은 "할증 자치구 없음"이라 일부러 비워야 한다).
+ */
+export function commissionPolicyFormDefaults(
+  bases: CommissionPolicyBases,
+  enabled: readonly PolicyArea[],
+): CommissionPolicyFormValues {
+  const rate = (table: CommissionRateTable | null) => ({
+    baseRate: table ? String(table.baseRate) : '',
+    premiumRate: table ? String(table.premiumRate) : '',
+  });
+  const salaried = bases.salaried?.sellerType === 'SALARIED' ? bases.salaried : null;
+  const districts = bases.premiumDistricts?.districts ?? [];
+  return {
+    effectiveFrom: '',
+    reason: '',
+    incentive: { enabled: enabled.includes('incentive'), ...rate(bases.incentive) },
+    salaried: {
+      enabled: enabled.includes('salaried'),
+      ...rate(salaried),
+      lowTierCount: salaried ? String(salaried.lowTierCount) : '',
+      lowTierRate: salaried ? String(salaried.lowTierRate) : '',
+      premiumCountsTowardTier: salaried?.premiumCountsTowardTier ?? false,
+    },
+    premiumDistricts: {
+      enabled: enabled.includes('premiumDistricts'),
+      districts: bases.premiumDistricts
+        ? districts.map((district) => ({ sidoCode: district.sidoCode, sigunguCode: district.sigunguCode }))
+        : [{ sidoCode: '', sigunguCode: '' }],
+    },
+  };
+}
 
 // ─── 대행사 요율 ──────────────────────────────────────────────────────────────
 
 /** 대행사 요율 새 판 폼. `today` 는 오늘(KST)이다. */
 export const salesAgencyRateFormSchema = (today: string) =>
-  z.object({
-    rate: rateText,
-    effectiveFrom: effectiveFromText('AGENCY_RATE', today),
-    reason: reasonText,
-  });
+  z
+    .object({
+      rate: rateText,
+      effectiveFrom: effectiveFromText('AGENCY_RATE', today),
+      reason: reasonText,
+    })
+    .transform(
+      (values): SalesAgencyRateInput => ({
+        rate: Number(values.rate),
+        effectiveFrom: values.effectiveFrom,
+        reason: optionalReason(values.reason),
+      }),
+    );
 
+/** 대행사 요율 폼 입력칸 값. */
 export type SalesAgencyRateFormValues = z.input<ReturnType<typeof salesAgencyRateFormSchema>>;
 
-export const toSalesAgencyRateInput = (values: SalesAgencyRateFormValues): SalesAgencyRateInput => ({
-  rate: Number(values.rate),
-  effectiveFrom: values.effectiveFrom,
-  reason: optionalReason(values.reason),
+/** 대행사 요율 새 판 폼의 처음 값. 지금 요율이 있으면 채운다. */
+export const salesAgencyRateFormDefaults = (base?: { rate: number } | null): SalesAgencyRateFormValues => ({
+  rate: base ? String(base.rate) : '',
+  effectiveFrom: '',
+  reason: '',
 });

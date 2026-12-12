@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { useScrollPos } from "@/hooks/useScrollPos";
-import { SITE_MENU } from "@/constants/navigation";
+import { SITE_INQUIRY_LINK, SITE_MENU } from "@/constants/navigation";
 import { useAuthStore } from "@/store/useAuthStore";
 import { AuthService } from "@/lib/api/auth";
 
@@ -14,7 +14,7 @@ interface HeaderProps {
   overlay: boolean;
 }
 
-/** 공개 사이트 헤더. 기존 mbus.co.kr 헤더(로고 · 가운데 메뉴 · 우측 Home/Login/Join)를 재현한다. */
+/** 공개 사이트 헤더. 기존 mbus.co.kr 헤더(로고 · 가운데 메뉴 · 우측 Home/Login/Join)에 "광고 문의" 버튼을 더했다. */
 const Header = ({ overlay }: HeaderProps) => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const isScrolled = useScrollPos(40);
@@ -44,11 +44,13 @@ const Header = ({ overlay }: HeaderProps) => {
   const closeMenu = () => setIsMenuOpen(false);
 
   const utilLinkClass = "px-2 text-[12px] leading-none text-white/80 transition-colors hover:text-white";
+  const ctaClass =
+    "site-focus inline-flex items-center justify-center rounded-full bg-site-pink font-bold text-white transition-colors hover:bg-site-pink-deep [--site-focus:var(--color-site-sky)]";
 
   return (
     <header
       className={`fixed left-0 top-0 z-50 w-full transition-colors duration-300 ${
-        solid ? "bg-[#111111]/95 shadow-md backdrop-blur" : "bg-transparent"
+        solid ? "bg-site-black/95 shadow-md backdrop-blur" : "bg-transparent"
       }`}
     >
       <div className="mx-auto flex h-[70px] max-w-[1430px] items-center justify-between px-[15px] lg:h-[90px]">
@@ -62,7 +64,7 @@ const Header = ({ overlay }: HeaderProps) => {
             <div key={item.href} className="group relative flex h-full items-center">
               <Link
                 href={item.href}
-                className="px-[38px] text-[16px] font-medium text-white transition-colors group-hover:text-[#6fc8ff] group-focus-within:text-[#6fc8ff]"
+                className="px-4 text-[16px] font-medium text-white transition-colors group-hover:text-site-sky group-focus-within:text-site-sky xl:px-[38px]"
               >
                 {item.label}
               </Link>
@@ -72,7 +74,7 @@ const Header = ({ overlay }: HeaderProps) => {
                     <Link
                       key={child.href}
                       href={child.href}
-                      className="block whitespace-nowrap px-5 py-2.5 text-center text-[14px] text-[#333] hover:bg-[#f2f2f2] hover:text-site-navy"
+                      className="block whitespace-nowrap px-5 py-2.5 text-center text-[14px] text-site-body hover:bg-site-surface hover:text-site-navy"
                     >
                       {child.label}
                     </Link>
@@ -83,34 +85,39 @@ const Header = ({ overlay }: HeaderProps) => {
           ))}
         </nav>
 
-        <div className="hidden items-center divide-x divide-white/30 lg:flex">
-          <Link href="/" className={utilLinkClass}>
-            Home
-          </Link>
-          {isLoggedIn ? (
-            <>
-              {canManage && (
-                <Link href="/manager" className={utilLinkClass}>
-                  관리자
+        <div className="hidden items-center gap-5 lg:flex">
+          <div className="flex items-center divide-x divide-white/30">
+            <Link href="/" className={utilLinkClass}>
+              Home
+            </Link>
+            {isLoggedIn ? (
+              <>
+                {canManage && (
+                  <Link href="/manager" className={utilLinkClass}>
+                    관리자
+                  </Link>
+                )}
+                <Link href="/mypage" className={utilLinkClass}>
+                  마이페이지
                 </Link>
-              )}
-              <Link href="/mypage" className={utilLinkClass}>
-                마이페이지
-              </Link>
-              <button type="button" onClick={handleLogout} className={utilLinkClass}>
-                Logout
-              </button>
-            </>
-          ) : (
-            <>
-              <Link href="/login" className={utilLinkClass}>
-                Login
-              </Link>
-              <Link href="/join" className={utilLinkClass}>
-                Join
-              </Link>
-            </>
-          )}
+                <button type="button" onClick={handleLogout} className={utilLinkClass}>
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <Link href="/login" className={utilLinkClass}>
+                  Login
+                </Link>
+                <Link href="/join" className={utilLinkClass}>
+                  Join
+                </Link>
+              </>
+            )}
+          </div>
+          <Link href={SITE_INQUIRY_LINK.href} className={`${ctaClass} h-10 px-5 text-[14px]`}>
+            {SITE_INQUIRY_LINK.label}
+          </Link>
         </div>
 
         <button
@@ -125,7 +132,10 @@ const Header = ({ overlay }: HeaderProps) => {
       </div>
 
       {isMenuOpen && (
-        <div className="max-h-[calc(100vh-70px)] overflow-y-auto border-t border-white/10 bg-[#111111] px-[15px] pb-8 lg:hidden">
+        <div className="max-h-[calc(100vh-70px)] overflow-y-auto border-t border-white/10 bg-site-black px-[15px] pb-8 lg:hidden">
+          <Link href={SITE_INQUIRY_LINK.href} onClick={closeMenu} className={`${ctaClass} mb-2 mt-5 h-12 w-full text-[16px]`}>
+            {SITE_INQUIRY_LINK.label}
+          </Link>
           <nav aria-label="모바일 메뉴">
             {SITE_MENU.map((item) => (
               <div key={item.href} className="border-b border-white/10 py-4">

@@ -2,85 +2,175 @@
 
 import Link from 'next/link';
 import useSWR from 'swr';
-import { ArrowUpRight, Phone } from 'lucide-react';
+import { ArrowRight, Clock, MapPin, Phone, RotateCw } from 'lucide-react';
 import { ContentService } from '@/lib/api/content';
 import { COMPANY_INFO } from '@/constants/site';
+import { SITE_INQUIRY_LINK } from '@/constants/navigation';
 import { formatSiteDate } from '@/components/site/format';
+import Reveal from './Reveal';
+import { HOME_CONTAINER, PRIMARY_BUTTON } from './styles';
 
-/** 홈 하단: 최근 공지 5건 · 온라인 문의 · 고객센터. */
-export default function CustomerSection() {
-  const { data, error, isLoading } = useSWR(['home-notices'], () => ContentService.notices({ page: 0, size: 5 }));
-  const notices = data?.content ?? [];
+const NOTICE_COUNT = 5;
+
+const CARD_EYEBROW = 'text-[12px] font-bold uppercase tracking-[0.16em]';
+const CARD_TITLE = 'mt-2 text-[24px] font-bold tracking-[-0.02em] md:text-[26px]';
+
+/** 공지 목록 자리. 불러오는 중·실패·빈 목록을 목록과 같은 자리·높이에서 보여 준다. */
+function NoticeList() {
+  const { data, error, isValidating, mutate } = useSWR(['home-notices'], () =>
+    ContentService.notices({ page: 0, size: NOTICE_COUNT }),
+  );
+
+  if (error && !data) {
+    return (
+      <div role="alert" className="flex min-h-[280px] flex-col items-center justify-center gap-4 text-center">
+        <p className="text-[15px] text-site-body">공지사항을 불러오지 못했습니다.</p>
+        <button
+          type="button"
+          onClick={() => void mutate()}
+          disabled={isValidating}
+          className="site-focus inline-flex h-10 items-center gap-2 rounded-full border border-site-line px-5 text-[14px] font-bold text-site-navy transition-colors hover:border-site-navy disabled:opacity-60"
+        >
+          <RotateCw aria-hidden size={15} className={isValidating ? 'motion-safe:animate-spin' : ''} />
+          다시 시도
+        </button>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <ul aria-busy="true" className="divide-y divide-site-line">
+        <li className="sr-only">불러오는 중…</li>
+        {Array.from({ length: NOTICE_COUNT }, (_, index) => (
+          <li key={index} aria-hidden className="flex items-center justify-between gap-6 py-[19px]">
+            <span className="h-4 w-3/5 rounded bg-site-surface motion-safe:animate-pulse" />
+            <span className="h-4 w-20 rounded bg-site-surface motion-safe:animate-pulse" />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  if (data.content.length === 0) {
+    return (
+      <p className="flex min-h-[280px] items-center justify-center text-[15px] text-site-muted">등록된 공지사항이 없습니다.</p>
+    );
+  }
 
   return (
-    <section className="bg-[#f2f2f2] py-16 md:py-[100px]">
-      <div className="mx-auto grid max-w-[1430px] gap-10 px-[15px] lg:grid-cols-[1.6fr_1fr_1fr] lg:gap-0">
-        <div className="lg:pr-12">
-          <div className="flex items-end justify-between border-b border-[#333] pb-4">
-            <h2 className="text-[28px] font-bold text-[#111] md:text-[34px]">NEWS</h2>
-            <Link href="/support/notice" className="text-[12px] font-medium text-[#666] hover:text-[#111]">
-              + MORE
-            </Link>
-          </div>
-          <ul className="divide-y divide-[#ddd]">
-            {isLoading && <li className="py-4 text-[14px] text-[#999]">불러오는 중…</li>}
-            {error && <li className="py-4 text-[14px] text-[#999]">공지사항을 불러오지 못했습니다.</li>}
-            {!isLoading && !error && notices.length === 0 && (
-              <li className="py-4 text-[14px] text-[#999]">등록된 공지사항이 없습니다.</li>
-            )}
-            {notices.map((notice) => (
-              <li key={notice.id}>
-                <Link
-                  href={`/support/notice/detail?id=${notice.id}`}
-                  className="flex items-center justify-between gap-4 py-3.5 text-[14px] text-[#333] hover:text-site-navy"
-                >
-                  <span className="truncate">{notice.title}</span>
-                  <span className="shrink-0 text-[13px] text-[#888]">{formatSiteDate(notice.publishedAt)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <Link
-          href="/inquiry"
-          className="group flex flex-col justify-between border-[#ddd] bg-white p-8 transition-colors hover:bg-site-navy lg:border-l"
-        >
-          <div>
-            <p className="text-[12px] text-site-navy group-hover:text-white/70">온라인 문의</p>
-            <h3 className="mt-1 text-[28px] font-bold text-[#111] group-hover:text-white">Q&amp;A</h3>
-            <p className="mt-6 text-[14px] leading-relaxed text-[#666] group-hover:text-white/80">
-              궁금한 사항을,
-              <br />
-              신속히 도와드립니다
-            </p>
-          </div>
-          <ArrowUpRight className="mt-8 self-end text-[#333] group-hover:text-white" size={22} />
-        </Link>
-
-        <div className="flex flex-col justify-between bg-white p-8 lg:border-l lg:border-[#ddd]">
-          <div>
-            <Phone className="text-site-navy" size={26} />
-            <h3 className="mt-3 text-[24px] font-bold leading-tight text-[#111]">
-              Customer
-              <br />
-              Center
-            </h3>
-            <a href={`tel:${COMPANY_INFO.tel}`} className="mt-4 block text-[26px] font-bold text-[#111]">
-              {COMPANY_INFO.tel}
-            </a>
-            <ul className="mt-3 space-y-1 text-[13px] text-[#666]">
-              {COMPANY_INFO.hours.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          </div>
+    <ul className="divide-y divide-site-line">
+      {data.content.map((notice) => (
+        <li key={notice.id}>
           <Link
-            href="/company/location"
-            className="mt-8 inline-flex w-fit items-center gap-2 rounded bg-site-navy px-5 py-3 text-[14px] font-bold text-white hover:bg-[#0f3360]"
+            href={`/support/notice/detail?id=${notice.id}`}
+            className="site-focus group flex items-center gap-4 rounded-sm py-4"
           >
-            오시는 길 <span className="text-[11px] font-normal text-white/70">Location</span>
+            {notice.pinned && (
+              <span className="shrink-0 rounded-full border border-site-pink px-2 py-0.5 text-[12px] font-bold text-site-pink">
+                공지
+              </span>
+            )}
+            <span className="min-w-0 flex-1 truncate text-[15px] text-site-body transition-colors group-hover:text-site-navy md:text-[16px]">
+              {notice.title}
+            </span>
+            <time dateTime={notice.publishedAt} className="shrink-0 text-[14px] tabular-nums text-site-subtle">
+              {formatSiteDate(notice.publishedAt)}
+            </time>
           </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 홈 하단: 최근 공지 5건 · 온라인 문의(행동 유도) · 고객센터(전화·운영시간·오시는 길). */
+export default function CustomerSection() {
+  return (
+    <section className="bg-site-surface py-24 md:py-28">
+      <div className={`${HOME_CONTAINER} grid gap-6 lg:grid-cols-12`}>
+        <Reveal className="lg:col-span-7">
+          <div className="h-full rounded-2xl bg-white p-7 md:p-10">
+            <div className="flex items-end justify-between gap-4 border-b-2 border-site-black pb-5">
+              <div>
+                <p className={`${CARD_EYEBROW} text-site-navy`}>News</p>
+                <h2 id="home-notice-title" className={`${CARD_TITLE} text-site-black`}>
+                  공지사항
+                </h2>
+              </div>
+              <Link
+                href="/support/notice"
+                className="site-focus group inline-flex shrink-0 items-center gap-1 rounded-sm text-[14px] font-bold text-site-muted transition-colors hover:text-site-navy"
+              >
+                <span className="sr-only">공지사항 </span>
+                MORE
+                <ArrowRight aria-hidden size={16} className="transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+            <NoticeList />
+          </div>
+        </Reveal>
+
+        <div className="grid gap-6 lg:col-span-5">
+          <Reveal delay={90}>
+            <div className="relative h-full overflow-hidden rounded-2xl bg-site-navy p-7 text-white [--site-focus:var(--color-site-sky)] md:p-10">
+              <div aria-hidden className="pointer-events-none absolute right-8 top-9 flex items-center gap-2">
+                <span className="size-2.5 rounded-full border-2 border-white/40" />
+                <span className="h-[2px] w-10 bg-white/30" />
+                <span className="size-3.5 rounded-full bg-site-pink" />
+              </div>
+              <p className={`${CARD_EYEBROW} text-site-sky`}>Q&amp;A</p>
+              <h2 className={CARD_TITLE}>온라인 문의</h2>
+              <p className="mt-3 break-keep text-[16px] leading-[1.7] text-white/80">궁금한 사항을, 신속히 도와드립니다</p>
+              <Link href={SITE_INQUIRY_LINK.href} className={`${PRIMARY_BUTTON} mt-8`}>
+                {SITE_INQUIRY_LINK.label}
+                <ArrowRight aria-hidden size={18} />
+              </Link>
+            </div>
+          </Reveal>
+
+          <Reveal delay={180}>
+            <div className="h-full rounded-2xl bg-white p-7 md:p-10">
+              <p className={`${CARD_EYEBROW} text-site-navy`}>Customer Center</p>
+              <h2 className={`${CARD_TITLE} text-site-black`}>고객센터</h2>
+              <a
+                href={`tel:${COMPANY_INFO.tel}`}
+                className="site-focus mt-5 inline-flex items-center gap-3 rounded-sm text-[28px] font-black tabular-nums tracking-[-0.01em] text-site-black transition-colors hover:text-site-navy md:text-[32px]"
+              >
+                <Phone aria-hidden className="size-6 text-site-pink" />
+                <span className="sr-only">전화 </span>
+                {COMPANY_INFO.tel}
+              </a>
+              <ul className="mt-6 space-y-3 text-[15px] leading-[1.6] text-site-body">
+                <li className="flex gap-3">
+                  <Clock aria-hidden className="mt-[3px] size-[18px] shrink-0 text-site-navy" />
+                  <span>
+                    <span className="sr-only">운영시간 </span>
+                    {COMPANY_INFO.hours.map((line) => (
+                      <span key={line} className="block">
+                        {line}
+                      </span>
+                    ))}
+                  </span>
+                </li>
+                <li className="flex gap-3">
+                  <MapPin aria-hidden className="mt-[3px] size-[18px] shrink-0 text-site-navy" />
+                  <span className="break-keep">
+                    <span className="sr-only">주소 </span>
+                    {COMPANY_INFO.address}
+                    <span className="mt-0.5 block text-[14px] text-site-subtle">{COMPANY_INFO.directions}</span>
+                  </span>
+                </li>
+              </ul>
+              <Link
+                href="/company/location"
+                className="site-focus group mt-7 inline-flex items-center gap-1.5 rounded-sm text-[15px] font-bold text-site-navy"
+              >
+                오시는 길
+                <ArrowRight aria-hidden size={16} className="transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+          </Reveal>
         </div>
       </div>
     </section>

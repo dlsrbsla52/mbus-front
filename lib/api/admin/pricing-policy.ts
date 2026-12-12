@@ -6,6 +6,7 @@ import {
   requireList,
   toPricingPolicy,
   type PricingPolicy,
+  type PricingPolicyBody,
   type PricingPolicyInput,
   type PricingPolicyRaw,
 } from '../sales-model';
@@ -16,7 +17,7 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
   p.then((res) => res.data.data);
 
 /** 새 판 요청 본문(iam `CreateContractPricingPolicyRequest`). 응답 원형과 같은 이름을 쓴다. */
-const toRequestBody = (input: PricingPolicyInput) => ({
+const toRequestBody = (input: PricingPolicyInput): PricingPolicyBody => ({
   effectiveFrom: toApiLocalDate(input.effectiveFrom),
   shortTermSurchargeMonthly: input.shortTermSurchargeMonthly,
   shortTermMaxMonths: input.shortTermMaxMonths,

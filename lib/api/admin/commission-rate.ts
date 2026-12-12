@@ -3,21 +3,30 @@ import { toApiLocalDate } from '../date-serializer';
 import type { ApiResponse } from '../types';
 import {
   requireList,
+  toCommissionPolicyVersions,
+  toCommissionPolicyVersionsBody,
   toCommissionRateTable,
+  toEffectiveCommissionPolicy,
   toPremiumDistrictVersion,
   toSalesAgencyRate,
+  type CommissionPolicyVersions,
+  type CommissionPolicyVersionsInput,
+  type CommissionPolicyVersionsRaw,
   type CommissionRateTable,
-  type CommissionRateTableInput,
   type CommissionRateTableRaw,
+  type EffectiveCommissionPolicy,
+  type EffectiveCommissionPolicyRaw,
   type PremiumDistrictVersion,
-  type PremiumDistrictVersionInput,
   type PremiumDistrictVersionRaw,
   type SalesAgencyRate,
+  type SalesAgencyRateBody,
   type SalesAgencyRateInput,
   type SalesAgencyRateRaw,
 } from '../sales-model';
 
 const RATE_TABLE_PATH = '/api/v1/admin/commission/rate-table';
+const EFFECTIVE_PATH = '/api/v1/admin/commission/rate-table/effective';
+const POLICY_VERSIONS_PATH = '/api/v1/admin/commission/policy-versions';
 const PREMIUM_DISTRICT_PATH = '/api/v1/admin/commission/premium-district';
 
 const agencyRatePath = (agencyId: string) => `/api/v1/admin/commission/agency/${encodeURIComponent(agencyId)}/rate`;
@@ -39,19 +48,13 @@ export const AdminCommissionRateService = {
       requireList(list, '요율표').map(toCommissionRateTable),
     ),
 
-  /** `POST /api/v1/admin/commission/rate-table` — 요율표 새 판 등록. */
-  createTable: (input: CommissionRateTableInput) =>
-    unwrap<unknown>(
-      api.post(RATE_TABLE_PATH, {
-        sellerType: input.sellerType,
-        effectiveFrom: toApiLocalDate(input.effectiveFrom),
-        baseRate: input.baseRate,
-        premiumRate: input.premiumRate,
-        lowTierCount: input.lowTierCount,
-        lowTierRate: input.lowTierRate,
-        premiumCountsTowardTier: input.premiumCountsTowardTier,
-        reason: input.reason,
-      }),
+  /**
+   * `GET /api/v1/admin/commission/rate-table/effective?date=` — 기준일(LocalDate)에 적용되는 두 유형의 요율표와
+   * 할증 자치구 판. 판이 없는 칸은 `null` 이다.
+   */
+  effective: (date: string): Promise<EffectiveCommissionPolicy> =>
+    unwrap<EffectiveCommissionPolicyRaw>(api.get(EFFECTIVE_PATH, { params: { date: toApiLocalDate(date) } })).then(
+      toEffectiveCommissionPolicy,
     ),
 
   /** `GET /api/v1/admin/commission/premium-district` — 할증 자치구 판 목록. */
@@ -60,14 +63,14 @@ export const AdminCommissionRateService = {
       requireList(list, '할증 자치구').map(toPremiumDistrictVersion),
     ),
 
-  /** `POST /api/v1/admin/commission/premium-district` — 할증 자치구 새 판 등록. */
-  createPremiumDistricts: (input: PremiumDistrictVersionInput) =>
-    unwrap<unknown>(
-      api.post(PREMIUM_DISTRICT_PATH, {
-        effectiveFrom: toApiLocalDate(input.effectiveFrom),
-        districts: input.districts,
-        reason: input.reason,
-      }),
+  /**
+   * `POST /api/v1/admin/commission/policy-versions` — 같은 시작일·사유로 인센티브형·급여형 요율표와 할증 자치구 판 중
+   * 하나 이상을 한 번에 등록한다. 모두 저장되거나 하나도 저장되지 않는다. `ADMIN_MASTER` + `MANAGE` 전용.
+   * 오류: 400 `A0047`(영역 없음)·`A0040`(시작일)·`A0041`·`A0042`(구간 칸)·`A0043`(자치구 중복)·`A0048`(지역 코드)·`00260`(칸 형식).
+   */
+  createPolicyVersions: (input: CommissionPolicyVersionsInput): Promise<CommissionPolicyVersions> =>
+    unwrap<CommissionPolicyVersionsRaw>(api.post(POLICY_VERSIONS_PATH, toCommissionPolicyVersionsBody(input))).then(
+      toCommissionPolicyVersions,
     ),
 
   /** `GET /api/v1/admin/commission/agency/{agencyId}/rate` — 대행사 요율 판 목록. */
@@ -77,12 +80,12 @@ export const AdminCommissionRateService = {
     ),
 
   /** `POST /api/v1/admin/commission/agency/{agencyId}/rate` — 대행사 요율 새 판 등록. */
-  createAgencyRate: (agencyId: string, input: SalesAgencyRateInput) =>
-    unwrap<unknown>(
-      api.post(agencyRatePath(agencyId), {
-        rate: input.rate,
-        effectiveFrom: toApiLocalDate(input.effectiveFrom),
-        reason: input.reason,
-      }),
-    ),
+  createAgencyRate: (agencyId: string, input: SalesAgencyRateInput) => {
+    const body: SalesAgencyRateBody = {
+      rate: input.rate,
+      effectiveFrom: toApiLocalDate(input.effectiveFrom),
+      reason: input.reason,
+    };
+    return unwrap<unknown>(api.post(agencyRatePath(agencyId), body));
+  },
 };

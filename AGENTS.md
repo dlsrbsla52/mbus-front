@@ -29,8 +29,10 @@ npm run dev      # 개발 서버 (localhost:3000)
 npm run build    # 프로덕션 빌드
 npm run check    # 경고 0개 lint + lint 규칙 테스트 + 단위 테스트 + 라우트 타입 생성 및 타입 검사
 npm run lint     # ESLint만 실행
-npm run gen:api  # OpenAPI 타입 재생성 (iam:8181 / stop:8182 / reservation:8183 필요)
+npm run gen:api  # OpenAPI 타입 재생성 → lib/api/generated/bus.ts (기본 출처 http://localhost:8080/api-docs)
 ```
+
+`npm run gen:api`는 백엔드 앱 하나의 스펙으로 `lib/api/generated/bus.ts`를 만든다. 출처는 `OPENAPI_SOURCE`(URL 또는 파일 경로)로 바꾼다. 서버 없이 만들려면 reservation 저장소에서 `./gradlew generateAllOpenApiDocs`로 `modules/app/build/docs/openapi/openapi.yaml`을 만든 뒤 `OPENAPI_SOURCE=<그 경로> npm run gen:api`를 실행한다. 생성 파일은 직접 고치지 않고 커밋한다(빌드와 CI는 백엔드 없이 이 파일로 타입 검사를 한다). 응답·요청 원형은 `lib/api/schema.ts`의 `ApiSchema<'이름'>` 별칭으로 모델 파일에 두고, 화면 모델로 바꾸는 `to*` 변환과 분리한다. 백엔드 DTO가 바뀌면 다시 생성하고 타입 검사가 가리키는 변환만 고친다.
 
 프로젝트 lint의 허용·차단 사례와 단위 테스트(`lib/**/*.test.mjs`)는 Node 내장 테스트 러너로 실행한다. 테스트는 `.ts` 파일을 직접 import하고(Node가 타입만 지워 읽는다), 그 모듈 안의 확장자 없는 상대 경로와 `@/` 별칭은 `test:unit`이 미리 불러오는 `scripts/test/resolve-ts.mjs`가 찾는다. 그래서 lib 모듈은 앱 코드와 같은 방식으로 import하면 된다. `.tsx`와 브라우저 전용 코드는 Node에서 읽지 못하므로 테스트할 규칙은 lib의 순수 함수로 둔다.
 
@@ -47,7 +49,7 @@ npm run test:unit
 | 일반 예약의 정류소 선택 | `lib/api/stop.ts`, `app/(protected)/reservation/new/page.tsx` | `StopService.list()`로 공개 목록을 조회한다. |
 | 관리자 정류소 관리 | `lib/api/admin/stop.ts`, `app/(manager)/manager/stop/page.tsx` | `AdminStopService.list()`와 `.detail()`을 사용한다. 지도와 단가도 같은 admin 폴더의 서비스를 사용한다. |
 | 정류소 표시와 응답 변환 | `lib/api/stop-model.ts`, `components/common/StopNumber.tsx` | 양쪽 화면은 `Stop` 타입과 라벨을 공유하고, 서비스는 `toStop`으로 좌표와 단가를 변환한다. 사람이 보는 번호는 정류장 번호 `arsNo`(없으면 "번호 없음")이고 9자리 표준 정류소 ID `stopId`는 보조 정보로 보여 준다. |
-| 판매 정책 설정(판매 조건·대행사·판매자 유형·수수료 요율) | `lib/api/sales-model.ts`, `lib/sales/validation.ts`, `lib/api/admin/{pricing-policy,sales,commission-rate}.ts` | 적용 시작일을 가진 판으로 쌓는다. 폼 값은 문자열로 받아 `lib/sales/validation.ts`에서 검증한다. 적용 시작일 하한·안내 문구·판매자 유형 취소 조건도 이 파일의 함수(`earliestEffectiveFrom` 등)가 정하고, 화면은 오늘(`kstToday`)만 넘겨 돌려받은 값을 날짜 칸 `min`·안내에 그대로 쓴다. 판 상태·삭제 가능 판단과 응답 변환은 `lib/api/sales-model.ts`에 두고, 응답에서 필수 값이 빠지면 0이나 빈 목록으로 바꾸지 않고 실패시킨다(`requireNumber`·`requireList`). 실제 할인율·요율·단가·대행사 이름은 코드·테스트에 넣지 않는다. |
+| 판매 정책 설정(판매 조건·대행사·판매자 유형·수수료 요율) | `lib/api/sales-model.ts`, `lib/sales/validation.ts`, `lib/sales/keys.ts`, `hooks/manager/sales/`, `lib/api/admin/{pricing-policy,sales,commission-rate}.ts` | 적용 시작일을 가진 판으로 쌓는다. 폼 값은 문자열로 받아 `lib/sales/validation.ts`에서 검증한다. 적용 시작일 하한·안내 문구·판매자 유형 취소 조건도 이 파일의 함수(`earliestEffectiveFrom` 등)가 정하고, 화면은 오늘(`kstToday`)만 넘겨 돌려받은 값을 날짜 칸 `min`·안내에 그대로 쓴다. 판 상태·삭제 가능 판단과 응답 변환은 `lib/api/sales-model.ts`에 두고, 응답에서 필수 값이 빠지면 0이나 빈 목록으로 바꾸지 않고 실패시킨다(`requireNumber`·`requireList`). 화면은 `hooks/manager/sales/`의 훅으로 읽는다: 판 목록은 `useVersionList`(정렬·상태·적용 중 판·가장 최근 판), 기준일 적용 값은 `useEffectivePolicy`, 대행사 정보와 요율은 `useAgencyDetail`, 대행사별 기준일 요율은 `useAgencyRateStatuses`, 판매자 목록은 `useSellers`(조건은 주소 검색 값, `useSellerListQuery`), 시도·시군구는 `hooks/manager/sales/useRegions.ts`(기준 데이터라 길게 캐시, 코드 → 이름은 `lib/api/region-model.ts`). 요율표·할증 자치구 등록은 묶음 API 하나(`createPolicyVersions`, 영역별 비교는 `policyVersionComparisons`, 서버 오류 → 칸은 `lib/sales/policy-errors.ts`)로 한다. 폼 스키마는 `.transform()`으로 요청 입력을 만들고 화면은 `useForm<z.input, unknown, z.output>`로 받는다(요율표는 `sellerType` 판별 유니온). 판 등록은 `components/manager/sales/version/`의 `RegisterDrawer`(입력 → 등록 전 확인 → 등록)와 `VersionCompare`를 쓰고, 비교 줄·기준 판·같은 시작일 안내는 `lib/sales/version-compare.ts`, 타임라인 줄·적용 예정 판은 `lib/sales/timeline.ts`가 정한다. 화면 패턴은 DESIGN.md "판매 정책" 절을 따른다. SWR 키는 `lib/sales/keys.ts`의 `salesKeys`로만 만들고, 저장에 성공하면 `useRevalidateSales()`에 바꾼 일(`SalesChange`)을 넘겨 관련 키를 함께 다시 불러온다. 다시 부를 키를 더하거나 새 조합 훅을 만들면 `salesRevalidationTargets`와 그 테스트를 함께 고친다. 실제 할인율·요율·단가·대행사 이름은 코드·테스트에 넣지 않는다. |
 | 인증 후 목록 조회 | `app/(protected)/reservation/new/page.tsx`, `components/auth/ProtectedShell.tsx` | SWR 키에 조회 조건을 포함하고 fetcher는 도메인 서비스를 호출한다. 인증 셸에서 계정별 캐시를 제공한다. |
 | 요청 날짜 조립 | `lib/api/date-serializer.ts`, `app/(manager)/manager/reservation/page.tsx` | 백엔드 필드가 LocalDate이면 `toApiLocalDate`, OffsetDateTime이면 `toApiOffsetDateTime`을 사용한다. |
 | 목록 응답 변환 | `lib/api/admin/contract.ts`의 `listByMember` | 도메인 서비스에서 `toPageResult`로 변환하고 화면에는 변환된 값을 전달한다. |
@@ -107,7 +109,7 @@ App Router route group 이름은 URL에 포함되지 않는다.
 
 - 현재 `Member.memberType`과 `Member.permissions[]`가 분리되어 있다.
 - 권한 체크는 `useAuthStore((s) => s.hasPermission('WRITE'))` 또는 `<ProtectedShell requirePermission="WRITE">` 패턴을 사용한다.
-- 관리자 라우트와 메뉴 노출 정책은 서로 어긋나지 않아야 한다. 메뉴에서 숨긴 기능도 직접 URL 접근이 가능하면 안 된다.
+- 관리자 라우트와 메뉴 노출 정책은 서로 어긋나지 않아야 한다. 메뉴에서 숨긴 기능도 직접 URL 접근이 가능하면 안 된다. 메뉴(`Sidebar`)·화면 가드(`components/manager/NavItemGuard.tsx`)·화면 안 판단은 같은 `*_NAV` 상수를 `canAccessNavItem`(`lib/auth/nav-access.ts`, 훅은 `hooks/useNavItemAccess.ts`)으로 확인한다.
 - 실제 운영 권한은 backend가 최종 강제해야 한다. frontend guard는 UX와 화면 노출 제어 용도다.
 
 ## API 모듈 규칙

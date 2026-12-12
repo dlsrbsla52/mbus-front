@@ -1,4 +1,5 @@
 import { api } from '../client';
+import type { ApiSchema } from '../schema';
 import type { ApiResponse } from '../types';
 
 export interface StopPrice {
@@ -10,31 +11,19 @@ export interface StopPrice {
   updatedAt: string;
 }
 
-export interface StopPriceCreateRequest {
-  stopId: string;
-  unitPrice: number;
-}
+/** 단가 등록 요청 본문(iam `CreateStopPriceRequest`). `stopId` 는 정류소 PK(UUID)다. */
+export type StopPriceCreateRequest = ApiSchema<'CreateStopPriceRequest'>;
 
-export interface StopPriceUpdateRequest {
-  unitPrice: number;
-}
+/** 단가 수정 요청 본문(iam `UpdateStopPriceRequest`). */
+export type StopPriceUpdateRequest = ApiSchema<'UpdateStopPriceRequest'>;
 
-/**
- * 백엔드 `StopPriceResponse` 원형. `unitPrice` 는 Kotlin `BigDecimal` 이라
- * 직렬화 설정에 따라 number(`1200000.00`) 또는 string(`"1200000.00"`) 으로 내려올 수 있다.
- */
-interface StopPriceResponseRaw {
-  id: string;
-  stopId: string;
-  unitPrice: number | string;
-  registeredById?: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
+/** 백엔드 `StopPriceResponse` 원형. */
+type StopPriceResponseRaw = ApiSchema<'StopPriceResponse'>;
 
 const toStopPrice = (raw: StopPriceResponseRaw): StopPrice => ({
   id: raw.id,
   stopId: raw.stopId,
+  // Kotlin BigDecimal 이라 숫자 대신 문자열(`'1200000.00'`)로 와도 받는다.
   unitPrice: Number(raw.unitPrice),
   registeredById: raw.registeredById ?? undefined,
   createdAt: raw.createdAt,
