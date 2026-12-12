@@ -7,13 +7,21 @@ import * as z from 'zod';
 import { Database, MapPin } from 'lucide-react';
 import FormField, { Select, TextInput } from '@/components/common/FormField';
 import { AdminStopService, type StopBulkRegisterResult } from '@/lib/api/admin/stop';
-import { STOP_TYPE_OPTIONS, type StopType } from '@/lib/api/stop-model';
+import {
+  ARS_NO_MESSAGE,
+  STANDARD_STOP_ID_MESSAGE,
+  STOP_TYPE_OPTIONS,
+  isOptionalArsNo,
+  isStandardStopId,
+  type StopType,
+} from '@/lib/api/stop-model';
 import { extractApiError } from '@/lib/api/result-codes';
 
 const STOP_TYPES = STOP_TYPE_OPTIONS.map(([value]) => value) as [StopType, ...StopType[]];
 
 const schema = z.object({
-  arsId: z.string().min(1, 'ARS ID 를 입력하세요.'),
+  stopId: z.string().trim().min(1, '표준 정류소 ID를 입력하세요.').refine(isStandardStopId, STANDARD_STOP_ID_MESSAGE),
+  arsNo: z.string().trim().refine(isOptionalArsNo, ARS_NO_MESSAGE),
   name: z.string().min(1, '정류장 이름을 입력하세요.'),
   latitude: z
     .number({ message: '위도를 입력하세요.' })
@@ -23,7 +31,6 @@ const schema = z.object({
     .number({ message: '경도를 입력하세요.' })
     .min(-180, '경도는 -180 ~ 180 사이여야 합니다.')
     .max(180, '경도는 -180 ~ 180 사이여야 합니다.'),
-  nodeId: z.string().min(1, '노드 ID 를 입력하세요.'),
   stopsType: z.enum(STOP_TYPES, { message: '정류소 유형을 선택하세요.' }),
 });
 
@@ -111,12 +118,12 @@ function SingleForm({
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<FormValues>({ resolver: zodResolver(schema) });
+  } = useForm<FormValues>({ resolver: zodResolver(schema), defaultValues: { stopId: '', arsNo: '' } });
 
   const onSubmit = async (data: FormValues) => {
     try {
       setServerError('');
-      await AdminStopService.createSimple(data);
+      await AdminStopService.createSimple({ ...data, arsNo: data.arsNo || null });
       onCreated();
     } catch (e) {
       setServerError(extractApiError(e, '등록에 실패했습니다.'));
@@ -135,11 +142,36 @@ function SingleForm({
       )}
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <FormField label="ARS ID" htmlFor="arsId" required error={errors.arsId?.message}>
-          <TextInput id="arsId" placeholder="20-123" {...register('arsId')} invalid={!!errors.arsId} />
+        <FormField
+          label="표준 정류소 ID"
+          htmlFor="stopId"
+          required
+          error={errors.stopId?.message}
+          hint="서울시 9자리 정류소 ID. 정류장을 하나로 가리키는 값입니다."
+        >
+          <TextInput
+            id="stopId"
+            inputMode="numeric"
+            maxLength={9}
+            placeholder="123456789"
+            {...register('stopId')}
+            invalid={!!errors.stopId}
+          />
         </FormField>
-        <FormField label="노드 ID" htmlFor="nodeId" required error={errors.nodeId?.message}>
-          <TextInput id="nodeId" placeholder="110000669" {...register('nodeId')} invalid={!!errors.nodeId} />
+        <FormField
+          label="정류장 번호 (ARS)"
+          htmlFor="arsNo"
+          error={errors.arsNo?.message}
+          hint="표지판의 5자리 번호. 없으면 비워 두세요."
+        >
+          <TextInput
+            id="arsNo"
+            inputMode="numeric"
+            maxLength={5}
+            placeholder="12345"
+            {...register('arsNo')}
+            invalid={!!errors.arsNo}
+          />
         </FormField>
       </div>
 
@@ -239,8 +271,8 @@ function BulkPanel({ onCompleted, bare }: { onCompleted?: () => void; bare: bool
     <div className={bare ? 'pt-5' : 'max-w-2xl rounded-lg border border-brand-gray-200 bg-white p-6'}>
       <h2 className="text-sm font-bold text-brand-black">공공 API 일괄 동기화</h2>
       <p className="mt-1 text-sm text-brand-gray-600">
-        서울시 버스정보시스템 등 공공 API 로부터 전체 정류장을 가져와 일괄 등록·갱신합니다. 기존 데이터는 ARS ID
-        기준으로 덮어쓰기 됩니다.
+        서울시 버스정보시스템 등 공공 API 로부터 전체 정류장을 가져와 일괄 등록·갱신합니다. 기존 데이터는 9자리
+        표준 정류소 ID 기준으로 갱신됩니다.
       </p>
 
       <button

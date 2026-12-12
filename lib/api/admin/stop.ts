@@ -1,14 +1,23 @@
 import { api } from '../client';
 import { toPageResult } from '../types';
 import type { ApiResponse, BackendPage, PageResult } from '../types';
-import { toStop, type BusStopResponseRaw, type Stop, type StopType, type StopListParams } from '../stop-model';
+import {
+  normalizeArsNo,
+  toStop,
+  type BusStopResponseRaw,
+  type Stop,
+  type StopType,
+  type StopListParams,
+} from '../stop-model';
 
 export interface StopCreateRequest {
-  arsId: string;
+  /** 9자리 표준 정류소 ID. */
+  stopId: string;
+  /** 5자리 정류장 번호(ARS). 비우면 번호 없이 등록한다. */
+  arsNo: string | null;
   name: string;
   latitude: number;
   longitude: number;
-  nodeId: string;
   stopsType: StopType;
 }
 
@@ -23,7 +32,7 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
   p.then((res) => res.data.data);
 
 /**
- * `GET /api/v1/admin/stop` 는 `GET /api/v1/stop` 과 동일하게 pk/stopId/stopName 중 하나가 있으면
+ * `GET /api/v1/admin/stop` 는 `GET /api/v1/stop` 과 동일하게 pk/stopId/arsNo/stopName 중 하나가 있으면
  * 해당 기준 조회, 없으면 keyword 기반 페이지 목록을 반환한다(둘 다 BackendPage 봉투).
  * ADMIN_MASTER/ADMIN_DEVELOPER + MANAGE 권한 전용.
  */
@@ -35,7 +44,7 @@ const adminStop = (params: object): Promise<PageResult<Stop>> =>
 export const AdminStopService = {
   /** 어드민 전용 정류소 목록 조회(정류장 관리 화면용). ADMIN_MASTER/ADMIN_DEVELOPER 전용. */
   list: (params: StopListParams = {}): Promise<PageResult<Stop>> => adminStop(params),
-  /** 어드민 전용 정류소 검색(이름·ARS ID 부분 일치). ADMIN_MASTER/ADMIN_DEVELOPER 전용. */
+  /** 어드민 전용 정류소 검색(이름·정류장 번호·표준 정류소 ID). ADMIN_MASTER/ADMIN_DEVELOPER 전용. */
   search: (keyword: string, params: { page?: number; size?: number } = {}): Promise<Stop[]> => {
     const q = keyword.trim();
     if (!q) return Promise.resolve([]);
@@ -48,11 +57,11 @@ export const AdminStopService = {
   createSimple: (data: StopCreateRequest) =>
     unwrap<null>(
       api.post('/api/v1/admin/stop/simple', {
-        stopId: data.arsId,
+        stopId: data.stopId.trim(),
+        arsNo: normalizeArsNo(data.arsNo),
         stopName: data.name,
         xCrd: String(data.longitude),
         yCrd: String(data.latitude),
-        nodeId: data.nodeId,
         stopsType: data.stopsType,
       }),
     ),

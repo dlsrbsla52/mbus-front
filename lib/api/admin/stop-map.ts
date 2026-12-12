@@ -13,8 +13,8 @@ import type { ApiResponse } from '../types';
 export interface StopMarker {
   /** 정류소 PK (UUID). 상세 조회 시 `pk` 로 사용. */
   id: string;
-  /** ARS ID (백엔드 `stopId`). */
-  arsId: string;
+  /** 9자리 표준 정류소 ID. 마커 응답에는 정류장 번호(ARS)가 없어 목록·제목에 이 값을 쓴다. */
+  stopId: string;
   name: string;
   lat: number;
   lng: number;
@@ -57,7 +57,7 @@ interface StopBoundsResponseRaw {
 
 const toStopMarker = (raw: StopMarkerRaw): StopMarker => ({
   id: raw.id,
-  arsId: raw.stopId,
+  stopId: raw.stopId,
   name: raw.stopName,
   lat: Number(raw.lat),
   lng: Number(raw.lng),

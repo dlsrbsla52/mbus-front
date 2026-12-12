@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import KakaoMap, { type KakaoMapBounds, type KakaoMapMarker } from '@/components/common/KakaoMap';
 import { AdminStopMapService, type StopMarker } from '@/lib/api/admin/stop-map';
 import { extractApiError } from '@/lib/api/result-codes';
-import type { StopType } from '@/lib/api/stop-model';
+import { stopOptionLabel, type StopType } from '@/lib/api/stop-model';
 
 /** 429(쿼터 초과) 응답 후 재조회를 억제할 시간. 지도 조작마다 재시도하면 상황이 악화된다. */
 const RATE_LIMIT_COOLDOWN_MS = 30_000;
@@ -148,7 +148,7 @@ export default function StopMapPanel({
   }, [stops]);
 
   const markers = useMemo<KakaoMapMarker[]>(
-    () => stops.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, title: `${s.name} (${s.arsId})` })),
+    () => stops.map((s) => ({ id: s.id, lat: s.lat, lng: s.lng, title: stopOptionLabel(s) })),
     [stops],
   );
 

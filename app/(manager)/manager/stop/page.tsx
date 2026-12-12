@@ -12,9 +12,17 @@ import ProtectedShell from '@/components/auth/ProtectedShell';
 import StopDetailFields from '@/components/manager/stop/StopDetailFields';
 import StopCreatePanel from '@/components/manager/stop/StopCreatePanel';
 import StopMapPanel from '@/components/manager/stop/StopMapPanel';
+import StopNumber from '@/components/common/StopNumber';
 import { extractApiError } from '@/lib/api/result-codes';
 import { AdminStopService } from '@/lib/api/admin/stop';
-import { STOP_TYPE_LABEL, STOP_TYPE_OPTIONS, type Stop, type StopType } from '@/lib/api/stop-model';
+import {
+  STOP_TYPE_LABEL,
+  STOP_TYPE_OPTIONS,
+  matchesStopKeyword,
+  stopNumberLabel,
+  type Stop,
+  type StopType,
+} from '@/lib/api/stop-model';
 import type { StopMarker } from '@/lib/api/admin/stop-map';
 import type { PageResult } from '@/lib/api/types';
 
@@ -29,7 +37,10 @@ const FOCUS_LEVEL = 3;
  */
 interface StopRow {
   id: string;
-  arsId: string;
+  /** 9자리 표준 정류소 ID(보조 정보). */
+  stopId: string;
+  /** 사람이 보는 정류장 번호(ARS). 번호 없는 정류장은 null, 지도 마커(번호를 내려 주지 않음)는 undefined. */
+  arsNo?: string | null;
   name: string;
   latitude: number;
   longitude: number;
@@ -40,7 +51,8 @@ interface StopRow {
 
 const rowFromStop = (s: Stop): StopRow => ({
   id: s.id,
-  arsId: s.arsId,
+  stopId: s.stopId,
+  arsNo: s.arsNo,
   name: s.name,
   latitude: s.latitude,
   longitude: s.longitude,
@@ -50,7 +62,7 @@ const rowFromStop = (s: Stop): StopRow => ({
 
 const rowFromMarker = (m: StopMarker): StopRow => ({
   id: m.id,
-  arsId: m.arsId,
+  stopId: m.stopId,
   name: m.name,
   latitude: m.lat,
   longitude: m.lng,
@@ -101,9 +113,8 @@ export default function ManagerStopListPage() {
    * 반면 검색어는 지도 조회 파라미터가 아니라서 영역 내에서 클라이언트로 거른다.
    */
   const mapRows = useMemo(() => {
-    const kw = submittedKeyword.toLowerCase();
     return mapStops
-      .filter((s) => !kw || s.name.toLowerCase().includes(kw) || s.arsId.includes(kw))
+      .filter((s) => matchesStopKeyword(s, submittedKeyword))
       .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
       .map(rowFromMarker);
   }, [mapStops, submittedKeyword]);
@@ -145,7 +156,7 @@ export default function ManagerStopListPage() {
   };
 
   const columns: DataTableColumn<StopRow>[] = [
-    { key: 'arsId', header: 'ARS ID', width: '110px', cell: (s) => <span className="font-mono text-xs">{s.arsId}</span> },
+    { key: 'stopNumber', header: '정류장 번호', width: '120px', cell: (s) => <StopNumber stop={s} /> },
     {
       key: 'name',
       header: '정류장명',
@@ -219,7 +230,7 @@ export default function ManagerStopListPage() {
               type="text"
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder={mapLinked ? '지도 영역 내에서 검색' : '정류장명 또는 ARS ID로 검색'}
+              placeholder={mapLinked ? '지도 영역 내에서 검색' : '정류장명·정류장 번호·표준 ID로 검색'}
               className="min-w-0 flex-1 rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-blue"
             />
             <button
@@ -338,7 +349,9 @@ export default function ManagerStopListPage() {
           title={
             <span className="block">
               {detailStop.name}
-              <span className="ml-2 text-xs font-normal text-brand-gray-500">ARS ID {detailStop.arsId}</span>
+              <span className="ml-2 text-xs font-normal text-brand-gray-500">
+                정류장 번호 {stopNumberLabel(detailStop)}
+              </span>
             </span>
           }
           footer={

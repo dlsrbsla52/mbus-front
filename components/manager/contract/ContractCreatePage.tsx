@@ -15,6 +15,7 @@ import {
   type ContractPaymentMethod,
 } from '@/lib/api/admin/contract';
 import { AdminStopService } from '@/lib/api/admin/stop';
+import { stopOptionLabel } from '@/lib/api/stop-model';
 import { AdminMemberService } from '@/lib/api/member';
 import { extractApiError } from '@/lib/api/result-codes';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -199,7 +200,7 @@ async function findStops(keyword: string): Promise<LookupOption[]> {
   const stops = await AdminStopService.search(keyword);
   return stops.map((stop) => ({
     id: stop.id,
-    label: `${stop.name} (${stop.arsId}) · ${stop.unitPrice == null ? '월 단가 미등록' : `월 ${stop.unitPrice.toLocaleString('ko-KR')}원`}`,
+    label: `${stopOptionLabel(stop)} · ${stop.unitPrice == null ? '월 단가 미등록' : `월 ${stop.unitPrice.toLocaleString('ko-KR')}원`}`,
   }));
 }
 
