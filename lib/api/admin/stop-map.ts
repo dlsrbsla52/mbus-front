@@ -1,5 +1,6 @@
 import { api } from '../client';
-import type { StopType } from '../stop-model';
+import type { ApiSchema } from '../schema';
+import { toStopType, type StopType } from '../stop-model';
 import type { ApiResponse } from '../types';
 
 /**
@@ -39,29 +40,20 @@ export interface StopBoundsParams {
   stopsType?: StopType;
 }
 
-interface StopMarkerRaw {
-  id: string;
-  stopId: string;
-  stopName: string;
-  /** 백엔드는 BigDecimal 이라 number 또는 string 으로 내려올 수 있다. */
-  lat: number | string;
-  lng: number | string;
-  stopsType: StopType;
-}
+/** 관리자 지도 마커 원형(iam `AdminStopMarkerResponse`). */
+type StopMarkerRaw = ApiSchema<'AdminStopMarkerResponse'>;
 
-interface StopBoundsResponseRaw {
-  items: StopMarkerRaw[];
-  truncated: boolean;
-  limit: number;
-}
+/** 관리자 지도 영역 응답 원형(iam `AdminStopBoundsResponse`). */
+type StopBoundsResponseRaw = ApiSchema<'AdminStopBoundsResponse'>;
 
 const toStopMarker = (raw: StopMarkerRaw): StopMarker => ({
   id: raw.id,
   stopId: raw.stopId,
   name: raw.stopName,
+  // 백엔드는 BigDecimal 이라 숫자 대신 문자열로 와도 받는다.
   lat: Number(raw.lat),
   lng: Number(raw.lng),
-  stopsType: raw.stopsType,
+  stopsType: toStopType(raw.stopsType),
 });
 
 /**

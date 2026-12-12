@@ -1,82 +1,78 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import ProtectedShell from '@/components/auth/ProtectedShell';
-import { errorText } from '@/components/manager/content/shared';
-import type { ManagerNavItem } from '@/constants/navigation';
 import {
-  SALES_AGENCY_STATUS_LABEL,
-  VERSION_STATUS_LABEL,
-  type SalesAgencyStatus,
-  type VersionStatus,
-} from '@/lib/api/sales-model';
-import { useAuthStore } from '@/store/useAuthStore';
+  dangerButton as baseDangerButton,
+  errorText,
+  primaryButton as basePrimaryButton,
+  secondaryButton as baseSecondaryButton,
+} from '@/components/manager/content/shared';
+import { SALES_AGENCY_STATUS_LABEL, type SalesAgencyStatus } from '@/lib/api/sales-model';
 
-export { errorText, primaryButton, secondaryButton, dangerButton } from '@/components/manager/content/shared';
+export { errorText };
 
-/**
- * 메뉴 항목과 같은 조건으로 화면을 막는다. 메뉴에서 숨긴 화면을 주소로 열어도 요청을 보내지 않게,
- * 조건을 만족할 때만 내용을 그린다(가드는 조건이 맞지 않으면 /403 으로 보낸다).
- */
-export function NavItemGuard({ item, children }: { item: ManagerNavItem; children: ReactNode }) {
-  const allowed = useAuthStore(
-    (s) =>
-      (!item.requirePermission || s.hasPermission(item.requirePermission)) &&
-      (!item.requireMemberType || s.hasMemberType(item.requireMemberType)),
-  );
-  return (
-    <ProtectedShell requirePermission={item.requirePermission} requireMemberType={item.requireMemberType}>
-      {allowed ? children : null}
-    </ProtectedShell>
-  );
-}
+/** 판매 정책 화면 버튼. 좁은 칸·드로어 실행 줄에서도 글자가 두 줄로 깨지지 않게 줄을 바꾸지 않는다. */
+export const primaryButton = `${basePrimaryButton} whitespace-nowrap`;
+export const secondaryButton = `${baseSecondaryButton} whitespace-nowrap`;
+export const dangerButton = `${baseDangerButton} whitespace-nowrap`;
 
-/** 대행사 목록 SWR 키. 대행사 화면과 수수료 요율 화면이 같은 캐시를 쓴다. */
-export const SALES_AGENCIES_KEY = 'admin-sales-agencies';
+/** 표·타임라인 줄 안의 작은 글자 버튼(자세히·기간 추가·취소 등). */
+export const rowActionButton =
+  'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-1 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-blue disabled:opacity-40';
 
 const AGENCY_BADGE: Record<SalesAgencyStatus, string> = {
-  ACTIVE: 'bg-success-soft text-success',
-  INACTIVE: 'bg-brand-gray-100 text-brand-gray-500',
+  ACTIVE: 'bg-success-soft text-success-strong',
+  INACTIVE: 'bg-brand-gray-100 text-brand-gray-600',
 };
 
 export function AgencyStatusBadge({ status }: { status: SalesAgencyStatus }) {
   return (
-    <span className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${AGENCY_BADGE[status] ?? AGENCY_BADGE.INACTIVE}`}>
+    <span
+      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${AGENCY_BADGE[status] ?? AGENCY_BADGE.INACTIVE}`}
+    >
       {SALES_AGENCY_STATUS_LABEL[status] ?? status}
     </span>
   );
 }
 
-const VERSION_BADGE: Record<VersionStatus, string> = {
-  SCHEDULED: 'bg-warning-soft text-amber-700',
-  CURRENT: 'bg-success-soft text-success',
-  PAST: 'bg-brand-gray-100 text-brand-gray-500',
-};
-
-export function VersionStatusBadge({
-  status,
-  labels = VERSION_STATUS_LABEL,
-}: {
-  status: VersionStatus | undefined;
-  labels?: Record<VersionStatus, string>;
-}) {
-  if (!status) return null;
-  return (
-    <span className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold ${VERSION_BADGE[status]}`}>
-      {labels[status]}
-    </span>
-  );
-}
-
-/** 조회 실패. 빈 목록과 구분해 보여 주고 다시 시도할 수 있게 한다. */
+/** 조회 실패. 빈 목록과 구분해 같은 자리에 보여 주고 다시 시도할 수 있게 한다. */
 export function QueryError({ error, fallback, onRetry }: { error: unknown; fallback: string; onRetry: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger">
+    <div
+      role="alert"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-danger"
+    >
       <span>{errorText(error, fallback)}</span>
-      <button type="button" className="text-sm font-semibold underline" onClick={onRetry}>
+      <button type="button" className="whitespace-nowrap text-sm font-semibold underline" onClick={onRetry}>
         다시 시도
       </button>
     </div>
+  );
+}
+
+/**
+ * 조회 상태를 한 자리에서 고른다. 데이터가 있으면 오류가 나도 지우지 않고 위에 오류만 얹는다(DESIGN.md Interaction states).
+ * 데이터가 없고 오류면 그 자리에 오류와 다시 시도를 보인다.
+ */
+export function QueryState({
+  error,
+  hasData,
+  fallback,
+  onRetry,
+  children,
+}: {
+  error: unknown;
+  hasData: boolean;
+  fallback: string;
+  onRetry: () => void;
+  children: ReactNode;
+}) {
+  if (error && !hasData) return <QueryError error={error} fallback={fallback} onRetry={onRetry} />;
+  return (
+    <>
+      {error ? <QueryError error={error} fallback={`${fallback} 마지막으로 불러온 내용을 보여 줍니다.`} onRetry={onRetry} /> : null}
+      {children}
+    </>
   );
 }
 
@@ -92,7 +88,7 @@ export function FormError({ message }: { message: string }) {
 export function SuccessMessage({ message }: { message: string }) {
   if (!message) return null;
   return (
-    <p role="status" className="rounded-md border border-success/30 bg-success-soft px-3 py-2 text-sm text-success">
+    <p role="status" className="rounded-md border border-success/30 bg-success-soft px-3 py-2 text-sm text-success-strong">
       {message}
     </p>
   );
@@ -108,22 +104,27 @@ export function InfoItem({ label, children }: { label: string; children: ReactNo
   );
 }
 
-/** 표 안의 작은 숫자 입력칸. 오류가 있으면 테두리를 붉게 하고 아래에 문구를 단다. */
-export function CellInput({
-  error,
-  className = '',
-  ...rest
-}: React.InputHTMLAttributes<HTMLInputElement> & { error?: string }) {
+/** 화면 안 영역 제목과 설명, 오른쪽 동작. */
+export function SectionHeading({
+  id,
+  title,
+  description,
+  actions,
+}: {
+  id: string;
+  title: string;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-1">
-      <input
-        {...rest}
-        aria-invalid={error ? true : undefined}
-        className={`w-full rounded-md border bg-white px-2 py-1.5 text-right font-mono text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue ${
-          error ? 'border-danger' : 'border-brand-gray-200'
-        } ${className}`}
-      />
-      {error && <p className="text-xs text-danger">{error}</p>}
+    <div className="flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 id={id} className="text-lg font-bold text-brand-black">
+          {title}
+        </h2>
+        {description && <p className="mt-1 text-sm text-brand-gray-500">{description}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import { api } from '../client';
+import type { ApiSchema } from '../schema';
 import { toPageResult } from '../types';
 import type { ApiResponse, BackendPage, PageResult } from '../types';
 import {
   normalizeArsNo,
   toStop,
-  type BusStopResponseRaw,
+  type AdminStopResponseRaw,
   type Stop,
   type StopType,
   type StopListParams,
@@ -21,12 +22,20 @@ export interface StopCreateRequest {
   stopsType: StopType;
 }
 
-export interface StopBulkRegisterResult {
-  savedCount: number;
-  updatedCount: number;
-  skippedCount: number;
-  totalCount: number;
-}
+/** 공공 API 일괄 등록 결과(iam `StopBulkRegisterResponse`). */
+export type StopBulkRegisterResult = ApiSchema<'StopBulkRegisterResponse'>;
+
+/** 수기 등록 요청 본문(iam `CreateSimpleStopRequest`). 좌표는 문자열로 보낸다. */
+type CreateSimpleStopBody = ApiSchema<'CreateSimpleStopRequest'>;
+
+const toCreateSimpleStopBody = (data: StopCreateRequest): CreateSimpleStopBody => ({
+  stopId: data.stopId.trim(),
+  arsNo: normalizeArsNo(data.arsNo),
+  stopName: data.name,
+  xCrd: String(data.longitude),
+  yCrd: String(data.latitude),
+  stopsType: data.stopsType,
+});
 
 const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
   p.then((res) => res.data.data);
@@ -38,7 +47,7 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
  */
 const adminStop = (params: object): Promise<PageResult<Stop>> =>
   api
-    .get<ApiResponse<BackendPage<BusStopResponseRaw>>>('/api/v1/admin/stop', { params })
+    .get<ApiResponse<BackendPage<AdminStopResponseRaw>>>('/api/v1/admin/stop', { params })
     .then((res) => toPageResult(res.data.data, toStop));
 
 export const AdminStopService = {
@@ -55,15 +64,6 @@ export const AdminStopService = {
     adminStop({ pk: id }).then((result) => result.content[0] ?? null),
 
   createSimple: (data: StopCreateRequest) =>
-    unwrap<null>(
-      api.post('/api/v1/admin/stop/simple', {
-        stopId: data.stopId.trim(),
-        arsNo: normalizeArsNo(data.arsNo),
-        stopName: data.name,
-        xCrd: String(data.longitude),
-        yCrd: String(data.latitude),
-        stopsType: data.stopsType,
-      }),
-    ),
+    unwrap<null>(api.post('/api/v1/admin/stop/simple', toCreateSimpleStopBody(data))),
   registerBulk: () => unwrap<StopBulkRegisterResult>(api.post('/api/v1/admin/stop/register/bulk')),
 };

@@ -6,6 +6,7 @@ import Link from 'next/link';
 import ProtectedShell from '@/components/auth/ProtectedShell';
 import FormField, { Select, TextInput } from '@/components/common/FormField';
 import { CONTRACT_CREATE_NAV, CONTRACT_MANAGE_NAV } from '@/constants/navigation';
+import { useNavItemAccess } from '@/hooks/useNavItemAccess';
 import { useAuthStore } from '@/store/useAuthStore';
 import PageHeader from '@/components/common/PageHeader';
 import DataTable, { type DataTableColumn } from '@/components/common/DataTable';
@@ -97,9 +98,7 @@ function ErrorBox({ message }: { message: string }) {
 // ─── 목록 페이지 ──────────────────────────────────────────────────────────────
 
 export default function ManagerContractPage() {
-  const canManage = useAuthStore((state) =>
-    state.hasPermission(CONTRACT_MANAGE_NAV.requirePermission) && state.hasMemberType(CONTRACT_MANAGE_NAV.requireMemberType),
-  );
+  const canManage = useNavItemAccess(CONTRACT_MANAGE_NAV);
 
   return (
     <ProtectedShell requirePermission={CONTRACT_MANAGE_NAV.requirePermission} requireMemberType={CONTRACT_MANAGE_NAV.requireMemberType}>

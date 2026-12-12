@@ -14,6 +14,7 @@ import {
   Images,
   KeyRound,
   LayoutDashboard,
+  LayoutGrid,
   MapPin,
   Megaphone,
   MessageSquareText,
@@ -24,11 +25,13 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
-import { MANAGER_NAV, type ManagerNavItem } from '@/constants/navigation';
+import { MANAGER_NAV } from '@/constants/navigation';
+import { canAccessNavItem } from '@/lib/auth/nav-access';
 import { useAuthStore } from '@/store/useAuthStore';
 
 const ICONS: Record<string, LucideIcon> = {
   LayoutDashboard,
+  LayoutGrid,
   BarChart3,
   MapPin,
   CircleDollarSign,
@@ -55,14 +58,7 @@ interface SidebarProps {
 
 export default function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
-  const hasPermission = useAuthStore((s) => s.hasPermission);
-  const hasMemberType = useAuthStore((s) => s.hasMemberType);
-
-  const canSee = (item: ManagerNavItem) => {
-    if (item.requirePermission && !hasPermission(item.requirePermission)) return false;
-    if (item.requireMemberType && !hasMemberType(item.requireMemberType)) return false;
-    return true;
-  };
+  const user = useAuthStore((s) => s.user);
 
   return (
     <nav className="flex h-full w-60 flex-col gap-6 bg-brand-black px-4 py-6 text-brand-gray-100">
@@ -77,7 +73,7 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
 
       <div className="flex flex-1 flex-col gap-5 overflow-y-auto">
         {MANAGER_NAV.map((group) => {
-          const items = group.items.filter(canSee);
+          const items = group.items.filter((item) => canAccessNavItem(item, user));
           if (items.length === 0) return null;
           return (
             <div key={group.title}>
