@@ -11,11 +11,11 @@ const Footer = () => {
   const snsLinks = SNS_LINKS.filter((sns) => sns.href);
 
   return (
-    <footer className="bg-[#111111] pb-14 pt-12 text-[13px] text-[#999] lg:pt-[60px]">
+    <footer className="bg-site-black pb-14 pt-12 text-[13px] text-white/60 lg:pt-[60px]">
       <div className="mx-auto max-w-[1430px] px-[15px]">
         <nav className="flex flex-wrap gap-x-10 gap-y-3" aria-label="푸터 메뉴">
           {SITE_MENU.map((item) => (
-            <Link key={item.href} href={item.href} className="text-[14px] font-medium text-white hover:text-[#6fc8ff]">
+            <Link key={item.href} href={item.href} className="text-[14px] font-medium text-white hover:text-site-sky">
               {item.label}
             </Link>
           ))}
@@ -64,7 +64,7 @@ const Footer = () => {
                 관련 사이트 바로 가기
                 <ChevronUp size={14} className="transition-transform group-open:rotate-180" />
               </summary>
-              <ul className="absolute bottom-full left-0 mb-1 w-[200px] border border-white/20 bg-[#1b1b1b] py-1">
+              <ul className="absolute bottom-full left-0 mb-1 w-[200px] border border-white/20 bg-site-black py-1">
                 {FAMILY_SITES.map((site) => (
                   <li key={site.href}>
                     <a

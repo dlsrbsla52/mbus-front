@@ -1,24 +1,33 @@
 'use client';
 
 import { useState } from 'react';
+import { Pause, Play } from 'lucide-react';
 import { PARTNERS, type Partner } from '@/constants/site';
+import { marqueeDuration, splitIntoRows } from '@/lib/site/home';
+import Reveal from './Reveal';
+import SectionHeading from './SectionHeading';
+import { HOME_CONTAINER } from './styles';
 
-const PartnerLabel = ({ label }: { label: string }) => (
-  <span className="whitespace-pre-line break-keep text-center text-[11.5px] font-extrabold leading-tight tracking-tight text-[#12395f]">
+const PartnerLabel = ({ label, small = false }: { label: string; small?: boolean }) => (
+  <span
+    className={`whitespace-pre-line break-keep text-center font-bold leading-tight tracking-[-0.01em] text-site-navy ${
+      small ? 'text-[11px]' : 'text-[14px]'
+    }`}
+  >
     {label}
   </span>
 );
 
-/** 로고를 불러오지 못하면 기존 사이트처럼 이름 카드로 바꾼다. */
-function PartnerCard({ partner }: { partner: Partner }) {
+/** 파트너 카드. 로고는 흑백으로 두었다가 마우스를 올리면 색이 돌아오고, 로고가 없거나 깨지면 같은 크기의 이름 카드가 된다. */
+function PartnerCard({ partner, fluid = false }: { partner: Partner; fluid?: boolean }) {
   const [broken, setBroken] = useState(false);
   const showLogo = partner.logo && !broken;
 
   return (
     <div
-      className={`flex h-[62px] items-center justify-center rounded-lg bg-white px-2 transition duration-200 hover:-translate-y-1 hover:shadow-[0_8px_20px_rgba(79,195,247,0.35)] md:h-[74px] ${
-        partner.stacked ? 'flex-col' : ''
-      }`}
+      className={`group/card flex h-[76px] items-center justify-center gap-1 rounded-xl bg-white px-5 ${
+        fluid ? 'w-full' : 'w-[188px]'
+      } ${partner.stacked && showLogo ? 'flex-col' : ''}`}
     >
       {showLogo ? (
         <>
@@ -26,11 +35,13 @@ function PartnerCard({ partner }: { partner: Partner }) {
           <img
             src={partner.logo ?? undefined}
             alt={partner.name}
-            className={`max-w-full object-contain ${partner.stacked ? 'max-h-[38px]' : 'max-h-full'}`}
+            decoding="async"
             onError={() => setBroken(true)}
-            loading="lazy"
+            className={`max-w-full object-contain opacity-80 grayscale transition duration-300 group-hover/card:opacity-100 group-hover/card:grayscale-0 ${
+              partner.stacked ? 'max-h-[34px]' : 'max-h-[44px]'
+            }`}
           />
-          {partner.stacked && <PartnerLabel label={partner.label} />}
+          {partner.stacked && <PartnerLabel label={partner.label} small />}
         </>
       ) : (
         <PartnerLabel label={partner.label} />
@@ -39,28 +50,90 @@ function PartnerCard({ partner }: { partner: Partner }) {
   );
 }
 
-/** "이미 서울버스TV와 함께한 의료기관" 파트너 로고 그리드. */
-export default function PartnersSection() {
+/** 천천히 흐르는 로고 띠 한 줄. 같은 목록을 한 번 더 이어 붙여 끊김 없이 돌고, 복제본은 보조기술에서 숨긴다. */
+function MarqueeRow({ partners, reverse, paused }: { partners: Partner[]; reverse: boolean; paused: boolean }) {
+  const list = (duplicate: boolean) => (
+    <ul aria-hidden={duplicate || undefined} className="flex shrink-0 gap-3 pr-3">
+      {partners.map((partner) => (
+        <li key={partner.name}>
+          <PartnerCard partner={partner} />
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
-    <section className="relative overflow-hidden bg-[radial-gradient(1200px_520px_at_15%_0%,rgba(43,88,150,0.55)_0%,transparent_62%),radial-gradient(900px_520px_at_88%_100%,rgba(24,64,120,0.45)_0%,transparent_62%),linear-gradient(135deg,#0b1524_0%,#132a45_45%,#0d1c30_100%)] px-4 pb-14 pt-[74px] md:px-10">
+    <div className="group overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_7%,black_93%,transparent)]">
+      <div
+        className={`flex w-max animate-site-marquee group-hover:[animation-play-state:paused] ${
+          reverse ? '[animation-direction:reverse]' : ''
+        } ${paused ? '[animation-play-state:paused]' : ''}`}
+        style={{ animationDuration: marqueeDuration(partners.length) }}
+      >
+        {list(false)}
+        {list(true)}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * "이미 서울버스TV와 함께한 의료기관". 로고 띠 두 줄이 서로 반대 방향으로 천천히 흐른다.
+ * 마우스를 올리거나 정지 버튼을 누르면 멈추고, `prefers-reduced-motion`이면 띠 대신 멈춘 격자를 보여 준다.
+ */
+export default function PartnersSection() {
+  const [paused, setPaused] = useState(false);
+  const rows = splitIntoRows(PARTNERS, 2);
+
+  return (
+    <section
+      aria-labelledby="home-partners-title"
+      className="relative isolate overflow-hidden bg-site-ink py-24 text-white [--site-focus:var(--color-site-sky)] md:py-28"
+    >
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 origin-top-left -skew-y-6 bg-[linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] bg-[length:64px_64px]"
+        className="absolute inset-0 -z-10 bg-[radial-gradient(900px_480px_at_12%_0%,color-mix(in_oklab,var(--color-site-navy)_70%,transparent),transparent_70%)]"
       />
-      <div className="relative mx-auto max-w-[1560px]">
-        <div className="mb-7 text-center">
-          <p className="mb-2.5 text-[12px] font-bold tracking-[3px] text-site-sky">MEDIABUS PARTNERS</p>
-          <h2 className="text-[20px] font-extrabold tracking-tight text-white md:text-[30px]">
-            이미 <span className="text-[#4fc3f7]">서울버스TV</span>와 함께한 의료기관
-          </h2>
-          <p className="mt-2 text-[14px] font-light text-white/60">930만 서울 시민의 하루, 그 안에서 브랜드를 알린 파트너들입니다</p>
-        </div>
-        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-7 md:gap-2.5 lg:grid-cols-9 xl:grid-cols-11">
-          {PARTNERS.map((partner) => (
-            <PartnerCard key={partner.name} partner={partner} />
-          ))}
-        </div>
+
+      <div className={`${HOME_CONTAINER} flex flex-col items-start justify-between gap-8 md:flex-row md:items-end`}>
+        <Reveal>
+          <SectionHeading
+            id="home-partners-title"
+            dark
+            eyebrow="Mediabus Partners"
+            title={
+              <>
+                이미 <span className="text-site-sky">서울버스TV</span>와 함께한 의료기관
+              </>
+            }
+            description="서울 시민의 하루, 그 안에서 브랜드를 알린 파트너들입니다"
+          />
+        </Reveal>
+        <button
+          type="button"
+          onClick={() => setPaused((value) => !value)}
+          aria-label={paused ? '파트너 로고 흐름 재생' : '파트너 로고 흐름 정지'}
+          className="site-focus grid size-11 shrink-0 place-items-center rounded-full border border-white/25 text-white transition-colors hover:bg-white/10 motion-reduce:hidden"
+        >
+          {paused ? <Play size={16} aria-hidden /> : <Pause size={16} aria-hidden />}
+        </button>
       </div>
+
+      <div className="mt-12 space-y-3 motion-reduce:hidden md:mt-14">
+        {rows.map((row, index) => (
+          <MarqueeRow key={row[0]?.name ?? index} partners={row} reverse={index % 2 === 1} paused={paused} />
+        ))}
+      </div>
+
+      <ul
+        className={`${HOME_CONTAINER} mt-12 hidden grid-cols-2 gap-3 motion-reduce:grid sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6`}
+      >
+        {PARTNERS.map((partner) => (
+          <li key={partner.name}>
+            <PartnerCard partner={partner} fluid />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

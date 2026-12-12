@@ -6,6 +6,7 @@ import useSWR from 'swr';
 import FormField, { Select, TextInput } from '@/components/common/FormField';
 import PageHeader from '@/components/common/PageHeader';
 import { CONTRACT_CREATE_NAV, CONTRACT_MANAGE_NAV } from '@/constants/navigation';
+import { useNavItemAccess } from '@/hooks/useNavItemAccess';
 import {
   AdminContractService,
   CONTRACT_PAYMENT_CYCLE_LABEL,
@@ -24,19 +25,13 @@ const AMOUNT_PATTERN = '[0-9]{1,13}(?:[.][0-9]{1,2})?';
 const BUTTON_CLASS = 'rounded-md bg-brand-black px-4 py-2 text-sm font-semibold text-white disabled:opacity-50';
 
 export default function ContractCreatePage() {
-  const canCreate = useAuthStore((state) =>
-    state.hasPermission(CONTRACT_CREATE_NAV.requirePermission) &&
-    state.hasMemberType(CONTRACT_CREATE_NAV.requireMemberType),
-  );
+  const canCreate = useNavItemAccess(CONTRACT_CREATE_NAV);
 
   return canCreate ? <ContractCreateForm /> : null;
 }
 
 function ContractCreateForm() {
-  const canManage = useAuthStore((state) =>
-    state.hasPermission(CONTRACT_MANAGE_NAV.requirePermission) &&
-    state.hasMemberType(CONTRACT_MANAGE_NAV.requireMemberType),
-  );
+  const canManage = useNavItemAccess(CONTRACT_MANAGE_NAV);
   const canAssign = useAuthStore((state) =>
     state.hasPermission('MANAGE') && state.hasMemberType('ADMIN_MASTER'),
   );
