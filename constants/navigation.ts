@@ -81,6 +81,45 @@ export const CONTRACT_CREATE_NAV = {
   requireMemberType: ["ADMIN_USER", "ADMIN_MASTER", "ADMIN_DEVELOPER"],
 } satisfies ManagerNavItem;
 
+/** 판매 조건 판(할인·보너스·할증·해지 조건). 백엔드가 마스터 관리자에게만 연다. */
+export const SALES_PRICING_NAV = {
+  label: "판매 조건",
+  href: "/manager/sales/pricing",
+  icon: "Tags",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER"],
+} satisfies ManagerNavItem;
+
+export const SALES_AGENCY_NAV = {
+  label: "대행사",
+  href: "/manager/sales/agency",
+  icon: "Building2",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+export const SELLER_TYPE_NAV = {
+  label: "판매자 유형",
+  href: "/manager/sales/seller-type",
+  icon: "UserCog",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+/**
+ * 판매자 유형별 요율표, 할증 자치구, 대행사별 요율. 조회는 마스터·개발자 관리자가 하고,
+ * 등록은 마스터 관리자만 한다(`COMMISSION_RATE_EDITORS`). 대행사 목록도 읽으므로 대행사 메뉴와 권한이 같다.
+ */
+export const COMMISSION_RATE_NAV = {
+  label: "수수료 요율",
+  href: "/manager/sales/commission-rate",
+  icon: "Percent",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+export const COMMISSION_RATE_EDITORS: MemberType[] = ["ADMIN_MASTER"];
+
 export const MANAGER_NAV: ManagerNavGroup[] = [
   {
     title: "운영",
@@ -113,6 +152,10 @@ export const MANAGER_NAV: ManagerNavGroup[] = [
       CONTRACT_MANAGE_NAV,
       CONTRACT_CREATE_NAV,
     ],
+  },
+  {
+    title: "판매 정책",
+    items: [SALES_PRICING_NAV, SALES_AGENCY_NAV, SELLER_TYPE_NAV, COMMISSION_RATE_NAV],
   },
   {
     title: "회원·알림",

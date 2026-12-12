@@ -17,6 +17,33 @@ export function toApiOffsetDateTime(dateStr: string, time = '00:00:00'): string 
   return `${dateStr.slice(0, 10)}T${time}${KST_OFFSET}`;
 }
 
+const LOCAL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** `YYYY-MM-DD` 형식이고 달력에 있는 날짜인지 확인한다(2월 30일 등은 거절). */
+export function isValidLocalDate(value: string): boolean {
+  const match = LOCAL_DATE_PATTERN.exec(value);
+  if (!match) return false;
+  const [, y, m, d] = match.map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/**
+ * 한국 시간 기준 오늘(YYYY-MM-DD). 적용 시작일처럼 "오늘·내일 이후"를 가르는 LocalDate 비교에 쓴다.
+ * `toISOString()` 은 UTC 날짜라 한국 시간 오전 9시 전에는 하루 전날이 나오므로 쓰지 않는다.
+ */
+export function kstToday(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(now);
+}
+
+/** LocalDate 문자열(YYYY-MM-DD)에 일수를 더한다. 시간대와 무관하게 달력 날짜만 계산한다. */
+export function addDaysToLocalDate(value: string, days: number): string {
+  const [y, m, d] = value.slice(0, 10).split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d + days));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
 /**
  * 백엔드 OffsetDateTime 응답값을 Date 객체로 변환한다.
  * 표시용(toLocaleString 등) 변환에 사용.

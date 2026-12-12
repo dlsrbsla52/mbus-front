@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint --max-warnings=0",
     "test:lint": "node --test scripts/eslint/mbus.test.mjs",
-    "test:unit": "node --test \"lib/**/*.test.mjs\"",
+    "test:unit": "node --import ./scripts/test/resolve-ts.mjs --test \"lib/**/*.test.mjs\"",
     "typecheck": "next typegen && tsc --noEmit --incremental false",
     "check": "npm run lint && npm run test:lint && npm run test:unit && npm run typecheck",
     "gen:api": "bash scripts/gen-api.sh",

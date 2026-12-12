@@ -8,6 +8,7 @@ import DataTable, { type DataTableColumn } from '@/components/common/DataTable';
 import Pagination from '@/components/common/Pagination';
 import { StopService } from '@/lib/api/stop';
 import type { Stop } from '@/lib/api/stop-model';
+import StopNumber from '@/components/common/StopNumber';
 import {
   ReservationService,
   type ReservationCreateResponse,
@@ -104,10 +105,10 @@ export default function ReservationNewPage() {
       ),
     },
     {
-      key: 'arsId',
-      header: 'ARS',
-      width: '100px',
-      cell: (s) => <span className="font-mono text-xs">{s.arsId}</span>,
+      key: 'stopNumber',
+      header: '정류장 번호',
+      width: '110px',
+      cell: (s) => <StopNumber stop={s} />,
     },
     {
       key: 'name',

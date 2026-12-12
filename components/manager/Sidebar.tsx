@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   BarChart3,
   BellRing,
+  Building2,
   CalendarClock,
   CircleDollarSign,
   CircleHelp,
@@ -16,7 +17,10 @@ import {
   MapPin,
   Megaphone,
   MessageSquareText,
+  Percent,
   ShieldCheck,
+  Tags,
+  UserCog,
   Users,
   type LucideIcon,
 } from 'lucide-react';
@@ -39,6 +43,10 @@ const ICONS: Record<string, LucideIcon> = {
   Megaphone,
   CircleHelp,
   MessageSquareText,
+  Tags,
+  Building2,
+  UserCog,
+  Percent,
 };
 
 interface SidebarProps {

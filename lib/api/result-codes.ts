@@ -54,6 +54,8 @@ export const RESULT_CODES = {
   // 같은 회원의 다른 예약을 처리하고 있다. 예약 결과 목록의 errorCode 로 온다.
   RESERVATION_IN_PROGRESS: 'R0014',
   CONTRACT_PERIOD_OVERLAP: 'C0004',
+  // 판매 조건: 할증 월액이 있는데 할증 상한 개월이 혜택 최소 개월 이상이다(400). 폼의 할증 적용 개월 칸에 단다.
+  PRICING_SURCHARGE_OVERLAPS_BENEFIT: 'C0027',
 
   INTERNAL_ERROR: '99999',
 } as const;
@@ -102,7 +104,10 @@ type AxiosLikeError = {
   };
 };
 
-const codeOf = (e: unknown): string | undefined => (e as AxiosLikeError).response?.data?.code;
+const codeOf = (e: unknown): string | undefined => (e as AxiosLikeError | null | undefined)?.response?.data?.code;
+
+/** 에러 응답의 결과 코드. 서버 응답이 없으면(네트워크 오류·브라우저 단계 오류) `undefined`. 서버 오류를 폼 칸에 연결할 때 쓴다. */
+export const resultCodeOf = (e: unknown): string | undefined => codeOf(e);
 
 /** 로그인이 필요하거나 로그인이 끝나서 난 에러인지 확인한다. */
 export const isLoginRequired = (e: unknown): boolean => codeOf(e) === RESULT_CODES.AUTH_LOGIN_REQUIRED;

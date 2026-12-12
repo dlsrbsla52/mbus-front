@@ -32,7 +32,7 @@ npm run lint     # ESLint만 실행
 npm run gen:api  # OpenAPI 타입 재생성 (iam:8181 / stop:8182 / reservation:8183 필요)
 ```
 
-프로젝트 lint의 허용·차단 사례와 단위 테스트(`lib/**/*.test.mjs`)는 Node 내장 테스트 러너로 실행한다.
+프로젝트 lint의 허용·차단 사례와 단위 테스트(`lib/**/*.test.mjs`)는 Node 내장 테스트 러너로 실행한다. 테스트는 `.ts` 파일을 직접 import하고(Node가 타입만 지워 읽는다), 그 모듈 안의 확장자 없는 상대 경로와 `@/` 별칭은 `test:unit`이 미리 불러오는 `scripts/test/resolve-ts.mjs`가 찾는다. 그래서 lib 모듈은 앱 코드와 같은 방식으로 import하면 된다. `.tsx`와 브라우저 전용 코드는 Node에서 읽지 못하므로 테스트할 규칙은 lib의 순수 함수로 둔다.
 
 ```bash
 npm run test:lint
@@ -46,7 +46,8 @@ npm run test:unit
 | 로그인·복원 | `store/useAuthStore.ts`, `components/auth/AuthGate.tsx` | 로그인에 성공하면 `startSession`으로 사이트를 기록하고, 부팅 시 내 정보 조회로 로그인 여부를 확인한다. |
 | 일반 예약의 정류소 선택 | `lib/api/stop.ts`, `app/(protected)/reservation/new/page.tsx` | `StopService.list()`로 공개 목록을 조회한다. |
 | 관리자 정류소 관리 | `lib/api/admin/stop.ts`, `app/(manager)/manager/stop/page.tsx` | `AdminStopService.list()`와 `.detail()`을 사용한다. 지도와 단가도 같은 admin 폴더의 서비스를 사용한다. |
-| 정류소 표시와 응답 변환 | `lib/api/stop-model.ts` | 양쪽 화면은 `Stop` 타입과 라벨을 공유하고, 서비스는 `toStop`으로 좌표와 단가를 변환한다. |
+| 정류소 표시와 응답 변환 | `lib/api/stop-model.ts`, `components/common/StopNumber.tsx` | 양쪽 화면은 `Stop` 타입과 라벨을 공유하고, 서비스는 `toStop`으로 좌표와 단가를 변환한다. 사람이 보는 번호는 정류장 번호 `arsNo`(없으면 "번호 없음")이고 9자리 표준 정류소 ID `stopId`는 보조 정보로 보여 준다. |
+| 판매 정책 설정(판매 조건·대행사·판매자 유형·수수료 요율) | `lib/api/sales-model.ts`, `lib/sales/validation.ts`, `lib/api/admin/{pricing-policy,sales,commission-rate}.ts` | 적용 시작일을 가진 판으로 쌓는다. 폼 값은 문자열로 받아 `lib/sales/validation.ts`에서 검증한다. 적용 시작일 하한·안내 문구·판매자 유형 취소 조건도 이 파일의 함수(`earliestEffectiveFrom` 등)가 정하고, 화면은 오늘(`kstToday`)만 넘겨 돌려받은 값을 날짜 칸 `min`·안내에 그대로 쓴다. 판 상태·삭제 가능 판단과 응답 변환은 `lib/api/sales-model.ts`에 두고, 응답에서 필수 값이 빠지면 0이나 빈 목록으로 바꾸지 않고 실패시킨다(`requireNumber`·`requireList`). 실제 할인율·요율·단가·대행사 이름은 코드·테스트에 넣지 않는다. |
 | 인증 후 목록 조회 | `app/(protected)/reservation/new/page.tsx`, `components/auth/ProtectedShell.tsx` | SWR 키에 조회 조건을 포함하고 fetcher는 도메인 서비스를 호출한다. 인증 셸에서 계정별 캐시를 제공한다. |
 | 요청 날짜 조립 | `lib/api/date-serializer.ts`, `app/(manager)/manager/reservation/page.tsx` | 백엔드 필드가 LocalDate이면 `toApiLocalDate`, OffsetDateTime이면 `toApiOffsetDateTime`을 사용한다. |
 | 목록 응답 변환 | `lib/api/admin/contract.ts`의 `listByMember` | 도메인 서비스에서 `toPageResult`로 변환하고 화면에는 변환된 값을 전달한다. |

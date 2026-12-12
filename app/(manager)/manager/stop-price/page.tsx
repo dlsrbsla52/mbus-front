@@ -13,7 +13,8 @@ import Modal from '@/components/common/Modal';
 import { extractApiError } from '@/lib/api/result-codes';
 import { AdminStopPriceService } from '@/lib/api/admin/stop-price';
 import { AdminStopService } from '@/lib/api/admin/stop';
-import { STOP_TYPE_LABEL, type Stop } from '@/lib/api/stop-model';
+import StopNumber from '@/components/common/StopNumber';
+import { STOP_TYPE_LABEL, stopNumberLabel, type Stop } from '@/lib/api/stop-model';
 
 const formatPrice = (price: number) => `${price.toLocaleString('ko-KR')}원`;
 
@@ -99,11 +100,11 @@ function StopPriceManager() {
   const columns: DataTableColumn<Stop>[] = [
     {
       key: 'name',
-      header: '정류장 / ARS ID',
+      header: '정류장 / 정류장 번호',
       cell: (s) => (
-        <div>
+        <div className="flex flex-col gap-0.5">
           <p className="font-semibold text-brand-black">{s.name}</p>
-          <p className="text-xs text-brand-gray-500">ARS ID {s.arsId}</p>
+          <StopNumber stop={s} />
         </div>
       ),
     },
@@ -307,7 +308,7 @@ function StopPriceModal({
       title={
         <span className="block">
           {stop.name}
-          <span className="ml-2 text-xs font-normal text-brand-gray-500">ARS ID {stop.arsId}</span>
+          <span className="ml-2 text-xs font-normal text-brand-gray-500">정류장 번호 {stopNumberLabel(stop)}</span>
         </span>
       }
       footer={
