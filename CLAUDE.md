@@ -13,7 +13,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **SWR v2** — `lib/api/swr.ts`의 `apiFetcher` / `apiKeyFetcher` 가 `ApiResponse<T>` 를 자동 언래핑
 - **react-hook-form v7 + zod v4** — 폼 유효성 검사
 - **@sentry/nextjs** — DSN 비어 있으면 자동 no-op
-- **openapi-typescript** — `npm run gen:api` 로 백엔드 스펙 → `lib/api/generated/*.ts`
+- **openapi-typescript** — `npm run gen:api` 로 백엔드 스펙 → `lib/api/generated/bus.ts` (출처는 `OPENAPI_SOURCE`, AGENTS.md 참고)
 
 ## 명령어
 
@@ -21,7 +21,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev      # 개발 서버 (localhost:3000)
 npm run build    # 프로덕션 빌드
 npm run lint     # ESLint (eslint.config.mjs — flat config)
-npm run gen:api  # OpenAPI 타입 재생성 (iam:8181 / stop:8182 / reservation:8183 가동 필요)
+npm run gen:api  # OpenAPI 타입 재생성 (기본 http://localhost:8080/api-docs, 파일은 OPENAPI_SOURCE=<경로>)
 ```
 
 단위 테스트(`lib/**/*.test.mjs`)와 lint 규칙 테스트는 Node 내장 테스트 러너를 쓴다(`npm run test:unit`, `npm run test:lint`).

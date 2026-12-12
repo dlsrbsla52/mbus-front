@@ -3,8 +3,8 @@
 ## Source of truth
 
 - Status: Active
-- Last refreshed: 2026-07-19
-- Primary product surfaces: 공개 사이트, 로그인 사용자 영역, 관리자 콘솔. 이 문서의 현재 상세 범위는 관리자 계약 관리(`/manager/contract`)와 연계된 내 계약(`/contract`)이다.
+- Last refreshed: 2026-12-12
+- Primary product surfaces: 공개 사이트, 로그인 사용자 영역, 관리자 콘솔. 이 문서의 현재 상세 범위는 관리자 계약 관리(`/manager/contract`)와 연계된 내 계약(`/contract`), 그리고 관리자 판매 정책(`/manager/sales/**`, 아래 "판매 정책" 절)이다.
 - Evidence reviewed:
   - `app/globals.css`: 브랜드·상태 색상과 Noto Sans KR 토큰
   - `components/manager/ManagerShell.tsx`, `components/manager/Sidebar.tsx`, `constants/navigation.ts`: 관리자 레이아웃, 반응형 내비게이션, 거래 메뉴 구조
@@ -13,6 +13,8 @@
   - `app/(protected)/contract/**`: 사용자 계약 목록·상세·갱신 흐름
   - `lib/api/{contract,admin/contract,admin/reservation}.ts`: 현재 프런트 계약 모델과 서비스 경계
   - `/Users/hig/IdeaProjects/reservation/modules/reservation/build/docs/openapi/openapi-reservation.yaml`: 계약 생성·본인 목록·상세, 관리자 결합 응답의 실제 필드와 enum
+  - `components/manager/sales/**`, `components/common/{Drawer,Skeleton,FormField}.tsx`, `lib/sales/{version-compare,timeline}.ts`: 판매 정책 화면, 판 타임라인·상태 배지, 드로어 등록과 등록 전 확인
+  - 백엔드 정책 문서(reservation 저장소 `docs/policy/mediabus-business-policy.md` 5.5 판매 조건 판, 6.5 요율 판 규칙)
 - Evidence boundary: 저장소에 별도 디자인 문서, 화면 캡처, Figma 링크, Storybook 또는 시각 회귀 기준 이미지는 확인되지 않았다. 아래 방향은 기존 코드와 OpenAPI에서 관찰한 사실을 우선하고, 제품 정책이 필요한 부분은 명시적 가정 또는 질문으로 남긴다.
 
 ## Brand
@@ -131,6 +133,63 @@
 - Performance constraints: 서버 페이지네이션을 유지하고, 클라이언트에서 전체 계약을 받아 필터링하지 않는다. 필터 입력은 명시적 검색 제출 또는 적절한 debounce를 사용한다.
 - Compatibility constraints: `withCredentials`와 메모리 access token 인증 흐름, 관리자 `MANAGE` guard, 백엔드 최종 권한 강제를 유지한다.
 - Test/screenshot expectations: 변경 후 lint, TypeScript, build 순으로 검증한다. 계약 상태별·nullable 필드·빈 결과·API 오류·모바일 가로 스크롤을 수동 확인한다. `next/font/google` 네트워크 실패는 코드 실패와 구분한다.
+
+## 판매 정책 (관리자)
+
+판매 조건·요율은 적용 시작일을 가진 판(버전)으로 쌓인다. 화면은 "지금 무엇이 적용되는가"를 먼저 보이고, 바꿀 때는 새 판을 등록하게 한다.
+
+### 정보 구조
+
+- 사이드바 `판매 정책` 묶음: 개요(`/manager/sales`) · 판매 조건(`/manager/sales/pricing`) · 수수료 요율(`/manager/sales/commission-rate`) · 대행사(`/manager/sales/agency`) · 판매자 유형(`/manager/sales/seller-type`). 메뉴와 화면 가드는 같은 `*_NAV` 상수와 `canAccessNavItem`(`lib/auth/nav-access.ts`)을 쓴다.
+- 개요의 "적용 예정" 판은 그 판 바로 앞 판(그 시작일 전날에 적용되던 판, 같은 날이면 나중 등록)과 견준다. 등록 전 확인과 같은 기준이라 "바뀌는 값" 수가 같다(`upcomingWithPrevious`, `lib/sales/timeline.ts`).
+- 개요: 기준일(기본 오늘, KST)을 고르면 그날 적용되는 판매 조건, 인센티브형·급여형 요율표, 할증 자치구, 대행사 요율 현황(요율 있는·없는 거래 중 대행사)과 영역마다 "적용 예정" 판을 보인다. 영역마다 관리 화면 링크와 등록 링크를 둔다. 영역은 따로 불러와 한 영역의 실패가 나머지를 가리지 않는다. 판매 조건 영역은 마스터 관리자에게만 보인다.
+- 판매 조건·수수료 요율: 판 타임라인과 등록. 수수료 요율 화면은 요율표(유형별 두 칸)와 할증 자치구만 다루고, 등록은 묶음 드로어 하나(아래)로 한다.
+- 판매자 유형: 판매자(활성 관리자) 전체 목록. 조건(기준일·유형·검색어·페이지·행 수)은 주소 검색 값에 두고, 행마다 기준일 유형 배지·적용 기간·다음 기간("07월 01일부터 급여형")과 동작(기간 추가 드로어, 지금 취소할 수 있으면 취소)을 둔다.
+- 대행사: 목록(오늘 요율·다음 요율 열 포함)과 대행사 상세 드로어 하나(기본 정보 수정, 현재 요율, 요율 이력 타임라인, 새 요율 등록).
+- 다른 화면의 드로어를 주소로 연다: `?register=pricing|incentive|salaried|premium-district`(요율은 그 영역을 켠 묶음 드로어), `?agency=<id>`(주소 생성은 `constants/navigation.ts`의 `salesRegisterHref`·`salesAgencyHref`). 드로어를 닫으면 값을 지운다.
+
+### 판 상태 표시
+
+- `VersionStatusBadge`: 적용 예정(경고 토큰), 적용 중(성공 토큰), 지난 판(회색). 같은 시작일에 나중 등록이 있어 적용되지 않는 판은 "정정됨"(회색)이다. 상태는 늘 한국어 라벨로도 알린다. 연한 배경 위 작은 글자는 `success-strong`·`warning-strong` 토큰을 쓴다(`text-amber-*` 같은 하드코딩 색을 쓰지 않는다).
+- `VersionTimeline`: 시작일이 늦은 판이 위(적용 예정 → 적용 중 → 지난 판). 적용 중인 판은 테두리·배경으로 강조하고, 2번째 등록부터 "n번째 등록"을 붙인다. 판마다 값 요약, 사유·등록일시, 오른쪽 동작(자세히 등)을 둔다.
+- 판이 없어 정산이 보류되거나 계약 금액을 계산할 수 없는 상황은 경고 알림으로 같은 영역 위에 둔다.
+
+### 등록: 드로어 하나
+
+- 모든 등록·상세는 오른쪽 `Drawer`(`components/common/Drawer.tsx`)를 쓴다. 모달과 인라인 폼을 섞지 않는다. 열리면 제목으로 포커스를 옮기고 Tab은 드로어 안에서만 돈다. Esc·바깥·닫기 버튼으로 닫고, 닫히면 연 버튼으로 포커스를 돌린다. 제목은 `aria-labelledby`로 잇는다. 좁은 화면에서는 전체 폭이다.
+- 아래에 고정된 실행 줄: 입력 단계 `취소`·`다음: 확인`, 확인 단계 `이전`·`등록`. 저장 중에는 닫지 않는다.
+- 되돌릴 수 없는 동작(판매 조건 삭제, 판매자 유형 기간 취소)은 앱 안의 확인 대화상자(`components/common/ConfirmDialog.tsx`, `role="alertdialog"`, 처음 포커스는 "닫기", 위험 버튼, 처리 중 잠금)로 묻는다. 브라우저 기본 확인창(`window.confirm`)은 쓰지 않는다. 드로어 위에 겹쳐 열면 Esc·Tab은 맨 위 대화상자만 받는다(`components/common/useDialogFocus.ts`).
+- 동작 오류(등록·삭제·수정 실패)는 드로어 본문 맨 위에 보인다. 칸이 정해진 서버 거절(판매 조건 `C0027`)은 입력 단계로 돌아가 그 칸에 단다.
+
+### 등록 전 확인
+
+- 판매 조건·요율표·할증 자치구·대행사 요율은 등록 전에 확인 단계를 거친다. 새 시작일에 이미 적용되던 판(없으면 가장 최근 판)과 나란히 놓고 바뀌는 값만 강조한다(파란 연한 배경 + "바뀜" 표시, 색만으로 알리지 않는다). 할증 자치구는 더해지는·빠지는 자치구를 따로 보인다. 계산은 `lib/sales/version-compare.ts`의 순수 함수다.
+- 판 규칙을 알린다. 판매 조건: "적용 시작일 전까지는 삭제할 수 있고, 시작한 뒤에는 고치거나 지울 수 없다". 요율 판: "등록한 판은 고치거나 지울 수 없고, 같은 시작일로 다시 등록하면 나중에 등록한 판이 적용된다".
+- 같은 시작일 판이 있으면 판매 조건은 등록을 막고(시작일마다 판 하나), 요율 판은 몇 번째 등록이 되는지 알린다.
+
+### 요율 판 묶음 등록
+
+- 인센티브형 요율표·급여형 요율표·할증 자치구를 드로어 하나에서 등록한다. 시작일·사유는 공통이고, 영역마다 "이 판 등록"을 켜야 칸이 열리고 요청에 들어간다. 끈 영역에는 "지금 판이 그대로 쓰인다"를 보인다. 아무것도 켜지 않으면 다음 버튼이 막힌다.
+- 확인 단계는 켠 영역마다 비교 표를 두고, "모두 함께 저장되거나 하나도 저장되지 않는다"와 요율 판 규칙을 한 번 알린다. 할증 자치구 목록을 비워 켜면 "할증 자치구 없음으로 바뀜"을 위험 토큰으로 따로 강조한다(빈 목록 = 그날부터 할증 없음).
+- 서버 거절은 해당 칸·자치구 표에 달고 입력 단계로 돌아간다.
+
+### 지역(시도·시군구) 선택과 표시
+
+- 할증 자치구는 줄마다 시도 선택 → 그 시도의 시군구 선택이다. 기본 시도를 두지 않는다. 다른 줄이 고른 시군구는 "(다른 줄에서 고름)"으로 막는다.
+- 표시는 코드 대신 "시도 시군구" 이름이다. 지역 기준 데이터에 없는 예전 값은 원문 그대로 경고 칩에 "코드 확인 필요"를 붙인다. 기준 데이터를 아직 못 읽었으면 원문 코드를 보인다.
+
+### 숫자·날짜 표기
+
+- 금액·비율·개수는 오른쪽 정렬과 `tabular-nums`로 자릿수를 맞추고 단위(원·%·개월·일·회·개·곳)를 붙인다(`formatWon`·`formatRate`·`formatCount`·`formatMonthRange`). 입력 칸도 오른쪽 정렬하고 단위를 칸 옆에 둔다.
+- 날짜는 `YYYY-MM-DD` 하나로 쓴다. 시작은 `2027-02-01부터`, 끝이 있는 기간은 `2026-12-01 ~ 2027-01-31`이다(`formatDate`·`formatFrom`·`formatPeriod`, `lib/api/sales-model.ts`). "MM월 DD일" 같은 다른 표기를 섞지 않는다. 등록일시(시각)는 한국 로케일 날짜·시각이다.
+- 날짜·비율에 고정폭 글꼴을 쓰지 않는다(고정폭은 UUID·정류장 번호만).
+- 버튼 글자는 줄을 바꾸지 않는다(`whitespace-nowrap`, 판매 정책 버튼 상수와 `rowActionButton`). 표의 동작 칸은 내용 폭에 맞춘다(`width: '1%'`).
+- 결과·오류 문구는 이름 뒤에 조사를 붙이지 않는 문장으로 쓴다(`을(를)` 대신 "대행사를 등록했습니다: 이름").
+
+### 상태와 접근성
+
+- 불러오는 중은 스켈레톤(`components/common/Skeleton.tsx`, 움직임을 줄인 환경에서는 깜빡이지 않는다) 또는 `DataTable` 로딩, 빈 상태는 `EmptyState`와 다음 행동 버튼, 오류는 같은 자리에 다시 시도를 둔다. 이미 불러온 데이터는 오류로 지우지 않는다(`QueryState`).
+- `FormField` 안의 입력 칸은 안내·오류 문구와 `aria-describedby`로 이어지고 오류면 `aria-invalid`가 붙는다. 편집 표(할인 구간·할증 자치구)는 `fieldset`·`legend`로 묶고, 칸 오류는 `CellInput`이, 표 전체 오류는 묶음이 `aria-describedby`로 잇는다. 행 삭제 버튼은 몇 번째 행인지 읽힌다. `CellInput` 정렬은 `align`으로 바꾼다(className 덮어쓰기는 Tailwind v4에서 기본 정렬이 이길 수 있다).
 
 ## Open questions
 

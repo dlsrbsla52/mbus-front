@@ -29,8 +29,11 @@
 
   --color-success: #16a34a;
   --color-success-soft: #dcfce7;
+  /* 연한 배경(-soft) 위 작은 글자용. 본래 색은 작은 글자 대비(4.5:1)가 모자란다. */
+  --color-success-strong: #15803d;
   --color-warning: #f59e0b;
   --color-warning-soft: #fef3c7;
+  --color-warning-strong: #b45309;
   --color-danger: #dc2626;
   --color-danger-soft: #fee2e2;
 
