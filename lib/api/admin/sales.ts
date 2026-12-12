@@ -4,11 +4,14 @@ import type { ApiResponse } from '../types';
 import {
   toSalesAgency,
   toSellerTypePeriod,
+  toSellerTypePeriodCancelResult,
   type SalesAgency,
   type SalesAgencyCreateInput,
   type SalesAgencyRaw,
   type SalesAgencyUpdateInput,
   type SellerTypePeriod,
+  type SellerTypePeriodCancelRaw,
+  type SellerTypePeriodCancelResult,
   type SellerTypePeriodInput,
   type SellerTypePeriodRaw,
 } from '../sales-model';
@@ -42,8 +45,9 @@ const sellerTypePath = (memberId: string) => `/api/v1/admin/sales/seller/${encod
 
 /**
  * 관리자 회원의 판매자 유형(급여형·인센티브형) 기간. 권한(회원 유형)과 따로 관리한다.
- * 시작일은 오늘(KST) 이후이고, 새 기간을 등록하면 백엔드가 열려 있던 이전 기간의 종료일을 채운다.
- * 활성 관리자 회원만 받는다.
+ * 시작일은 이번 달 1일(KST) 이후이고(400 `A0040`), 새 기간을 등록하면 백엔드가 열려 있던 이전 기간의 종료일을
+ * 채운다. 등록은 활성 관리자 회원만 받고, 취소는 회원 상태를 보지 않는다.
+ * `ADMIN_MASTER`·`ADMIN_DEVELOPER` + `MANAGE` 전용.
  */
 export const AdminSellerTypeService = {
   /** `GET /api/v1/admin/sales/seller/{memberId}/type` — 기간 목록. */
@@ -61,4 +65,14 @@ export const AdminSellerTypeService = {
         reason: input.reason,
       }),
     ),
+
+  /**
+   * `DELETE /api/v1/admin/sales/seller/{memberId}/type/{periodId}` — 마지막 기간 취소.
+   * 시작일이 이번 달 1일(KST) 이후인 마지막 기간만 취소된다(409 `A0045` 마지막 기간 아님, 409 `A0046` 지난달 이전 시작,
+   * 404 `A0044` 그 회원의 기간 아님). 그 기간을 넣을 때 자동으로 끝났던 이전 기간은 종료일이 다시 비워져 `reopened` 로 온다.
+   */
+  cancel: (memberId: string, periodId: string): Promise<SellerTypePeriodCancelResult> =>
+    unwrap<SellerTypePeriodCancelRaw>(
+      api.delete(`${sellerTypePath(memberId)}/${encodeURIComponent(periodId)}`),
+    ).then(toSellerTypePeriodCancelResult),
 };

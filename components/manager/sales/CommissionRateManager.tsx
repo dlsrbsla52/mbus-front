@@ -32,6 +32,7 @@ import {
   SELLER_TYPE_LABEL,
   formatRate,
   premiumDistrictSummary,
+  salesEarliestEffectiveFrom,
   sortVersionsDesc,
   versionStatuses,
   type CommissionRateTable,
@@ -73,7 +74,7 @@ export default function CommissionRateManager() {
     <>
       <PageHeader
         title="수수료 요율"
-        description="수수료는 할인 뒤 실제 판매 금액에 요율을 곱해 정합니다. 요율은 적용 시작일을 가진 판으로 쌓고, 시작일은 오늘 이후만 고를 수 있습니다(확정된 달은 소급하지 않음). 같은 시작일로 다시 등록하면 나중에 등록한 판이 적용됩니다."
+        description="수수료는 할인 뒤 실제 판매 금액에 요율을 곱해 정합니다. 요율은 적용 시작일을 가진 판으로 쌓고, 시작일은 이번 달 1일 이후만 고를 수 있습니다(지난달 이전은 소급하지 않음). 같은 시작일로 다시 등록하면 나중에 등록한 판(등록 순번이 큰 판)이 적용됩니다."
       />
       {!canEdit && (
         <p className="mb-6 rounded-md border border-brand-gray-200 bg-brand-gray-50 px-3 py-2 text-xs text-brand-gray-600">
@@ -100,10 +101,22 @@ function SectionHeading({ id, title, children }: { id: string; title: string; ch
   );
 }
 
-function EffectiveFromCell({ effectiveFrom, status }: { effectiveFrom: string; status: VersionStatus | undefined }) {
+function EffectiveFromCell({
+  effectiveFrom,
+  revision,
+  status,
+}: {
+  effectiveFrom: string;
+  revision: number;
+  status: VersionStatus | undefined;
+}) {
   return (
     <div className="flex flex-col items-start gap-1">
-      <span className="font-mono text-sm">{effectiveFrom}</span>
+      <span className="font-mono text-sm">
+        {effectiveFrom}
+        {/* 같은 시작일로 다시 등록한 판. 그 시작일에서는 순번이 가장 큰 판만 적용된다. */}
+        {revision > 1 && <span className="ml-1 font-sans text-xs text-brand-gray-500">{revision}번째 등록</span>}
+      </span>
       <VersionStatusBadge status={status} />
     </div>
   );
@@ -232,7 +245,9 @@ function RateTableList({
       key: 'effectiveFrom',
       header: '적용 시작일',
       width: '150px',
-      cell: (table) => <EffectiveFromCell effectiveFrom={table.effectiveFrom} status={statuses.get(table.id)} />,
+      cell: (table) => (
+        <EffectiveFromCell effectiveFrom={table.effectiveFrom} revision={table.revision} status={statuses.get(table.id)} />
+      ),
     },
     { key: 'rates', header: '요율', cell: (table) => <span className="text-xs">{rateSummary(table)}</span> },
     ...(type === 'SALARIED'
@@ -294,7 +309,7 @@ function RateTableForm({
   onCancel: () => void;
   onCreated: (message: string) => void | Promise<void>;
 }) {
-  const earliest = kstToday();
+  const earliest = salesEarliestEffectiveFrom(kstToday());
   const schema = useMemo(() => commissionRateTableFormSchema(earliest), [earliest]);
   const [serverError, setServerError] = useState('');
   const {
@@ -395,6 +410,7 @@ function UnitField({
   );
 }
 
+/** `earliest` 는 이번 달 1일이다. 이번 달 안의 지난 날짜도 고를 수 있다(그날부터의 이번 달 판매분에 적용). */
 function EffectiveFromField({
   id,
   earliest,
@@ -402,7 +418,13 @@ function EffectiveFromField({
   ...rest
 }: React.InputHTMLAttributes<HTMLInputElement> & { id: string; earliest: string; error?: string }) {
   return (
-    <FormField label="적용 시작일" htmlFor={id} required error={error} hint={`${earliest}(오늘)부터 고를 수 있습니다.`}>
+    <FormField
+      label="적용 시작일"
+      htmlFor={id}
+      required
+      error={error}
+      hint={`${earliest}(이번 달 1일)부터 고를 수 있습니다. 지난 날짜를 고르면 그날부터의 판매분에 적용됩니다.`}
+    >
       <TextInput id={id} type="date" min={earliest} max="9999-12-31" invalid={!!error} {...rest} />
     </FormField>
   );
@@ -433,7 +455,9 @@ function PremiumDistrictSection({ canEdit }: { canEdit: boolean }) {
       key: 'effectiveFrom',
       header: '적용 시작일',
       width: '150px',
-      cell: (version) => <EffectiveFromCell effectiveFrom={version.effectiveFrom} status={statuses.get(version.id)} />,
+      cell: (version) => (
+        <EffectiveFromCell effectiveFrom={version.effectiveFrom} revision={version.revision} status={statuses.get(version.id)} />
+      ),
     },
     {
       key: 'districts',
@@ -506,7 +530,7 @@ function PremiumDistrictForm({
   onCancel: () => void;
   onCreated: (message: string) => void | Promise<void>;
 }) {
-  const earliest = kstToday();
+  const earliest = salesEarliestEffectiveFrom(kstToday());
   const schema = useMemo(() => premiumDistrictFormSchema(earliest), [earliest]);
   const [serverError, setServerError] = useState('');
   const {
@@ -682,7 +706,9 @@ function AgencyRatePanel({ agency, canEdit }: { agency: SalesAgency; canEdit: bo
       key: 'effectiveFrom',
       header: '적용 시작일',
       width: '150px',
-      cell: (rate) => <EffectiveFromCell effectiveFrom={rate.effectiveFrom} status={statuses.get(rate.id)} />,
+      cell: (rate) => (
+        <EffectiveFromCell effectiveFrom={rate.effectiveFrom} revision={rate.revision} status={statuses.get(rate.id)} />
+      ),
     },
     { key: 'rate', header: '요율', width: '100px', cell: (rate) => <span className="font-mono">{formatRate(rate.rate)}</span> },
     {
@@ -734,7 +760,7 @@ function AgencyRateForm({
   agencyId: string;
   onCreated: (message: string) => void | Promise<void>;
 }) {
-  const earliest = kstToday();
+  const earliest = salesEarliestEffectiveFrom(kstToday());
   const schema = useMemo(() => salesAgencyRateFormSchema(earliest), [earliest]);
   const [serverError, setServerError] = useState('');
   const {

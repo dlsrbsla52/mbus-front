@@ -392,7 +392,7 @@ function PricingPolicyForm({
           unit="개월"
           error={errors.benefitMinMonths?.message}
           hint={`이 개월 수 이상 계약에 할인·보너스를 줍니다(1~${PRICING_LIMITS.benefitMonths}).`}
-          {...register('benefitMinMonths')}
+          {...register('benefitMinMonths', { deps: ['benefitMaxMonths', 'shortTermMaxMonths'] })}
         />
         <NumberField
           id="benefitMaxMonths"
@@ -408,14 +408,14 @@ function PricingPolicyForm({
           unit="원"
           error={errors.shortTermSurchargeMonthly?.message}
           hint="0이면 할증하지 않습니다."
-          {...register('shortTermSurchargeMonthly')}
+          {...register('shortTermSurchargeMonthly', { deps: ['shortTermMaxMonths'] })}
         />
         <NumberField
           id="shortTermMaxMonths"
           label="단기 할증 적용 개월(이하)"
           unit="개월"
           error={errors.shortTermMaxMonths?.message}
-          hint={`0~${PRICING_LIMITS.shortTermMaxMonths}. 0이면 할증하지 않습니다.`}
+          hint={`0~${PRICING_LIMITS.shortTermMaxMonths}. 0이면 할증하지 않습니다. 할증 월액이 있으면 혜택 최소 계약 개월보다 작아야 합니다(겹치지 않게).`}
           {...register('shortTermMaxMonths')}
         />
         <NumberField

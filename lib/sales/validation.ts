@@ -18,8 +18,9 @@ import type {
  * 판매 정책 관리 화면의 폼 검증.
  *
  * 입력칸 값은 문자열로 받아 여기서 형식을 확인하고, `to*Input` 이 숫자로 바꾼다. 숫자 칸을 `valueAsNumber` 로
- * 받으면 빈칸이 NaN 이 되고 소수 자릿수를 확인할 수 없어서다. 적용 시작일의 기준(오늘·내일)은 호출하는
- * 화면이 `lib/api/date-serializer.ts` 의 `kstToday` 로 구해 넘긴다. 값의 범위는 백엔드 검증과 맞춘다.
+ * 받으면 빈칸이 NaN 이 되고 소수 자릿수를 확인할 수 없어서다. 적용 시작일의 하한(`earliest`)은 호출하는
+ * 화면이 `lib/api/date-serializer.ts` 의 `kstToday` 로 구해 넘긴다. 판매 조건은 내일, 판매자 유형·수수료 요율은
+ * 이번 달 1일(`lib/api/sales-model.ts` 의 `salesEarliestEffectiveFrom`)이다. 값의 범위는 백엔드 검증과 맞춘다.
  */
 
 const SELLER_TYPE_VALUES = ['SALARIED', 'INCENTIVE'] as const satisfies readonly SellerType[];
@@ -79,7 +80,7 @@ export function localDateIssue(value: string): string | null {
 
 /**
  * 적용 시작일 확인. `earliest`(YYYY-MM-DD) 이후(그날 포함)만 받는다.
- * 판매 조건은 내일, 수수료 요율·할증 자치구·판매자 유형은 오늘이 `earliest` 다. 문제가 없으면 `null`.
+ * 판매 조건은 내일, 수수료 요율·할증 자치구·대행사 요율·판매자 유형은 이번 달 1일이 `earliest` 다. 문제가 없으면 `null`.
  */
 export function effectiveFromIssue(value: string, earliest: string): string | null {
   const dateIssue = localDateIssue(value);
@@ -171,6 +172,30 @@ const planRuleSchema = z
     }
   });
 
+/**
+ * 단기 할증이 붙는 계약 개월(1~상한)과 혜택 개월 범위가 겹치는지 확인한다(백엔드 400 `C0027`).
+ * 할증 월액이 0이면 할증이 없으므로 상한 개월과 상관없이 받는다. 칸 값이 형식·범위에 맞지 않으면 그 칸의 검증이
+ * 알리므로 여기서는 넘어간다(같은 칸에 문구를 두 번 달지 않게).
+ */
+export function surchargeOverlapIssue(values: {
+  shortTermSurchargeMonthly: string;
+  shortTermMaxMonths: string;
+  benefitMinMonths: string;
+}): string | null {
+  const { shortTermSurchargeMonthly, shortTermMaxMonths, benefitMinMonths } = values;
+  if (
+    !isWholeText(shortTermSurchargeMonthly) ||
+    !isWholeInRange(shortTermMaxMonths, 0, PRICING_LIMITS.shortTermMaxMonths) ||
+    !isWholeInRange(benefitMinMonths, 1, PRICING_LIMITS.benefitMonths)
+  ) {
+    return null;
+  }
+  if (Number(shortTermSurchargeMonthly) > 0 && Number(shortTermMaxMonths) >= Number(benefitMinMonths)) {
+    return `할증이 붙는 개월과 혜택 개월이 겹칩니다. 단기 할증 적용 개월은 혜택 최소 계약 개월(${Number(benefitMinMonths)})보다 작게 정하세요.`;
+  }
+  return null;
+}
+
 /** 판매 조건 새 판 폼. `earliest` 는 내일(KST)이다. */
 export const pricingPolicyFormSchema = (earliest: string) =>
   z
@@ -197,6 +222,8 @@ export const pricingPolicyFormSchema = (earliest: string) =>
           message: '혜택 최대 개월은 최소 개월보다 작을 수 없습니다.',
         });
       }
+      const issue = surchargeOverlapIssue(values);
+      if (issue) ctx.addIssue({ code: 'custom', path: ['shortTermMaxMonths'], message: issue });
     });
 
 export type PricingPolicyFormValues = z.input<ReturnType<typeof pricingPolicyFormSchema>>;
@@ -290,18 +317,18 @@ export type SalesAgencyUpdateFormValues = z.input<typeof salesAgencyUpdateSchema
 // ─── 판매자 유형 기간 ─────────────────────────────────────────────────────────
 
 /**
- * 판매자 유형 새 기간 폼. 시작일은 오늘(KST) 이후이고, 마지막 기간의 시작일(끝난 기간이면 종료일)보다 늦어야 한다.
- * 마지막 기간이 열려 있으면 백엔드가 그 종료일을 새 시작일 전날로 채운다.
+ * 판매자 유형 새 기간 폼. 시작일은 `earliest`(이번 달 1일, KST) 이후이고, 마지막 기간의 시작일(끝난 기간이면
+ * 종료일)보다 늦어야 한다. 마지막 기간이 열려 있으면 백엔드가 그 종료일을 새 시작일 전날로 채운다.
  */
 export const sellerTypeFormSchema = (
-  today: string,
+  earliest: string,
   latest: Pick<SellerTypePeriod, 'effectiveFrom' | 'effectiveTo'> | null,
 ) =>
   z.object({
     sellerType: z.enum(SELLER_TYPE_VALUES, { message: '판매자 유형을 선택하세요.' }),
     effectiveFrom: z.string().superRefine((value, ctx) => {
       const message =
-        effectiveFromIssue(value, today) ??
+        effectiveFromIssue(value, earliest) ??
         (latest && value <= latest.effectiveFrom
           ? `새 기간은 마지막 기간의 시작일(${latest.effectiveFrom})보다 늦게 시작해야 합니다.`
           : latest?.effectiveTo && value <= latest.effectiveTo
@@ -322,7 +349,7 @@ export const toSellerTypePeriodInput = (values: SellerTypeFormValues): SellerTyp
 
 // ─── 수수료 요율표 ────────────────────────────────────────────────────────────
 
-/** 유형별 요율표 새 판 폼. `earliest` 는 오늘(KST)이다. 급여형만 낮은 요율 구간 칸을 받는다. */
+/** 유형별 요율표 새 판 폼. `earliest` 는 이번 달 1일(KST)이다. 급여형만 낮은 요율 구간 칸을 받는다. */
 export const commissionRateTableFormSchema = (earliest: string) =>
   z
     .object({
@@ -387,7 +414,7 @@ export interface PremiumDistrictText {
 }
 
 /**
- * 할증 자치구 목록 새 판 폼. `earliest` 는 오늘(KST)이다. 목록은 비워도 된다(그날부터 할증 자치구 없음).
+ * 할증 자치구 목록 새 판 폼. `earliest` 는 이번 달 1일(KST)이다. 목록은 비워도 된다(그날부터 할증 자치구 없음).
  * 줄마다 시/도와 자치구를 모두 채우고, 같은 자치구를 두 번 넣지 않는다.
  */
 export const premiumDistrictFormSchema = (earliest: string) =>
@@ -448,7 +475,7 @@ export const toPremiumDistrictVersionInput = (values: PremiumDistrictFormValues)
 
 // ─── 대행사 요율 ──────────────────────────────────────────────────────────────
 
-/** 대행사 요율 새 판 폼. `earliest` 는 오늘(KST)이다. */
+/** 대행사 요율 새 판 폼. `earliest` 는 이번 달 1일(KST)이다. */
 export const salesAgencyRateFormSchema = (earliest: string) =>
   z.object({
     rate: rateText,

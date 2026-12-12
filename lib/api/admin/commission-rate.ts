@@ -26,7 +26,9 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
 
 /**
  * 수수료 요율 관리. 판매자 유형별 요율표, 할증 자치구, 대행사별 요율을 적용 시작일을 가진 판으로 쌓는다.
- * 적용 시작일은 오늘 이후만 받는다(확정된 달의 수수료를 소급해 바꾸지 않게).
+ * 적용 시작일은 이번 달 1일(KST) 이후만 받는다(400 `A0040`). 요율은 판매월이 끝난 뒤 정산 때 고정되므로
+ * 이번 달 안의 늦은 입력은 받고, 지난달 이전은 소급하지 않는다.
+ * 같은 시작일로 다시 등록하면 `revision` 이 하나 오르고 그 시작일에서는 가장 큰 판만 적용된다.
  * 조회는 `ADMIN_MASTER`·`ADMIN_DEVELOPER`, 등록은 `ADMIN_MASTER` 만 할 수 있다(모두 `MANAGE`).
  */
 export const AdminCommissionRateService = {
