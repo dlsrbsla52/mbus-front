@@ -1,42 +1,70 @@
 import Link from 'next/link';
-import { HOME_TILES } from '@/constants/site';
+import { ArrowRight, Bus } from 'lucide-react';
+import { COMPANY_INFO, HOME_COMPANY_SUMMARY, HOME_STOPS, SUB_VISUAL_CAPTION } from '@/constants/site';
+import Reveal from './Reveal';
+import SectionHeading from './SectionHeading';
+import { HOME_CONTAINER } from './styles';
 
-/** "Beyond Expectations" 회사 소개와 주요 메뉴 바로가기 타일. */
+/** 회사 소개 + 바로가기. 4개 메뉴를 노선선 위의 정류장 카드(번호·이름·한 줄 설명·화살표)로 보여 준다. */
 export default function CompanySection() {
+  const last = HOME_STOPS.length - 1;
+
   return (
-    <section className="bg-white py-20 md:py-[130px]">
-      <div className="mx-auto flex max-w-[1430px] flex-col gap-12 px-[15px] lg:flex-row lg:items-center lg:gap-16">
-        <div className="lg:w-[38%]">
-          <p className="text-[14px] font-medium text-site-navy md:text-[16px]">Beyond Expectations</p>
-          <h3 className="mt-2 text-[26px] font-bold text-[#111] md:text-[32px]">Company</h3>
-          <h2 className="mt-4 text-[17px] text-[#333] md:text-[20px]">Designing Tomorrow&apos;s Web Today</h2>
-          <p className="mt-8 text-[15px] leading-relaxed text-[#555] md:mt-14 md:text-[17px]">
-            미래에 대한 비전을 고객과 공유하며
-            <br />
-            함께 성장하는 협력 기업
-          </p>
-          <Link href="/company" className="mt-10 inline-block transition-transform hover:translate-x-2" aria-label="회사소개 바로가기">
-            {/* eslint-disable-next-line @next/next/no-img-element -- 정적 아이콘 */}
-            <img src="/images/site/icon-arrow-long.png" alt="" className="h-8 w-auto" />
-          </Link>
+    <section aria-labelledby="home-company-title" className="bg-white py-24 md:py-32">
+      <div className={HOME_CONTAINER}>
+        <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
+          <Reveal className="lg:col-span-6">
+            <SectionHeading id="home-company-title" eyebrow="Company" title={SUB_VISUAL_CAPTION} />
+          </Reveal>
+          <Reveal delay={90} className="lg:col-span-5 lg:col-start-8 lg:pt-10">
+            <div className="space-y-4 break-keep text-[16px] leading-[1.8] text-site-body md:text-[17px]">
+              {HOME_COMPANY_SUMMARY.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+            </div>
+          </Reveal>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 md:gap-5 lg:flex-1">
-          {HOME_TILES.map((tile) => (
-            <Link key={tile.href} href={tile.href} className="group relative block aspect-[1.55/1] overflow-hidden rounded-lg">
-              <div
-                className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
-                style={{ backgroundImage: `url(${tile.image})` }}
-              />
-              <div className="absolute inset-0 bg-black/25 transition-colors group-hover:bg-black/45" />
-              <span className="absolute bottom-4 right-4 flex items-center gap-2 text-[15px] font-bold text-white md:bottom-6 md:right-6 md:text-[18px]">
-                {tile.label}
-                {/* eslint-disable-next-line @next/next/no-img-element -- 정적 아이콘 */}
-                <img src="/images/site/icon-arrow-up-right.png" alt="" className="h-4 w-4 md:h-5 md:w-5" />
-              </span>
-            </Link>
-          ))}
-        </div>
+        <Reveal className="mt-16 md:mt-20">
+          <p className="flex items-start gap-2 break-keep text-[13px] font-medium leading-relaxed text-site-subtle">
+            <Bus aria-hidden size={16} className="mt-[2px] shrink-0 text-site-navy" />
+            {COMPANY_INFO.tagline}
+          </p>
+
+          <ol className="mt-8 grid gap-4 lg:grid-cols-4 lg:gap-6">
+            {HOME_STOPS.map((stop, index) => (
+              <li key={stop.href} className="relative">
+                {index < last ? (
+                  <span
+                    aria-hidden
+                    className="absolute left-5 top-5 h-[calc(100%+1rem)] w-[3px] -translate-x-1/2 bg-site-navy/25 lg:h-[3px] lg:w-[calc(100%+1.5rem)] lg:translate-x-0 lg:-translate-y-1/2"
+                  />
+                ) : (
+                  <span
+                    aria-hidden
+                    className="absolute left-5 right-0 top-5 hidden h-[3px] -translate-y-1/2 bg-linear-to-r from-site-navy/25 to-transparent lg:block"
+                  />
+                )}
+                <Link href={stop.href} className="site-focus group relative flex h-full flex-col rounded-2xl pl-16 lg:pl-0 lg:pt-16">
+                  <span
+                    aria-hidden
+                    className="absolute left-0 top-0 grid size-10 place-items-center rounded-full border-[3px] border-site-navy bg-white text-[13px] font-black tabular-nums text-site-navy transition-colors group-hover:border-site-pink group-hover:bg-site-pink group-hover:text-white"
+                  >
+                    {String(index + 1).padStart(2, '0')}
+                  </span>
+                  <span className="flex flex-1 flex-col rounded-2xl border border-site-line bg-white p-6 transition duration-300 group-hover:-translate-y-1 group-hover:border-site-navy/40 group-hover:shadow-[0_18px_40px_-24px_rgba(11,26,48,0.45)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0">
+                    <span className="text-[20px] font-bold text-site-black">{stop.label}</span>
+                    <span className="mt-2 flex-1 break-keep text-[15px] leading-[1.7] text-site-muted">{stop.description}</span>
+                    <ArrowRight
+                      aria-hidden
+                      className="mt-6 size-5 text-site-navy transition-transform group-hover:translate-x-1 motion-reduce:transition-none"
+                    />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        </Reveal>
       </div>
     </section>
   );

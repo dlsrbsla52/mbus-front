@@ -50,6 +50,12 @@ export const SITE_MENU: SiteMenuItem[] = [
   },
 ];
 
+/** 공개 사이트 행동 유도 버튼. 헤더(데스크톱·모바일 메뉴)와 홈 첫 화면·문의 영역이 함께 쓴다. */
+export const SITE_INQUIRY_LINK = { label: "광고 문의", href: "/inquiry" } as const;
+
+/** 홈 첫 화면 보조 버튼. */
+export const SITE_MEDIA_LINK = { label: "매체 소개", href: "/media" } as const;
+
 export interface ManagerNavItem {
   label: string;
   href: string;

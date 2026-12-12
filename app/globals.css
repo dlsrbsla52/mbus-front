@@ -12,10 +12,23 @@
   --color-brand-blue: #0056b3;
   --color-brand-blue-soft: #e6f0fa;
 
-  /* 공개 사이트(기존 mbus.co.kr) 강조색 */
-  --color-site-navy: #17457d;
-  --color-site-sky: #6fc8ff;
-  --color-site-pink: #e4007f;
+  /*
+   * 공개 사이트(헤더·푸터·홈) 토큰. 서울버스TV 정류장 안내 화면의 남색·분홍을 기준으로 한다.
+   * 쓰임과 대비 기준은 DESIGN.md "공개 사이트" 절에 있다. 관리자 화면은 brand-* 토큰을 쓴다.
+   */
+  --color-site-ink: #0b1a30;        /* 가장 어두운 남색: 첫 화면·파트너 배경 */
+  --color-site-ink-soft: #132b4d;   /* 어두운 면 위의 패널 */
+  --color-site-navy: #17457d;       /* 주 강조: 링크·정류장 점·문의 영역 */
+  --color-site-navy-deep: #0f3360;  /* navy 눌림·hover */
+  --color-site-sky: #6fc8ff;        /* 어두운 면 위의 강조 글자·포커스 */
+  --color-site-pink: #e4007f;       /* 행동 유도 버튼·노선 강조(흰 글자 4.5:1) */
+  --color-site-pink-deep: #c2006b;  /* pink hover */
+  --color-site-black: #111111;      /* 제목, 헤더·푸터 배경 */
+  --color-site-body: #333333;       /* 본문 */
+  --color-site-muted: #555555;      /* 보조 설명 */
+  --color-site-subtle: #666666;     /* 날짜 등 메타(밝은 면에서도 4.5:1) */
+  --color-site-line: #dde2e8;       /* 구분선·카드 테두리 */
+  --color-site-surface: #f3f5f8;    /* 밝은 구획 배경 */
 
   --color-brand-gray-50: #f8f9fa;
   --color-brand-gray-100: #e9ecef;
@@ -35,6 +48,47 @@
   --color-danger-soft: #fee2e2;
 
   --font-noto: var(--font-noto-sans-kr);
+}
+
+/* 공개 사이트 홈 움직임. 자동으로 움직이는 것은 화면에 멈춤 버튼을 두고, prefers-reduced-motion이면 시작하지 않는다. */
+@theme {
+  --animate-site-marquee: site-marquee 60s linear infinite;
+  --animate-site-progress: site-progress 5s linear forwards;
+  --animate-site-screen-in: site-screen-in 500ms ease-out both;
+
+  @keyframes site-marquee {
+    to {
+      transform: translateX(-50%);
+    }
+  }
+
+  @keyframes site-progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes site-screen-in {
+    from {
+      opacity: 0;
+      transform: translateY(8%);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* 공개 사이트 포커스 표시. 어두운 면에서는 감싼 요소에 [--site-focus:var(--color-site-sky)]를 준다. */
+@utility site-focus {
+  &:focus-visible {
+    outline: 2px solid var(--site-focus, var(--color-site-pink));
+    outline-offset: 3px;
+  }
 }
 
 body {
