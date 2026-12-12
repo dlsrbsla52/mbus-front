@@ -13,11 +13,13 @@ interface SubPageLayoutProps {
   tabs?: SiteMenuChild[];
   /** 본문 여백을 쓰지 않는 페이지 */
   bare?: boolean;
+  /** 본문 위 여백을 줄이는 페이지(포트폴리오 등) */
+  compactTop?: boolean;
   children: React.ReactNode;
 }
 
 /** 공개 서브 페이지 공통 틀: 서브 비주얼 → 하위 메뉴 탭 → 본문. 기존 mbus.co.kr 서브 페이지 구조와 같다. */
-export default function SubPageLayout({ section, current, tabs, bare = false, children }: SubPageLayoutProps) {
+export default function SubPageLayout({ section, current, tabs, bare = false, compactTop = false, children }: SubPageLayoutProps) {
   const visual = SUB_VISUALS[section];
   const menuTabs = tabs ?? SITE_MENU.find((item) => item.href.split('/')[1] === section)?.children ?? [];
 
@@ -59,7 +61,13 @@ export default function SubPageLayout({ section, current, tabs, bare = false, ch
       {bare ? (
         children
       ) : (
-        <div className="mx-auto max-w-[1430px] px-[15px] pb-20 pt-12 md:pb-[150px] md:pt-[130px]">{children}</div>
+        <div
+          className={`mx-auto max-w-[1430px] px-[15px] pb-20 md:pb-[150px] ${
+            compactTop ? 'pt-8 md:pt-[60px]' : 'pt-12 md:pt-[130px]'
+          }`}
+        >
+          {children}
+        </div>
       )}
     </SiteSWRConfig>
   );

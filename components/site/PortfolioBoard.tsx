@@ -9,10 +9,14 @@ import { useBoardQuery } from '@/components/site/board/useBoardQuery';
 import BoardPagination from '@/components/site/board/BoardPagination';
 import BoardSearch from '@/components/site/board/BoardSearch';
 
-const PAGE_SIZE = 12;
+// 2열 × 2행
+const PAGE_SIZE = 4;
+
+// 공개 화면의 분류 버튼. F&B는 백엔드 분류에 남아 있지만 버튼으로 노출하지 않고, 해당 글은 ALL에서만 보인다.
+const FILTER_CATEGORIES = PORTFOLIO_CATEGORIES.filter((value) => value !== 'FNB');
 
 const isCategory = (value: string | undefined): value is PortfolioCategory =>
-  !!value && (PORTFOLIO_CATEGORIES as string[]).includes(value);
+  !!value && (FILTER_CATEGORIES as string[]).includes(value);
 
 /** 포트폴리오 상세. 기존 사이트처럼 목록 위에 제목·설명·이미지·분류를 보여준다. */
 function PortfolioDetail({ id, onClose }: { id: string; onClose: () => void }) {
@@ -52,7 +56,7 @@ function PortfolioDetail({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-/** 포트폴리오 게시판: 분류 버튼 · 4열 그리드 · 숫자 페이지 · 제목 검색. 상태는 URL 쿼리에 둔다. */
+/** 포트폴리오 게시판: 분류 버튼 · 2열 그리드 · 숫자 페이지 · 제목 검색. 상태는 URL 쿼리에 둔다. */
 export default function PortfolioBoard() {
   const { get, page, update } = useBoardQuery();
   const boardRef = useRef<HTMLDivElement>(null);
@@ -83,7 +87,7 @@ export default function PortfolioBoard() {
         <button type="button" className={filterClass(!category)} onClick={() => go({ category: undefined, page: 0, id: undefined })}>
           ALL
         </button>
-        {PORTFOLIO_CATEGORIES.map((value) => (
+        {FILTER_CATEGORIES.map((value) => (
           <button
             key={value}
             type="button"
@@ -102,7 +106,7 @@ export default function PortfolioBoard() {
       {data && data.content.length > 0 && (
         <ul
           aria-busy={refreshing}
-          className={`grid grid-cols-2 gap-x-5 gap-y-8 transition-opacity md:grid-cols-3 lg:grid-cols-4 lg:gap-x-8 ${refreshing ? 'opacity-60' : ''}`}
+          className={`grid grid-cols-2 gap-x-5 gap-y-8 transition-opacity lg:gap-x-8 lg:gap-y-12${refreshing ? 'opacity-60' : ''}`}
         >
           {data.content.map((item) => (
             <li key={item.id}>
