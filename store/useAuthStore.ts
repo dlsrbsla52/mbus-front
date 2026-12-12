@@ -13,11 +13,14 @@ interface AuthState {
   user: Member | null;
   isBootstrapped: boolean;
   userFetchError: string | null;
+  /** 비밀번호를 바꾸기 전까지 다른 API를 쓸 수 없는 상태(A0034). 최고 관리자가 만든 관리자가 처음 로그인하면 이 상태다. */
+  passwordChangeRequired: boolean;
 
   startSession: (site: AuthSite) => void;
   setUser: (user: Member) => void;
   setBootstrapped: (value: boolean) => void;
   setUserFetchError: (message: string | null) => void;
+  setPasswordChangeRequired: (value: boolean) => void;
   logout: () => void;
   hasPermission: (permission: Permission) => boolean;
   hasMemberType: (types: MemberType | MemberType[]) => boolean;
@@ -28,12 +31,15 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   user: null,
   isBootstrapped: false,
   userFetchError: null,
+  passwordChangeRequired: false,
 
-  startSession: (sessionSite) => set({ sessionSite, user: null, userFetchError: null }),
+  startSession: (sessionSite) =>
+    set({ sessionSite, user: null, userFetchError: null, passwordChangeRequired: false }),
   setUser: (user) => set({ user, userFetchError: null }),
   setBootstrapped: (value) => set({ isBootstrapped: value }),
   setUserFetchError: (message) => set({ userFetchError: message }),
-  logout: () => set({ sessionSite: null, user: null, userFetchError: null }),
+  setPasswordChangeRequired: (value) => set({ passwordChangeRequired: value }),
+  logout: () => set({ sessionSite: null, user: null, userFetchError: null, passwordChangeRequired: false }),
 
   hasPermission: (permission) =>
     get().user?.permissions?.includes(permission) ?? false,

@@ -9,6 +9,7 @@ import {
   isHolding,
   type MyReservation,
 } from '@/lib/api/reservation';
+import { extractApiError } from '@/lib/api/result-codes';
 import type { PageResult } from '@/lib/api/types';
 
 export default function ReservationListPage() {
@@ -22,10 +23,7 @@ export default function ReservationListPage() {
       .then((result) => { if (!cancelled) setPage(result); })
       .catch((e: unknown) => {
         if (cancelled) return;
-        const message =
-          (e as { response?: { data?: { message?: string } } })?.response?.data
-            ?.message ?? '예약 목록을 불러오지 못했습니다.';
-        setError(message);
+        setError(extractApiError(e, '예약 목록을 불러오지 못했습니다.'));
       })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };

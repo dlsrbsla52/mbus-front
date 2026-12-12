@@ -5,6 +5,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { MemberService } from '@/lib/api/member';
 import { describeApiError, isLoginRequired } from '@/lib/api/result-codes';
 import { currentAuthSite } from '@/lib/auth/site';
+import { usePasswordChangeRedirect } from '@/hooks/usePasswordChangeRedirect';
 
 export default function AuthGate({ children }: { children: React.ReactNode }) {
   const sessionSite = useAuthStore((s) => s.sessionSite);
@@ -16,6 +17,8 @@ export default function AuthGate({ children }: { children: React.ReactNode }) {
   const setUserFetchError = useAuthStore((s) => s.setUserFetchError);
 
   const bootStarted = useRef(false);
+
+  usePasswordChangeRedirect();
 
   useEffect(() => {
     if (bootStarted.current) return;

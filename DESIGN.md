@@ -120,7 +120,7 @@
 
 ## Implementation constraints
 
-- Framework/styling system: Next.js 16.2.2 App Router, React 19, TypeScript strict, Tailwind CSS v4 `@theme inline`.
+- Framework/styling system: Next.js 16.5.1 App Router, React 19, TypeScript strict, Tailwind CSS v4 `@theme inline`.
 - Design-token constraints: `app/globals.css`의 기존 브랜드·상태 토큰을 우선한다. 상태별 일회성 임의 색상을 페이지마다 추가하지 않는다.
 - API constraints:
   - 공개 프런트 계약 API는 `POST /api/v1/contract`, `GET /api/v1/contract/me`, `GET /api/v1/contract/{contractId}`이다.

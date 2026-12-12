@@ -277,6 +277,10 @@ export const AdminMemberService = {
   unsuspend: (memberId: string, data: UnsuspendMemberRequest): Promise<null> =>
     unwrap<null>(api.put(`/api/v1/admin/members/${memberId}/unsuspend`, data)),
 
+  /** POST /api/v1/admin/members/{memberId}/logout — 회원을 모든 기기에서 로그아웃 */
+  forceLogout: (memberId: string): Promise<null> =>
+    unwrap<null>(api.post(`/api/v1/admin/members/${memberId}/logout`)),
+
   /** POST /api/v1/admin/members — 어드민 멤버 생성 */
   createAdmin: (data: CreateAdminMemberRequest): Promise<AdminCreatedMember> =>
     unwrap<AdminCreatedMember>(api.post('/api/v1/admin/members', data)),

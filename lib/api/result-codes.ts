@@ -12,6 +12,11 @@ export const RESULT_CODES = {
   // 로그인하지 않았거나 로그인이 끝났다. 비밀번호가 틀린 401 등과 구분하는 유일한 기준이다.
   AUTH_LOGIN_REQUIRED: 'A0031',
 
+  // 로그인·가입·비밀번호 재설정을 너무 많이 시도했다(429). 로그아웃시키지 않는다.
+  AUTH_RATE_LIMITED: 'A0033',
+  // 비밀번호를 바꾸기 전까지 다른 API를 쓸 수 없다(403). 로그아웃시키지 않고 비밀번호 변경 화면으로 보낸다.
+  AUTH_PASSWORD_CHANGE_REQUIRED: 'A0034',
+
   AUTH_INVALID_CREDENTIALS: '00301',
   AUTH_TOKEN_EXPIRED: '00302',
   AUTH_TOKEN_INVALID: '00303',
@@ -21,6 +26,10 @@ export const RESULT_CODES = {
 
   VALIDATION_FAIL: '00400',
   VALIDATION_FAIL_FIELD: '00260',
+  // 서버가 처리할 수 있는 요청이 꽉 찼다(429).
+  SERVER_BUSY: '00270',
+  // 요청 본문이 1MB를 넘었다(413).
+  REQUEST_TOO_LARGE: '00283',
   FORBIDDEN: '00403',
   NOT_FOUND: '00404',
 
@@ -42,6 +51,8 @@ export const RESULT_CODES = {
   RESERVATION_LIMIT_EXCEEDED: 'R0009',
   RESERVATION_HOLD_NOT_EXTENDABLE: 'R0010',
   RESERVATION_HOLD_INVALID_EXPIRY: 'R0011',
+  // 같은 회원의 다른 예약을 처리하고 있다. 예약 결과 목록의 errorCode 로 온다.
+  RESERVATION_IN_PROGRESS: 'R0014',
   CONTRACT_PERIOD_OVERLAP: 'C0004',
 
   INTERNAL_ERROR: '99999',
@@ -57,6 +68,8 @@ export const RESULT_CODE_MESSAGES: Record<string, string> = {
   [RESULT_CODES.AUTH_ACCOUNT_DEACTIVATED]: '비활성화된 계정입니다. 재활성화가 필요합니다.',
   [RESULT_CODES.FORBIDDEN]: '이 작업을 수행할 권한이 없습니다.',
   [RESULT_CODES.NOT_FOUND]: '요청한 리소스를 찾을 수 없습니다.',
+  [RESULT_CODES.SERVER_BUSY]: '지금은 이용자가 많습니다. 잠시 후 다시 시도해 주세요.',
+  [RESULT_CODES.REQUEST_TOO_LARGE]: '보내는 내용이 너무 큽니다. 내용을 줄여서 다시 시도해 주세요.',
   [RESULT_CODES.RESERVATION_CONFLICT]: '해당 시간대에 이미 예약이 존재합니다.',
   [RESULT_CODES.RESERVATION_NOT_CANCELABLE]: 'PENDING 상태의 예약만 취소 가능합니다.',
   [RESULT_CODES.CONTRACT_NOT_SIGNABLE]: '이미 서명된 계약입니다.',
@@ -89,9 +102,20 @@ type AxiosLikeError = {
   };
 };
 
+const codeOf = (e: unknown): string | undefined => (e as AxiosLikeError).response?.data?.code;
+
 /** 로그인이 필요하거나 로그인이 끝나서 난 에러인지 확인한다. */
-export const isLoginRequired = (e: unknown): boolean =>
-  (e as AxiosLikeError).response?.data?.code === RESULT_CODES.AUTH_LOGIN_REQUIRED;
+export const isLoginRequired = (e: unknown): boolean => codeOf(e) === RESULT_CODES.AUTH_LOGIN_REQUIRED;
+
+/** 비밀번호를 먼저 바꿔야 해서 난 에러인지 확인한다. 로그인은 유지된다. */
+export const isPasswordChangeRequired = (e: unknown): boolean =>
+  codeOf(e) === RESULT_CODES.AUTH_PASSWORD_CHANGE_REQUIRED;
+
+/** 요청이 몰려서 난 에러인지 확인한다. 값이 잘못된 것이 아니라 잠시 후 다시 하면 된다. */
+export const isRetryLater = (e: unknown): boolean => {
+  const code = codeOf(e);
+  return code === RESULT_CODES.AUTH_RATE_LIMITED || code === RESULT_CODES.SERVER_BUSY;
+};
 
 /** 원인을 찾을 때 볼 수 있게 상태·코드·메시지를 한 줄로 만든다. */
 export const describeApiError = (e: unknown): string => {

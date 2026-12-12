@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ContractService, type Contract } from '@/lib/api/contract';
+import { extractApiError } from '@/lib/api/result-codes';
 import type { PageResult } from '@/lib/api/types';
 
 export default function ContractListPage() {
@@ -14,10 +15,7 @@ export default function ContractListPage() {
     ContractService.listMine({ page: 0, size: 20 })
       .then(setPage)
       .catch((e: unknown) => {
-        const message =
-          (e as { response?: { data?: { message?: string } } })?.response?.data
-            ?.message ?? '계약 목록을 불러오지 못했습니다.';
-        setError(message);
+        setError(extractApiError(e, '계약 목록을 불러오지 못했습니다.'));
       })
       .finally(() => setLoading(false));
   }, []);

@@ -7,9 +7,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { AuthService } from '@/lib/api/auth';
 import { extractApiError } from '@/lib/api/result-codes';
+import { EMAIL_MAX_LENGTH, EMAIL_TOO_LONG } from '@/lib/auth/validation';
 
 const schema = z.object({
-  email: z.string().email('올바른 이메일 형식이 아닙니다.'),
+  email: z.string().email('올바른 이메일 형식이 아닙니다.').max(EMAIL_MAX_LENGTH, EMAIL_TOO_LONG),
 });
 
 type FormValues = z.infer<typeof schema>;

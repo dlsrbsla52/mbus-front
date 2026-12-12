@@ -3,23 +3,17 @@
 import React, { Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { AuthService } from '@/lib/api/auth';
 import { useAuthStore } from '@/store/useAuthStore';
 import { extractApiError } from '@/lib/api/result-codes';
+import { safeNextPath } from '@/lib/auth/next-path';
+import { loginSchema, type LoginForm } from '@/lib/auth/validation';
 import { loginPathFor } from '@/lib/auth/site';
 
 /** 백엔드 AuthResult.ADMIN_SITE_LOGIN_REQUIRED — 관리자 계정은 관리자 사이트에서만 로그인한다. */
 const ADMIN_SITE_LOGIN_REQUIRED = 'A0019';
-
-const loginSchema = z.object({
-  loginId: z.string().min(4, '아이디는 최소 4자 이상이어야 합니다.'),
-  password: z.string().min(6, '비밀번호는 최소 6자 이상이어야 합니다.'),
-});
-
-type LoginForm = z.infer<typeof loginSchema>;
 
 function LoginInner() {
   const router = useRouter();
@@ -44,9 +38,7 @@ function LoginInner() {
       setShowAdminLoginLink(false);
       await AuthService.login(data);
       startSession('user');
-      const rawNext = searchParams.get('next');
-      const next = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/';
-      router.push(next);
+      router.push(safeNextPath(searchParams.get('next'), '/', window.location.origin));
     } catch (error) {
       const code = (error as { response?: { data?: { code?: string } } }).response?.data?.code;
       setShowAdminLoginLink(code === ADMIN_SITE_LOGIN_REQUIRED);

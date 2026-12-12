@@ -4,7 +4,7 @@
 
 ## 기술 스택
 
-- Next.js 16.2.2, React 19, TypeScript
+- Next.js 16.5.1, React 19, TypeScript
 - Tailwind CSS v4
 - Zustand v5: 인증 상태와 사용자 정보 관리
 - axios: 공통 API 클라이언트, `X-Site` 헤더 첨부, 로그인 만료 처리

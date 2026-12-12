@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 기술 스택
 
-- **Next.js 16.2.2** App Router — **React 19**, TypeScript strict 모드
+- **Next.js 16.5.1** App Router — **React 19**, TypeScript strict 모드
 - **Tailwind CSS v4** — `tailwind.config.js` 없이 `app/globals.css`의 `@theme inline`으로 토큰 정의
 - **Zustand v5** — 전역 상태 (auth). `persist` 사용 안 함 — 로그인은 백엔드의 HttpOnly 세션 쿠키로 유지, 부팅 시 내 정보 조회로 확인
 - **axios** — `lib/api/client.ts`에 `X-Site` 헤더 인터셉터 + 로그인 만료 처리
@@ -24,7 +24,7 @@ npm run lint     # ESLint (eslint.config.mjs — flat config)
 npm run gen:api  # OpenAPI 타입 재생성 (iam:8181 / stop:8182 / reservation:8183 가동 필요)
 ```
 
-테스트 러너는 설정되어 있지 않다.
+단위 테스트(`lib/**/*.test.mjs`)와 lint 규칙 테스트는 Node 내장 테스트 러너를 쓴다(`npm run test:unit`, `npm run test:lint`).
 
 ## 경로 별칭
 
