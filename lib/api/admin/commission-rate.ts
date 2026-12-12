@@ -2,6 +2,7 @@ import { api } from '../client';
 import { toApiLocalDate } from '../date-serializer';
 import type { ApiResponse } from '../types';
 import {
+  requireList,
   toCommissionRateTable,
   toPremiumDistrictVersion,
   toSalesAgencyRate,
@@ -34,9 +35,9 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
 export const AdminCommissionRateService = {
   /** `GET /api/v1/admin/commission/rate-table` — 두 유형의 요율표 판 전체. */
   listTables: (): Promise<CommissionRateTable[]> =>
-    api
-      .get<ApiResponse<CommissionRateTableRaw[]>>(RATE_TABLE_PATH)
-      .then((res) => (res.data.data ?? []).map(toCommissionRateTable)),
+    unwrap<CommissionRateTableRaw[]>(api.get(RATE_TABLE_PATH)).then((list) =>
+      requireList(list, '요율표').map(toCommissionRateTable),
+    ),
 
   /** `POST /api/v1/admin/commission/rate-table` — 요율표 새 판 등록. */
   createTable: (input: CommissionRateTableInput) =>
@@ -55,9 +56,9 @@ export const AdminCommissionRateService = {
 
   /** `GET /api/v1/admin/commission/premium-district` — 할증 자치구 판 목록. */
   listPremiumDistricts: (): Promise<PremiumDistrictVersion[]> =>
-    api
-      .get<ApiResponse<PremiumDistrictVersionRaw[]>>(PREMIUM_DISTRICT_PATH)
-      .then((res) => (res.data.data ?? []).map(toPremiumDistrictVersion)),
+    unwrap<PremiumDistrictVersionRaw[]>(api.get(PREMIUM_DISTRICT_PATH)).then((list) =>
+      requireList(list, '할증 자치구').map(toPremiumDistrictVersion),
+    ),
 
   /** `POST /api/v1/admin/commission/premium-district` — 할증 자치구 새 판 등록. */
   createPremiumDistricts: (input: PremiumDistrictVersionInput) =>
@@ -71,9 +72,9 @@ export const AdminCommissionRateService = {
 
   /** `GET /api/v1/admin/commission/agency/{agencyId}/rate` — 대행사 요율 판 목록. */
   listAgencyRates: (agencyId: string): Promise<SalesAgencyRate[]> =>
-    api
-      .get<ApiResponse<SalesAgencyRateRaw[]>>(agencyRatePath(agencyId))
-      .then((res) => (res.data.data ?? []).map(toSalesAgencyRate)),
+    unwrap<SalesAgencyRateRaw[]>(api.get(agencyRatePath(agencyId))).then((list) =>
+      requireList(list, '대행사 요율').map(toSalesAgencyRate),
+    ),
 
   /** `POST /api/v1/admin/commission/agency/{agencyId}/rate` — 대행사 요율 새 판 등록. */
   createAgencyRate: (agencyId: string, input: SalesAgencyRateInput) =>

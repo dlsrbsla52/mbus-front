@@ -3,6 +3,7 @@ import { toApiLocalDate } from '../date-serializer';
 import type { ApiResponse } from '../types';
 import {
   PAYMENT_PLANS,
+  requireList,
   toPricingPolicy,
   type PricingPolicy,
   type PricingPolicyInput,
@@ -41,7 +42,7 @@ const toRequestBody = (input: PricingPolicyInput) => ({
 export const AdminPricingPolicyService = {
   /** `GET /api/v1/admin/contract/pricing-policies` — 전체 판 목록. */
   list: (): Promise<PricingPolicy[]> =>
-    api.get<ApiResponse<PricingPolicyRaw[]>>(BASE_PATH).then((res) => (res.data.data ?? []).map(toPricingPolicy)),
+    unwrap<PricingPolicyRaw[]>(api.get(BASE_PATH)).then((list) => requireList(list, '판매 조건').map(toPricingPolicy)),
 
   /** `POST /api/v1/admin/contract/pricing-policies` — 새 판 등록. */
   create: (input: PricingPolicyInput) => unwrap<unknown>(api.post(BASE_PATH, toRequestBody(input))),

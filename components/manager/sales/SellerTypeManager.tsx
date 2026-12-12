@@ -20,7 +20,7 @@ import {
   secondaryButton,
 } from '@/components/manager/sales/shared';
 import { AdminSellerTypeService } from '@/lib/api/admin/sales';
-import { addDaysToLocalDate, kstToday } from '@/lib/api/date-serializer';
+import { kstToday } from '@/lib/api/date-serializer';
 import { AdminMemberService, MEMBER_TYPE_LABEL, type MemberSearchItem } from '@/lib/api/member';
 import {
   PERIOD_STATUS_LABEL,
@@ -28,8 +28,6 @@ import {
   SELLER_TYPE_LABEL,
   lastSellerTypePeriod,
   periodStatus,
-  salesEarliestEffectiveFrom,
-  sellerTypeCancelBlock,
   sellerTypeCancelConfirm,
   sellerTypeCancelNotice,
   sellerTypeOn,
@@ -38,6 +36,10 @@ import {
 } from '@/lib/api/sales-model';
 import {
   REASON_MAX_LENGTH,
+  effectiveFromHint,
+  sellerTypeCancelBlock,
+  sellerTypeCancelRule,
+  sellerTypeEarliest,
   sellerTypeFormSchema,
   toSellerTypePeriodInput,
   type SellerTypeFormValues,
@@ -171,8 +173,6 @@ function SellerTypePanel({ member }: { member: MemberSearchItem }) {
     AdminSellerTypeService.list(id),
   );
   const today = kstToday();
-  // 새 기간의 시작일과 취소할 수 있는 기간의 시작일 하한(이번 달 1일). 백엔드 A0040·A0046 과 같은 기준이다.
-  const earliest = salesEarliestEffectiveFrom(today);
   const periods = useMemo(() => sortVersionsDesc(data ?? []), [data]);
   const last = lastSellerTypePeriod(periods);
   const current = sellerTypeOn(periods, today);
@@ -236,7 +236,7 @@ function SellerTypePanel({ member }: { member: MemberSearchItem }) {
       cell: (period) => {
         // 취소 칸은 마지막 기간 행에만 둔다. 하한 전에 시작한 마지막 기간은 까닭을 보여 준다.
         if (period.id !== last?.id) return null;
-        const block = sellerTypeCancelBlock(periods, period, earliest);
+        const block = sellerTypeCancelBlock(periods, period, today);
         if (block) {
           return (
             <span className="text-xs text-brand-gray-500" title={block}>
@@ -292,19 +292,14 @@ function SellerTypePanel({ member }: { member: MemberSearchItem }) {
             loading={isLoading}
             empty={<EmptyState title="등록된 기간이 없습니다." description="아래에서 첫 기간을 등록하세요." />}
           />
-          {last && (
-            <p className="text-xs text-brand-gray-500">
-              마지막 기간만, 시작일이 {earliest}(이번 달 1일) 이후일 때 취소할 수 있습니다. 취소하면 그 기간을 넣을 때
-              자동으로 끝난 이전 기간이 다시 이어집니다.
-            </p>
-          )}
+          {last && <p className="text-xs text-brand-gray-500">{sellerTypeCancelRule(today)}</p>}
         </>
       )}
 
       {data && (
         <SellerTypeForm
           memberId={member.memberId}
-          earliest={earliest}
+          today={today}
           latest={last}
           onCreated={async (message) => {
             setActionError('');
@@ -319,20 +314,17 @@ function SellerTypePanel({ member }: { member: MemberSearchItem }) {
 
 function SellerTypeForm({
   memberId,
-  earliest,
+  today,
   latest,
   onCreated,
 }: {
   memberId: string;
-  /** 시작일 하한(이번 달 1일, KST). */
-  earliest: string;
+  /** 오늘(KST). 시작일 하한과 안내는 `lib/sales/validation.ts` 가 정한다. */
+  today: string;
   latest: SellerTypePeriod | null;
   onCreated: (message: string) => void | Promise<void>;
 }) {
-  const schema = useMemo(() => sellerTypeFormSchema(earliest, latest), [earliest, latest]);
-  // 새 시작일은 마지막 기간의 종료일(끝난 기간) 또는 시작일(이어지는 기간)보다 뒤여야 한다.
-  const after = latest ? (latest.effectiveTo ?? latest.effectiveFrom) : null;
-  const minDate = after && after >= earliest ? addDaysToLocalDate(after, 1) : earliest;
+  const schema = useMemo(() => sellerTypeFormSchema(today, latest), [today, latest]);
   const [serverError, setServerError] = useState('');
   const {
     register,
@@ -382,16 +374,12 @@ function SellerTypeForm({
           htmlFor="seller-effective-from"
           required
           error={errors.effectiveFrom?.message}
-          hint={
-            after && after >= earliest
-              ? `${after}보다 뒤의 날짜를 고르세요.`
-              : `${earliest}(이번 달 1일)부터 고를 수 있습니다.`
-          }
+          hint={effectiveFromHint('SELLER_TYPE', today, latest)}
         >
           <TextInput
             id="seller-effective-from"
             type="date"
-            min={minDate}
+            min={sellerTypeEarliest(today, latest)}
             max="9999-12-31"
             {...register('effectiveFrom')}
             invalid={!!errors.effectiveFrom}

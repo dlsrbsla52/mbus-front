@@ -24,22 +24,25 @@ import {
   secondaryButton,
 } from '@/components/manager/sales/shared';
 import { AdminPricingPolicyService } from '@/lib/api/admin/pricing-policy';
-import { addDaysToLocalDate, kstToday } from '@/lib/api/date-serializer';
+import { kstToday } from '@/lib/api/date-serializer';
+import { RESULT_CODES, resultCodeOf } from '@/lib/api/result-codes';
 import {
   PAYMENT_PLANS,
   PAYMENT_PLAN_LABEL,
+  canDeletePricingPolicy,
   discountTierSummary,
   formatRate,
   formatWon,
-  isScheduled,
+  resolveVersionStatuses,
   sortVersionsDesc,
-  versionStatuses,
   type PaymentPlan,
   type PricingPolicy,
   type VersionStatus,
 } from '@/lib/api/sales-model';
 import {
   PRICING_LIMITS,
+  earliestEffectiveFrom,
+  effectiveFromHint,
   pricingPolicyFormDefaults,
   pricingPolicyFormSchema,
   toPricingPolicyInput,
@@ -53,13 +56,9 @@ export default function PricingPolicyManager() {
   const { data, error, isLoading, mutate } = useSWR('admin-pricing-policies', () => AdminPricingPolicyService.list());
   const today = kstToday();
   const policies = useMemo(() => sortVersionsDesc(data ?? []), [data]);
-  // 서버가 내려 준 상태를 먼저 쓰고, 없으면 같은 규칙(오늘 KST 기준)으로 계산한다.
-  const statuses = useMemo(() => {
-    const computed = versionStatuses(policies, today);
-    return new Map(policies.map((policy) => [policy.id, policy.state ?? computed.get(policy.id)]));
-  }, [policies, today]);
+  const statuses = useMemo(() => resolveVersionStatuses(policies, today), [policies, today]);
   const hasCurrent = policies.some((policy) => statuses.get(policy.id) === 'CURRENT');
-  const deletable = (policy: PricingPolicy) => statuses.get(policy.id) === 'SCHEDULED' && isScheduled(policy, today);
+  const deletable = (policy: PricingPolicy) => canDeletePricingPolicy(policy, statuses.get(policy.id), today);
 
   const [detail, setDetail] = useState<PricingPolicy | null>(null);
   const [creating, setCreating] = useState(false);
@@ -327,13 +326,14 @@ function PricingPolicyForm({
   onCancel: () => void;
   onCreated: (effectiveFrom: string) => void | Promise<void>;
 }) {
-  const earliest = addDaysToLocalDate(kstToday(), 1);
-  const schema = useMemo(() => pricingPolicyFormSchema(earliest), [earliest]);
+  const today = kstToday();
+  const schema = useMemo(() => pricingPolicyFormSchema(today), [today]);
   const [serverError, setServerError] = useState('');
   const {
     register,
     control,
     handleSubmit,
+    setError,
     formState: { errors, isSubmitting },
   } = useForm<PricingPolicyFormValues>({
     resolver: zodResolver(schema),
@@ -346,7 +346,13 @@ function PricingPolicyForm({
       await AdminPricingPolicyService.create(toPricingPolicyInput(values));
       await onCreated(values.effectiveFrom);
     } catch (e) {
-      setServerError(errorText(e, '판매 조건을 등록하지 못했습니다.'));
+      const message = errorText(e, '판매 조건을 등록하지 못했습니다.');
+      if (resultCodeOf(e) === RESULT_CODES.PRICING_SURCHARGE_OVERLAPS_BENEFIT) {
+        // 할증 개월과 혜택 개월이 겹친다는 거절은 고칠 칸이 정해져 있으므로 그 칸에 단다.
+        setError('shortTermMaxMonths', { type: 'server', message }, { shouldFocus: true });
+        return;
+      }
+      setServerError(message);
     }
   };
 
@@ -365,12 +371,12 @@ function PricingPolicyForm({
           htmlFor="pricing-effective-from"
           required
           error={errors.effectiveFrom?.message}
-          hint={`${earliest}부터 고를 수 있습니다. 시작일이 지나면 고치거나 지울 수 없습니다.`}
+          hint={effectiveFromHint('PRICING_POLICY', today)}
         >
           <TextInput
             id="pricing-effective-from"
             type="date"
-            min={earliest}
+            min={earliestEffectiveFrom('PRICING_POLICY', today)}
             max="9999-12-31"
             {...register('effectiveFrom')}
             invalid={!!errors.effectiveFrom}

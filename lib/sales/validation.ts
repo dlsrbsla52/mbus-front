@@ -1,4 +1,6 @@
 import * as z from 'zod';
+import { addDaysToLocalDate, isValidLocalDate } from '../api/date-serializer';
+import { SALES_AGENCY_STATUSES, SELLER_TYPES, lastSellerTypePeriod } from '../api/sales-model';
 import type {
   CommissionRateTable,
   CommissionRateTableInput,
@@ -8,29 +10,26 @@ import type {
   PricingPolicy,
   PricingPolicyInput,
   SalesAgencyRateInput,
-  SalesAgencyStatus,
   SellerType,
   SellerTypePeriod,
   SellerTypePeriodInput,
 } from '../api/sales-model';
 
 /**
- * 판매 정책 관리 화면의 폼 검증.
+ * 판매 정책 관리 화면의 폼 검증과 적용 시작일 규칙.
  *
  * 입력칸 값은 문자열로 받아 여기서 형식을 확인하고, `to*Input` 이 숫자로 바꾼다. 숫자 칸을 `valueAsNumber` 로
- * 받으면 빈칸이 NaN 이 되고 소수 자릿수를 확인할 수 없어서다. 적용 시작일의 하한(`earliest`)은 호출하는
- * 화면이 `lib/api/date-serializer.ts` 의 `kstToday` 로 구해 넘긴다. 판매 조건은 내일, 판매자 유형·수수료 요율은
- * 이번 달 1일(`lib/api/sales-model.ts` 의 `salesEarliestEffectiveFrom`)이다. 값의 범위는 백엔드 검증과 맞춘다.
+ * 받으면 빈칸이 NaN 이 되고 소수 자릿수를 확인할 수 없어서다. 값의 범위는 백엔드 검증과 맞춘다.
+ *
+ * 적용 시작일의 하한·안내 문구·판매자 유형 취소 조건은 이 파일의 함수 하나에서 정한다. 화면은 오늘(KST,
+ * `lib/api/date-serializer.ts` 의 `kstToday`)만 넘기고, 돌려받은 날짜와 문구를 날짜 칸 `min`·안내·설명에 그대로 쓴다.
+ * 스키마 팩토리도 같은 함수를 써서 달력에서 고를 수 있는 날짜와 검증이 받는 날짜가 어긋나지 않는다.
  */
-
-const SELLER_TYPE_VALUES = ['SALARIED', 'INCENTIVE'] as const satisfies readonly SellerType[];
-const AGENCY_STATUS_VALUES = ['ACTIVE', 'INACTIVE'] as const satisfies readonly SalesAgencyStatus[];
 
 // ─── 값 형식 ──────────────────────────────────────────────────────────────────
 
 const RATE_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
 const WHOLE_PATTERN = /^\d{1,9}$/;
-const LOCAL_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 export const RATE_MESSAGE = '0~100 사이 숫자로, 소수 둘째 자리까지 입력하세요.';
 export const WHOLE_MESSAGE = '0 이상의 정수를 입력하세요.';
@@ -63,30 +62,127 @@ export const isWholeText = (value: string): boolean => WHOLE_PATTERN.test(value.
 export const isWholeInRange = (value: string, min: number, max: number): boolean =>
   isWholeText(value) && Number(value) >= min && Number(value) <= max;
 
-const isCalendarDate = (value: string): boolean => {
-  const match = LOCAL_DATE_PATTERN.exec(value);
-  if (!match) return false;
-  const [, y, m, d] = match.map(Number);
-  const date = new Date(Date.UTC(y, m - 1, d));
-  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
-};
-
 /** 날짜 칸 확인. 비었거나 달력에 없는 날짜면 문구를, 문제가 없으면 `null` 을 돌려준다. */
 export function localDateIssue(value: string): string | null {
   if (!value) return '적용 시작일을 입력하세요.';
-  if (!isCalendarDate(value)) return '날짜를 YYYY-MM-DD 형식으로 입력하세요.';
+  if (!isValidLocalDate(value)) return '날짜를 YYYY-MM-DD 형식으로 입력하세요.';
   return null;
 }
 
+// ─── 적용 시작일 하한 ─────────────────────────────────────────────────────────
+
+/** 적용 시작일을 받는 판·기간의 종류. 종류마다 하한 규칙이 다르다. */
+export type EffectiveFromKind =
+  | 'PRICING_POLICY'
+  | 'SELLER_TYPE'
+  | 'COMMISSION_RATE_TABLE'
+  | 'PREMIUM_DISTRICT'
+  | 'AGENCY_RATE';
+
+type EarliestRule = 'TOMORROW' | 'MONTH_START';
+
 /**
- * 적용 시작일 확인. `earliest`(YYYY-MM-DD) 이후(그날 포함)만 받는다.
- * 판매 조건은 내일, 수수료 요율·할증 자치구·대행사 요율·판매자 유형은 이번 달 1일이 `earliest` 다. 문제가 없으면 `null`.
+ * 종류별 하한 규칙(백엔드와 같다).
+ * - 내일: 판매 조건. 시작한 판은 고치거나 지울 수 없어 오늘 시작하는 판도 받지 않는다(400 `C0022`).
+ * - 이번 달 1일: 판매자 유형·요율표·할증 자치구·대행사 요율. 요율은 판매월이 끝난 뒤 정산할 때 고정되므로
+ *   이번 달 안의 지난 날짜는 받고 지난달 이전은 받지 않는다(iam `SalesCalendar.earliestEffectiveFrom`, 400 `A0040`).
  */
-export function effectiveFromIssue(value: string, earliest: string): string | null {
+const EARLIEST_RULE: Record<EffectiveFromKind, EarliestRule> = {
+  PRICING_POLICY: 'TOMORROW',
+  SELLER_TYPE: 'MONTH_START',
+  COMMISSION_RATE_TABLE: 'MONTH_START',
+  PREMIUM_DISTRICT: 'MONTH_START',
+  AGENCY_RATE: 'MONTH_START',
+};
+
+const EARLIEST_RULE_LABEL: Record<EarliestRule, string> = {
+  TOMORROW: '내일',
+  MONTH_START: '이번 달 1일',
+};
+
+/** 종류별 적용 시작일 하한(YYYY-MM-DD, 그날 포함). `today` 는 오늘(KST)이다. */
+export function earliestEffectiveFrom(kind: EffectiveFromKind, today: string): string {
+  return EARLIEST_RULE[kind] === 'TOMORROW' ? addDaysToLocalDate(today, 1) : `${today.slice(0, 7)}-01`;
+}
+
+/** 화면 설명에 쓰는 하한 규칙. `내일(한국 날짜) 이후` 처럼 날짜 없이 규칙만 말한다. */
+export const effectiveFromRuleText = (kind: EffectiveFromKind): string =>
+  `${EARLIEST_RULE_LABEL[EARLIEST_RULE[kind]]}(한국 날짜) 이후`;
+
+/** 판매자 유형의 마지막 기간. 새 기간은 이 기간의 시작일(끝난 기간이면 종료일)보다 늦게 시작해야 한다. */
+export type LatestSellerTypePeriod = Pick<SellerTypePeriod, 'effectiveFrom' | 'effectiveTo'> | null;
+
+interface EffectiveFromBound {
+  /** 고를 수 있는 가장 이른 날(그날 포함). 날짜 칸 `min`. */
+  date: string;
+  /** 하한보다 이른 날을 거절하는 문구. */
+  message: string;
+  /** 날짜 칸 안내 문구. */
+  hint: string;
+}
+
+function effectiveFromBound(
+  kind: EffectiveFromKind,
+  today: string,
+  latest: LatestSellerTypePeriod = null,
+): EffectiveFromBound {
+  const base = earliestEffectiveFrom(kind, today);
+  if (kind === 'SELLER_TYPE' && latest) {
+    // 끝난 기간이면 종료일, 이어지는 기간이면 시작일보다 뒤여야 한다(백엔드 409 `A0038`).
+    const boundary = latest.effectiveTo ?? latest.effectiveFrom;
+    const afterLast = addDaysToLocalDate(boundary, 1);
+    if (afterLast > base) {
+      const what = latest.effectiveTo ? `종료일(${boundary})` : `시작일(${boundary})`;
+      return {
+        date: afterLast,
+        message: `새 기간은 마지막 기간의 ${what}보다 늦게 시작해야 합니다.`,
+        hint: `마지막 기간의 ${what}보다 뒤인 ${afterLast}부터 고를 수 있습니다.`,
+      };
+    }
+  }
+  const label = EARLIEST_RULE_LABEL[EARLIEST_RULE[kind]];
+  // 판매 조건은 시작한 판을 고칠 수 없음을, 이번 달 1일 규칙은 지난 날짜를 고를 수 있음을 덧붙인다.
+  const note =
+    kind === 'PRICING_POLICY'
+      ? ' 시작일이 지나면 고치거나 지울 수 없습니다.'
+      : base < today
+        ? ' 오늘보다 이른 날을 고르면 그날부터의 판매분에 적용됩니다.'
+        : '';
+  return {
+    date: base,
+    message: `적용 시작일은 ${base}(${label}) 이후로 정하세요.`,
+    hint: `${base}(${label})부터 고를 수 있습니다.${note}`,
+  };
+}
+
+/**
+ * 판매자 유형 새 기간의 시작일 하한. 이번 달 1일과 마지막 기간 다음 날(끝난 기간이면 종료일 다음 날) 중 늦은 날이다.
+ * 날짜 칸 `min` 과 `sellerTypeFormSchema` 가 같은 값을 쓴다.
+ */
+export const sellerTypeEarliest = (today: string, latest: LatestSellerTypePeriod): string =>
+  effectiveFromBound('SELLER_TYPE', today, latest).date;
+
+/** 적용 시작일 칸 안내 문구. 판매자 유형은 마지막 기간(`latest`)을 넘긴다. */
+export const effectiveFromHint = (
+  kind: EffectiveFromKind,
+  today: string,
+  latest: LatestSellerTypePeriod = null,
+): string => effectiveFromBound(kind, today, latest).hint;
+
+/**
+ * 적용 시작일 확인. 비었거나 달력에 없거나 하한보다 이르면 문구를, 문제가 없으면 `null` 을 돌려준다.
+ * 판매자 유형은 마지막 기간(`latest`)을 넘긴다.
+ */
+export function effectiveFromIssue(
+  kind: EffectiveFromKind,
+  value: string,
+  today: string,
+  latest: LatestSellerTypePeriod = null,
+): string | null {
   const dateIssue = localDateIssue(value);
   if (dateIssue) return dateIssue;
-  if (value < earliest) return `적용 시작일은 ${earliest} 이후로 정하세요.`;
-  return null;
+  const bound = effectiveFromBound(kind, today, latest);
+  return value < bound.date ? bound.message : null;
 }
 
 const rangeMessage = (min: number, max: number) => `${min}~${max} 사이의 정수를 입력하세요.`;
@@ -100,9 +196,9 @@ const wholeInRange = (min: number, max: number) =>
     .min(1, '값을 입력하세요.')
     .refine((value) => isWholeInRange(value, min, max), rangeMessage(min, max));
 
-const effectiveFromText = (earliest: string) =>
+const effectiveFromText = (kind: EffectiveFromKind, today: string, latest: LatestSellerTypePeriod = null) =>
   z.string().superRefine((value, ctx) => {
-    const message = effectiveFromIssue(value, earliest);
+    const message = effectiveFromIssue(kind, value, today, latest);
     if (message) ctx.addIssue({ code: 'custom', message });
   });
 
@@ -196,11 +292,11 @@ export function surchargeOverlapIssue(values: {
   return null;
 }
 
-/** 판매 조건 새 판 폼. `earliest` 는 내일(KST)이다. */
-export const pricingPolicyFormSchema = (earliest: string) =>
+/** 판매 조건 새 판 폼. `today` 는 오늘(KST)이고, 시작일 하한은 `earliestEffectiveFrom('PRICING_POLICY', today)` 다. */
+export const pricingPolicyFormSchema = (today: string) =>
   z
     .object({
-      effectiveFrom: effectiveFromText(earliest),
+      effectiveFrom: effectiveFromText('PRICING_POLICY', today),
       plans: z.object({ MONTHLY: planRuleSchema, LUMP_SUM: planRuleSchema }),
       shortTermSurchargeMonthly: wholeText,
       shortTermMaxMonths: wholeInRange(0, PRICING_LIMITS.shortTermMaxMonths),
@@ -308,7 +404,7 @@ export const salesAgencyCreateSchema = z.object({ name: agencyName });
 
 export const salesAgencyUpdateSchema = z.object({
   name: agencyName,
-  status: z.enum(AGENCY_STATUS_VALUES, { message: '상태를 선택하세요.' }),
+  status: z.enum(SALES_AGENCY_STATUSES, { message: '상태를 선택하세요.' }),
 });
 
 export type SalesAgencyCreateFormValues = z.input<typeof salesAgencyCreateSchema>;
@@ -317,25 +413,13 @@ export type SalesAgencyUpdateFormValues = z.input<typeof salesAgencyUpdateSchema
 // ─── 판매자 유형 기간 ─────────────────────────────────────────────────────────
 
 /**
- * 판매자 유형 새 기간 폼. 시작일은 `earliest`(이번 달 1일, KST) 이후이고, 마지막 기간의 시작일(끝난 기간이면
- * 종료일)보다 늦어야 한다. 마지막 기간이 열려 있으면 백엔드가 그 종료일을 새 시작일 전날로 채운다.
+ * 판매자 유형 새 기간 폼. 시작일은 {@link sellerTypeEarliest}(이번 달 1일과 마지막 기간 다음 날 중 늦은 날) 이후다.
+ * 마지막 기간이 열려 있으면 백엔드가 그 종료일을 새 시작일 전날로 채운다.
  */
-export const sellerTypeFormSchema = (
-  earliest: string,
-  latest: Pick<SellerTypePeriod, 'effectiveFrom' | 'effectiveTo'> | null,
-) =>
+export const sellerTypeFormSchema = (today: string, latest: LatestSellerTypePeriod) =>
   z.object({
-    sellerType: z.enum(SELLER_TYPE_VALUES, { message: '판매자 유형을 선택하세요.' }),
-    effectiveFrom: z.string().superRefine((value, ctx) => {
-      const message =
-        effectiveFromIssue(value, earliest) ??
-        (latest && value <= latest.effectiveFrom
-          ? `새 기간은 마지막 기간의 시작일(${latest.effectiveFrom})보다 늦게 시작해야 합니다.`
-          : latest?.effectiveTo && value <= latest.effectiveTo
-            ? `새 기간은 마지막 기간의 종료일(${latest.effectiveTo})보다 늦게 시작해야 합니다.`
-            : null);
-      if (message) ctx.addIssue({ code: 'custom', message });
-    }),
+    sellerType: z.enum(SELLER_TYPES, { message: '판매자 유형을 선택하세요.' }),
+    effectiveFrom: effectiveFromText('SELLER_TYPE', today, latest),
     reason: reasonText,
   });
 
@@ -347,14 +431,37 @@ export const toSellerTypePeriodInput = (values: SellerTypeFormValues): SellerTyp
   reason: optionalReason(values.reason),
 });
 
+/**
+ * 판매자 유형 기간을 취소할 수 없는 까닭. 취소할 수 있으면 `null`.
+ * 마지막 기간(시작일이 가장 늦은 기간)만, 시작일이 판매자 유형 하한(이번 달 1일) 이후일 때만 취소한다
+ * (백엔드 409 `A0045`·`A0046` 과 같은 기준). 이번 달에 이미 시작한 기간도 취소할 수 있다.
+ */
+export function sellerTypeCancelBlock(
+  periods: readonly Pick<SellerTypePeriod, 'id' | 'effectiveFrom'>[],
+  period: Pick<SellerTypePeriod, 'id' | 'effectiveFrom'>,
+  today: string,
+): string | null {
+  if (lastSellerTypePeriod(periods)?.id !== period.id) return '마지막 기간만 취소할 수 있습니다.';
+  const earliest = earliestEffectiveFrom('SELLER_TYPE', today);
+  if (period.effectiveFrom < earliest) {
+    return `${earliest}(${EARLIEST_RULE_LABEL[EARLIEST_RULE.SELLER_TYPE]}) 전에 시작한 기간은 취소할 수 없습니다.`;
+  }
+  return null;
+}
+
+/** 기간 목록 아래에 두는 취소 조건 설명. */
+export const sellerTypeCancelRule = (today: string): string =>
+  `마지막 기간만, 시작일이 ${earliestEffectiveFrom('SELLER_TYPE', today)}(${EARLIEST_RULE_LABEL[EARLIEST_RULE.SELLER_TYPE]}) 이후일 때 취소할 수 있습니다. ` +
+  '취소하면 그 기간을 넣을 때 자동으로 끝난 이전 기간이 다시 이어집니다.';
+
 // ─── 수수료 요율표 ────────────────────────────────────────────────────────────
 
-/** 유형별 요율표 새 판 폼. `earliest` 는 이번 달 1일(KST)이다. 급여형만 낮은 요율 구간 칸을 받는다. */
-export const commissionRateTableFormSchema = (earliest: string) =>
+/** 유형별 요율표 새 판 폼. `today` 는 오늘(KST)이다. 급여형만 낮은 요율 구간 칸을 받는다. */
+export const commissionRateTableFormSchema = (today: string) =>
   z
     .object({
-      sellerType: z.enum(SELLER_TYPE_VALUES, { message: '판매자 유형을 선택하세요.' }),
-      effectiveFrom: effectiveFromText(earliest),
+      sellerType: z.enum(SELLER_TYPES, { message: '판매자 유형을 선택하세요.' }),
+      effectiveFrom: effectiveFromText('COMMISSION_RATE_TABLE', today),
       baseRate: rateText,
       premiumRate: rateText,
       lowTierCount: z.string(),
@@ -414,13 +521,13 @@ export interface PremiumDistrictText {
 }
 
 /**
- * 할증 자치구 목록 새 판 폼. `earliest` 는 이번 달 1일(KST)이다. 목록은 비워도 된다(그날부터 할증 자치구 없음).
+ * 할증 자치구 목록 새 판 폼. `today` 는 오늘(KST)이다. 목록은 비워도 된다(그날부터 할증 자치구 없음).
  * 줄마다 시/도와 자치구를 모두 채우고, 같은 자치구를 두 번 넣지 않는다.
  */
-export const premiumDistrictFormSchema = (earliest: string) =>
+export const premiumDistrictFormSchema = (today: string) =>
   z
     .object({
-      effectiveFrom: effectiveFromText(earliest),
+      effectiveFrom: effectiveFromText('PREMIUM_DISTRICT', today),
       districts: z
         .array(z.object({ sidoCode: z.string(), sigunguCode: z.string() }))
         .max(PREMIUM_DISTRICT_MAX_COUNT, `할증 자치구는 ${PREMIUM_DISTRICT_MAX_COUNT}개까지 입력할 수 있습니다.`),
@@ -475,11 +582,11 @@ export const toPremiumDistrictVersionInput = (values: PremiumDistrictFormValues)
 
 // ─── 대행사 요율 ──────────────────────────────────────────────────────────────
 
-/** 대행사 요율 새 판 폼. `earliest` 는 이번 달 1일(KST)이다. */
-export const salesAgencyRateFormSchema = (earliest: string) =>
+/** 대행사 요율 새 판 폼. `today` 는 오늘(KST)이다. */
+export const salesAgencyRateFormSchema = (today: string) =>
   z.object({
     rate: rateText,
-    effectiveFrom: effectiveFromText(earliest),
+    effectiveFrom: effectiveFromText('AGENCY_RATE', today),
     reason: reasonText,
   });
 

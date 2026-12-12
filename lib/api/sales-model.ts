@@ -69,11 +69,21 @@ export function versionStatuses<T extends Versioned>(items: readonly T[], today:
 export const isScheduled = (item: Versioned, today: string): boolean => item.effectiveFrom > today;
 
 /**
- * 판매자 유형 기간·요율표·할증 자치구·대행사 요율의 적용 시작일 하한. 기준일(`today`, YYYY-MM-DD)이 든 달의 1일이다.
- * 요율은 판매월이 끝난 뒤 정산할 때 고정되므로 이번 달 안의 지난 날짜는 받고, 지난달 이전은 받지 않는다
- * (백엔드 `SalesCalendar.earliestEffectiveFrom`, 400 `A0040`). 판매 조건은 이 규칙이 아니라 내일 이후다.
+ * 화면에 보일 판 상태. 서버가 상태(`state`)를 하나라도 내려 주면 모두 서버 값을 쓰고(상태가 빠진 판은 배지를
+ * 그리지 않는다), 하나도 없으면 기준일로 계산한다({@link versionStatuses}). 판마다 서버 값과 계산값을 섞으면
+ * 서버와 브라우저의 날짜가 다를 때(자정 무렵 등) "적용 중"이 둘 나올 수 있어서다.
  */
-export const salesEarliestEffectiveFrom = (today: string): string => `${today.slice(0, 7)}-01`;
+export function resolveVersionStatuses<T extends Versioned & { state?: VersionStatus | null }>(
+  items: readonly T[],
+  today: string,
+): Map<string, VersionStatus> {
+  if (!items.some((item) => item.state != null)) return versionStatuses(items, today);
+  const result = new Map<string, VersionStatus>();
+  for (const item of items) {
+    if (item.state != null) result.set(item.id, item.state);
+  }
+  return result;
+}
 
 /** 비율 표시. `12.5` → `12.5%`, 값이 없으면 `—`. */
 export const formatRate = (rate: number | null | undefined): string =>
@@ -83,23 +93,47 @@ export const formatRate = (rate: number | null | undefined): string =>
 export const formatWon = (amount: number | null | undefined): string =>
   amount == null || Number.isNaN(amount) ? '—' : `${amount.toLocaleString('ko-KR')}원`;
 
-/** BigDecimal 은 number 또는 string 으로 내려올 수 있다. 없으면 `null`. */
-const toNumberOrNull = (value: number | string | null | undefined): number | null =>
-  value == null || value === '' ? null : Number(value);
+// ─── 응답 값 확인 ─────────────────────────────────────────────────────────────
+//
+// 응답에서 필수 값이 빠졌을 때 0이나 빈 목록으로 바꾸면 화면에 "0%"·"0원"·"없음" 같은 정상 값처럼 보이고, 다음 판
+// 폼에도 그 값이 채워진다. 그래서 필수 값이 없으면 던진다. 서비스의 fetcher 가 실패하므로 화면은 SWR 오류로 받아
+// 조회 실패(`QueryError`)를 보여 준다.
 
-const toNumber = (value: number | string | null | undefined): number => toNumberOrNull(value) ?? 0;
+const contractError = (detail: string) => new Error(`서버 응답 형식이 맞지 않습니다: ${detail}`);
+
+const isBlank = (value: unknown): boolean => value == null || (typeof value === 'string' && value.trim() === '');
+
+/**
+ * 필수 숫자 칸. BigDecimal 은 number 또는 문자열(`'12345.00'`)로 올 수 있다.
+ * 없거나(빠진 칸·null·빈 문자열) 숫자가 아니면 `field` 이름을 담아 던진다.
+ */
+export function requireNumber(value: number | string | null | undefined, field: string): number {
+  const number = isBlank(value) ? Number.NaN : Number(value);
+  if (!Number.isFinite(number)) throw contractError(`${field} 값이 없거나 숫자가 아닙니다.`);
+  return number;
+}
+
+/** 선택 숫자 칸(급여형 전용 칸 등). 없으면 `null`, 있는데 숫자가 아니면 던진다. */
+export const toNumberOrNull = (value: number | string | null | undefined, field: string): number | null =>
+  isBlank(value) ? null : requireNumber(value, field);
+
+/** 필수 목록. 없으면 던진다(빈 목록 `[]` 은 그대로 받는다). */
+export function requireList<T>(value: readonly T[] | null | undefined, field: string): T[] {
+  if (!Array.isArray(value)) throw contractError(`${field} 목록이 없습니다.`);
+  return [...value];
+}
 
 // ─── 판매 조건 (CT-2) ────────────────────────────────────────────────────────
 
-/** 납부 방식 (백엔드 PaymentPlan enum). */
-export type PaymentPlan = 'MONTHLY' | 'LUMP_SUM';
+/** 납부 방식 (백엔드 PaymentPlan enum). 폼 검증(`z.enum`)도 이 목록을 쓴다. */
+export const PAYMENT_PLANS = ['MONTHLY', 'LUMP_SUM'] as const;
+
+export type PaymentPlan = (typeof PAYMENT_PLANS)[number];
 
 export const PAYMENT_PLAN_LABEL: Record<PaymentPlan, string> = {
   MONTHLY: '월납',
   LUMP_SUM: '일시납',
 };
-
-export const PAYMENT_PLANS: readonly PaymentPlan[] = ['MONTHLY', 'LUMP_SUM'];
 
 /** 할인 구간. 유상 정류장 수가 `minPaidStops` 이상인 가장 큰 구간의 할인율을 쓴다. */
 export interface DiscountTier {
@@ -175,31 +209,52 @@ const POLICY_STATE: Record<NonNullable<PricingPolicyRaw['state']>, VersionStatus
   SUPERSEDED: 'PAST',
 };
 
-const toPlanRule = (plan: PaymentPlan, raw: PricingPlanRuleRaw | undefined): PricingPlanRule => ({
-  paymentPlan: plan,
-  bonusMonths: raw?.bonusMonths ?? 0,
-  discountTiers: (raw?.discountTiers ?? [])
-    .map((tier) => ({ minPaidStops: tier.minPaidStops, discountRate: toNumber(tier.discountRate) }))
-    .sort((a, b) => a.minPaidStops - b.minPaidStops),
-});
+/** 납부 방식 하나의 조건. 응답에 그 납부 방식이 없으면 던진다(보너스 0·구간 없음으로 채우지 않는다). */
+const toPlanRule = (plan: PaymentPlan, plans: readonly PricingPlanRuleRaw[]): PricingPlanRule => {
+  const raw = plans.find((rule) => rule.paymentPlan === plan);
+  if (!raw) throw contractError(`${PAYMENT_PLAN_LABEL[plan]}(${plan}) 조건이 없습니다.`);
+  return {
+    paymentPlan: plan,
+    bonusMonths: requireNumber(raw.bonusMonths, `${plan}.bonusMonths`),
+    discountTiers: requireList(raw.discountTiers, `${plan}.discountTiers`)
+      .map((tier) => ({
+        minPaidStops: requireNumber(tier.minPaidStops, `${plan}.discountTiers.minPaidStops`),
+        discountRate: requireNumber(tier.discountRate, `${plan}.discountTiers.discountRate`),
+      }))
+      .sort((a, b) => a.minPaidStops - b.minPaidStops),
+  };
+};
 
-export const toPricingPolicy = (raw: PricingPolicyRaw): PricingPolicy => ({
-  id: raw.id,
-  effectiveFrom: raw.effectiveFrom.slice(0, 10),
-  state: raw.state ? (POLICY_STATE[raw.state] ?? null) : null,
-  shortTermSurchargeMonthly: toNumber(raw.shortTermSurchargeMonthly),
-  shortTermMaxMonths: raw.shortTermMaxMonths,
-  benefitMinMonths: raw.benefitMinMonths,
-  benefitMaxMonths: raw.benefitMaxMonths,
-  freeDesignChangesPerYear: raw.freeDesignChangesPerYear,
-  terminationNoticeDays: raw.terminationNoticeDays,
-  billingMonthsAfterTermination: raw.billingMonthsAfterTermination,
-  planRules: {
-    MONTHLY: toPlanRule('MONTHLY', raw.plans?.find((rule) => rule.paymentPlan === 'MONTHLY')),
-    LUMP_SUM: toPlanRule('LUMP_SUM', raw.plans?.find((rule) => rule.paymentPlan === 'LUMP_SUM')),
-  },
-  createdAt: raw.createdAt ?? null,
-});
+export const toPricingPolicy = (raw: PricingPolicyRaw): PricingPolicy => {
+  const plans = requireList(raw.plans, 'plans');
+  return {
+    id: raw.id,
+    effectiveFrom: raw.effectiveFrom.slice(0, 10),
+    state: raw.state ? (POLICY_STATE[raw.state] ?? null) : null,
+    shortTermSurchargeMonthly: requireNumber(raw.shortTermSurchargeMonthly, 'shortTermSurchargeMonthly'),
+    shortTermMaxMonths: requireNumber(raw.shortTermMaxMonths, 'shortTermMaxMonths'),
+    benefitMinMonths: requireNumber(raw.benefitMinMonths, 'benefitMinMonths'),
+    benefitMaxMonths: requireNumber(raw.benefitMaxMonths, 'benefitMaxMonths'),
+    freeDesignChangesPerYear: requireNumber(raw.freeDesignChangesPerYear, 'freeDesignChangesPerYear'),
+    terminationNoticeDays: requireNumber(raw.terminationNoticeDays, 'terminationNoticeDays'),
+    billingMonthsAfterTermination: requireNumber(raw.billingMonthsAfterTermination, 'billingMonthsAfterTermination'),
+    planRules: {
+      MONTHLY: toPlanRule('MONTHLY', plans),
+      LUMP_SUM: toPlanRule('LUMP_SUM', plans),
+    },
+    createdAt: raw.createdAt ?? null,
+  };
+};
+
+/**
+ * 판매 조건 판을 지울 수 있는지. 상태(`status`, {@link resolveVersionStatuses})가 적용 예정이고 시작일이 기준일보다
+ * 뒤일 때만 지운다(시작한 판은 백엔드가 409 `C0025` 로 거절한다). 서버 상태와 브라우저 날짜가 어긋나도 둘 다 맞아야 한다.
+ */
+export const canDeletePricingPolicy = (
+  policy: Pick<PricingPolicy, 'id' | 'effectiveFrom'>,
+  status: VersionStatus | undefined,
+  today: string,
+): boolean => status === 'SCHEDULED' && isScheduled(policy, today);
 
 /** 할인 구간 한 줄 요약. `1개~ 0% · 2개~ 3%`. 구간이 없으면 `—`. */
 export const discountTierSummary = (tiers: readonly DiscountTier[]): string =>
@@ -209,15 +264,15 @@ export const discountTierSummary = (tiers: readonly DiscountTier[]): string =>
 
 // ─── 대행사·판매자 유형 (CM-3) ───────────────────────────────────────────────
 
-/** 대행사 상태 (백엔드 SalesAgencyStatus enum). */
-export type SalesAgencyStatus = 'ACTIVE' | 'INACTIVE';
+/** 대행사 상태 (백엔드 SalesAgencyStatus enum). 폼 검증(`z.enum`)도 이 목록을 쓴다. */
+export const SALES_AGENCY_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
+
+export type SalesAgencyStatus = (typeof SALES_AGENCY_STATUSES)[number];
 
 export const SALES_AGENCY_STATUS_LABEL: Record<SalesAgencyStatus, string> = {
   ACTIVE: '거래 중',
   INACTIVE: '거래 중지',
 };
-
-export const SALES_AGENCY_STATUSES: readonly SalesAgencyStatus[] = ['ACTIVE', 'INACTIVE'];
 
 /** 대행사(파트너사). 로그인 계정이 없는 조직 데이터다. 이름은 관리자가 입력한다. */
 export interface SalesAgency {
@@ -255,15 +310,15 @@ export const toSalesAgency = (raw: SalesAgencyRaw): SalesAgency => ({
   updatedAt: raw.updatedAt ?? null,
 });
 
-/** 판매자 유형 (백엔드 SellerType enum). 수수료 요율표의 유형과 같은 값을 쓴다. */
-export type SellerType = 'SALARIED' | 'INCENTIVE';
+/** 판매자 유형 (백엔드 SellerType enum). 수수료 요율표의 유형과 같은 값을 쓰고, 폼 검증(`z.enum`)도 이 목록을 쓴다. */
+export const SELLER_TYPES = ['SALARIED', 'INCENTIVE'] as const;
+
+export type SellerType = (typeof SELLER_TYPES)[number];
 
 export const SELLER_TYPE_LABEL: Record<SellerType, string> = {
   SALARIED: '급여형',
   INCENTIVE: '인센티브형',
 };
-
-export const SELLER_TYPES: readonly SellerType[] = ['SALARIED', 'INCENTIVE'];
 
 /** 관리자 회원의 판매자 유형 기간. 새 기간을 등록하면 백엔드가 이전 기간의 종료일을 채운다. */
 export interface SellerTypePeriod extends Versioned {
@@ -331,21 +386,6 @@ export const lastSellerTypePeriod = <T extends Pick<SellerTypePeriod, 'id' | 'ef
   periods: readonly T[],
 ): T | null =>
   periods.reduce<T | null>((last, period) => (!last || period.effectiveFrom > last.effectiveFrom ? period : last), null);
-
-/**
- * 판매자 유형 기간을 취소할 수 없는 까닭. 취소할 수 있으면 `null`.
- * 마지막 기간만, 시작일이 `earliest`(이번 달 1일, {@link salesEarliestEffectiveFrom}) 이후일 때만 취소한다
- * (백엔드 409 `A0045`·`A0046` 과 같은 기준). 이번 달에 이미 시작한 기간도 취소할 수 있다.
- */
-export function sellerTypeCancelBlock(
-  periods: readonly Pick<SellerTypePeriod, 'id' | 'effectiveFrom'>[],
-  period: Pick<SellerTypePeriod, 'id' | 'effectiveFrom'>,
-  earliest: string,
-): string | null {
-  if (lastSellerTypePeriod(periods)?.id !== period.id) return '마지막 기간만 취소할 수 있습니다.';
-  if (period.effectiveFrom < earliest) return `${earliest}(이번 달 1일) 전에 시작한 기간은 취소할 수 없습니다.`;
-  return null;
-}
 
 /** 판매자 유형 기간 취소 결과. */
 export interface SellerTypePeriodCancelResult {
@@ -422,11 +462,11 @@ export const toCommissionRateTable = (raw: CommissionRateTableRaw): CommissionRa
   id: raw.id,
   sellerType: raw.sellerType,
   effectiveFrom: raw.effectiveFrom.slice(0, 10),
-  revision: raw.revision,
-  baseRate: toNumber(raw.baseRate),
-  premiumRate: toNumber(raw.premiumRate),
-  lowTierCount: raw.lowTierCount ?? null,
-  lowTierRate: toNumberOrNull(raw.lowTierRate),
+  revision: requireNumber(raw.revision, 'revision'),
+  baseRate: requireNumber(raw.baseRate, 'baseRate'),
+  premiumRate: requireNumber(raw.premiumRate, 'premiumRate'),
+  lowTierCount: toNumberOrNull(raw.lowTierCount, 'lowTierCount'),
+  lowTierRate: toNumberOrNull(raw.lowTierRate, 'lowTierRate'),
   premiumCountsTowardTier: raw.premiumCountsTowardTier ?? null,
   reason: raw.reason ?? null,
   createdBy: raw.createdBy ?? null,
@@ -453,7 +493,7 @@ export interface PremiumDistrictVersionRaw {
   effectiveFrom: string;
   /** 같은 시작일 안의 등록 순번(1부터). */
   revision: number;
-  districts?: PremiumDistrict[] | null;
+  districts: PremiumDistrict[];
   reason?: string | null;
   createdBy?: string | null;
   createdAt?: string | null;
@@ -468,8 +508,8 @@ export interface PremiumDistrictVersionInput {
 export const toPremiumDistrictVersion = (raw: PremiumDistrictVersionRaw): PremiumDistrictVersion => ({
   id: raw.id,
   effectiveFrom: raw.effectiveFrom.slice(0, 10),
-  revision: raw.revision,
-  districts: raw.districts ?? [],
+  revision: requireNumber(raw.revision, 'revision'),
+  districts: requireList(raw.districts, 'districts'),
   reason: raw.reason ?? null,
   createdBy: raw.createdBy ?? null,
   createdAt: raw.createdAt ?? null,
@@ -510,9 +550,9 @@ export interface SalesAgencyRateInput {
 export const toSalesAgencyRate = (raw: SalesAgencyRateRaw): SalesAgencyRate => ({
   id: raw.id,
   agencyId: raw.agencyId,
-  rate: toNumber(raw.rate),
+  rate: requireNumber(raw.rate, 'rate'),
   effectiveFrom: raw.effectiveFrom.slice(0, 10),
-  revision: raw.revision,
+  revision: requireNumber(raw.revision, 'revision'),
   reason: raw.reason ?? null,
   createdBy: raw.createdBy ?? null,
   createdAt: raw.createdAt ?? null,

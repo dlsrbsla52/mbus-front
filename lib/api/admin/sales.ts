@@ -2,6 +2,7 @@ import { api } from '../client';
 import { toApiLocalDate } from '../date-serializer';
 import type { ApiResponse } from '../types';
 import {
+  requireList,
   toSalesAgency,
   toSellerTypePeriod,
   toSellerTypePeriodCancelResult,
@@ -28,7 +29,7 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
 export const AdminSalesAgencyService = {
   /** `GET /api/v1/admin/sales/agency` — 대행사 목록(거래 중지 포함). */
   list: (): Promise<SalesAgency[]> =>
-    api.get<ApiResponse<SalesAgencyRaw[]>>(AGENCY_PATH).then((res) => (res.data.data ?? []).map(toSalesAgency)),
+    unwrap<SalesAgencyRaw[]>(api.get(AGENCY_PATH)).then((list) => requireList(list, '대행사').map(toSalesAgency)),
 
   /** `POST /api/v1/admin/sales/agency` — 대행사 등록. */
   create: (input: SalesAgencyCreateInput) =>
@@ -52,9 +53,9 @@ const sellerTypePath = (memberId: string) => `/api/v1/admin/sales/seller/${encod
 export const AdminSellerTypeService = {
   /** `GET /api/v1/admin/sales/seller/{memberId}/type` — 기간 목록. */
   list: (memberId: string): Promise<SellerTypePeriod[]> =>
-    api
-      .get<ApiResponse<SellerTypePeriodRaw[]>>(sellerTypePath(memberId))
-      .then((res) => (res.data.data ?? []).map(toSellerTypePeriod)),
+    unwrap<SellerTypePeriodRaw[]>(api.get(sellerTypePath(memberId))).then((list) =>
+      requireList(list, '판매자 유형 기간').map(toSellerTypePeriod),
+    ),
 
   /** `POST /api/v1/admin/sales/seller/{memberId}/type` — 새 기간 등록. */
   create: (memberId: string, input: SellerTypePeriodInput) =>
