@@ -46,6 +46,14 @@ export const siteOfSession = (sessionSite: AuthSite | null): AuthSite => session
 export const loginPathFor = (site: AuthSite): string =>
   site === 'admin' ? '/manager/login' : '/login';
 
+/** 사이트별 비밀번호 변경 페이지 경로. 관리자는 새로고침해도 관리자 로그인으로 확인되도록 `/manager` 아래에 둔다. */
+export const passwordPathFor = (site: AuthSite): string =>
+  site === 'admin' ? '/manager/password' : '/mypage/password';
+
+/** 현재 경로가 그 페이지인지 확인한다. 정적 배포 주소는 `/`로 끝나므로 끝의 `/`는 무시한다. */
+export const isSamePath = (pathname: string | null | undefined, path: string): boolean =>
+  pathname?.replace(/\/+$/, '') === path;
+
 /** 사이트별 인증 API 경로. */
 export const AUTH_PATHS = {
   user: {

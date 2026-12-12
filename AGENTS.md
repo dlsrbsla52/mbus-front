@@ -4,7 +4,7 @@
 
 이 프로젝트는 최신 Next.js/React/Tailwind 조합을 사용한다. 일반적인 과거 Next.js 지식으로 단정하지 말고, 현재 설치된 패키지 버전과 로컬 코드를 기준으로 판단한다.
 
-- Next.js 16.2.2 App Router
+- Next.js 16.5.1 App Router
 - React 19
 - Tailwind CSS v4
 - TypeScript strict mode
@@ -13,7 +13,7 @@
 
 ## 기술 스택
 
-- **Next.js 16.2.2** App Router, React 19, TypeScript strict mode
+- **Next.js 16.5.1** App Router, React 19, TypeScript strict mode
 - **Tailwind CSS v4**: `tailwind.config.js` 없이 `app/globals.css`의 `@theme inline`으로 토큰 정의
 - **Zustand v5**: auth 전역 상태. `persist` 사용 안 함. 로그인은 백엔드의 HttpOnly 세션 쿠키로 유지하고, 부팅 시 내 정보 조회로 확인
 - **axios**: `lib/api/client.ts`에 `X-Site` 헤더 interceptor와 로그인 만료 처리
@@ -27,15 +27,16 @@
 ```bash
 npm run dev      # 개발 서버 (localhost:3000)
 npm run build    # 프로덕션 빌드
-npm run check    # 경고 0개 lint + lint 규칙 테스트 + 라우트 타입 생성 및 타입 검사
+npm run check    # 경고 0개 lint + lint 규칙 테스트 + 단위 테스트 + 라우트 타입 생성 및 타입 검사
 npm run lint     # ESLint만 실행
 npm run gen:api  # OpenAPI 타입 재생성 (iam:8181 / stop:8182 / reservation:8183 필요)
 ```
 
-프로젝트 lint의 허용·차단 사례는 Node 내장 테스트 러너로 실행한다.
+프로젝트 lint의 허용·차단 사례와 단위 테스트(`lib/**/*.test.mjs`)는 Node 내장 테스트 러너로 실행한다.
 
 ```bash
 npm run test:lint
+npm run test:unit
 ```
 
 ## 코드 작성 전 참조할 구현
@@ -68,6 +69,9 @@ npm run test:lint
 - 로그인은 백엔드의 HttpOnly 세션 쿠키로만 유지한다. 프론트는 토큰을 다루지 않고, `localStorage`나 `sessionStorage`에 로그인 정보를 저장하지 않는다.
 - 모든 요청에 `X-Site: user|admin` 헤더를 보낸다(`lib/api/client.ts`가 붙인다). 백엔드가 어느 로그인 쿠키를 쓸지 정하고 CSRF도 막는다. 없으면 403(`A0032`)이다.
 - **에러 코드가 `A0031`일 때만 로그아웃한다**(`isLoginRequired`). 비밀번호 불일치(401)나 서버 장애(503)로 로그아웃시키지 않는다.
+- 에러 코드가 `A0034`이면 비밀번호를 바꾸기 전까지 다른 API를 쓸 수 없는 새 관리자다. 로그아웃시키지 않고 비밀번호 변경 화면(`/manager/password`)으로 보낸다(`hooks/usePasswordChangeRedirect.ts`).
+- 로그인 뒤 돌아갈 주소(`?next=`)는 `lib/auth/next-path.ts`의 `safeNextPath`로만 확인한다. 문자열 앞부분만 비교하지 않는다.
+- 아이디·비밀번호·이메일의 길이와 형식은 `lib/auth/validation.ts`에서 관리하고 백엔드 한도와 맞춘다.
 - 인증 API는 사이트별로 나뉜다(`lib/auth/site.ts`의 `AUTH_PATHS`). 일반 사이트는 `/api/v1/auth/{login,logout}`, 관리자 사이트(`/manager` 경로 또는 `NEXT_PUBLIC_ADMIN_HOST`)는 `/api/v1/auth/admin/{login,logout}`이다. 관리자 계정은 일반 로그인을 할 수 없고, `/api/v1/admin/**`는 관리자 사이트 로그인으로만 호출된다.
 - 관리자 화면에서 서비스 공개 API(`/api/v1/stop/**` 등)를 직접 호출하지 않는다. 필요한 기능은 백엔드 iam의 `/api/v1/admin/**` API를 쓴다.
 - axios client는 cookie 전송을 위해 `withCredentials: true`를 사용한다.
@@ -86,7 +90,7 @@ App Router route group 이름은 URL에 포함되지 않는다.
 - `app/(auth)/{login,join}`: 공개 페이지 (`/login`, `/join`)
 - `app/(protected)/...`: 로그인 사용자 영역. `(protected)/layout.tsx`가 `ProtectedShell`로 감싼다.
 - `app/(manager)/manager/...`: 관리자 영역. `(manager)/layout.tsx`가 `ManagerShell`로 감싼다.
-- `app/(manager-auth)/manager/login`: 관리자 로그인 (`/manager/login`). `ManagerShell` 가드를 피하려고 별도 route group에 둔다.
+- `app/(manager-auth)/manager/{login,password}`: 관리자 로그인(`/manager/login`)과 새 관리자의 비밀번호 변경(`/manager/password`). `ManagerShell` 가드와 메뉴를 피하려고 별도 route group에 둔다.
 - `app/verify-email`, `app/403`: auth guard redirect target
 
 ## 인증 흐름
@@ -96,7 +100,7 @@ App Router route group 이름은 URL에 포함되지 않는다.
 3. 서버 장애처럼 로그인 여부를 알 수 없으면 `userFetchError`를 남긴다. 보호 화면은 로그인 화면으로 보내지 않고 다시 시도 화면을 보여준다.
 4. bootstrap이 끝나면 `isBootstrapped=true`가 된다. route guard는 이 값을 기다린다.
 5. `lib/api/client.ts` request interceptor가 로그인한 사이트를 `X-Site` 헤더로 붙인다. 쿠키는 브라우저가 보낸다.
-6. response interceptor는 `A0031`을 받으면 로그아웃 상태로 바꾼다. route guard가 로그인 화면으로 보낸다.
+6. response interceptor는 `A0031`을 받으면 로그아웃 상태로 바꾼다. route guard가 로그인 화면으로 보낸다. `A0034`를 받으면 로그인은 유지한 채 비밀번호 변경 화면으로 보낸다.
 
 ## 권한 모델
 

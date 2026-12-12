@@ -18,6 +18,8 @@ import {
   type CreateAdminMemberRequest,
 } from '@/lib/api/member';
 import { extractApiError } from '@/lib/api/result-codes';
+import { EMAIL_MAX_LENGTH, newPasswordSchema } from '@/lib/auth/validation';
+import { useAuthStore } from '@/store/useAuthStore';
 
 
 type Tab = 'admin' | 'user';
@@ -398,7 +400,8 @@ function MemberDetailModal({
   onClose: () => void;
   onUpdated: () => void;
 }) {
-  const [activeAction, setActiveAction] = useState<'suspend' | 'unsuspend' | null>(null);
+  const [activeAction, setActiveAction] = useState<'suspend' | 'unsuspend' | 'logout' | null>(null);
+  const [loggedOut, setLoggedOut] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const { data, isLoading: loading, error: queryError, mutate: loadDetail } = useSWR(
     ['admin-member-detail', memberId] as const,
@@ -406,6 +409,16 @@ function MemberDetailModal({
   );
   const [detail, history] = data ?? [null, []];
   const error = queryError && extractApiError(queryError, '회원 정보를 불러오지 못했습니다.');
+
+  const toggleAction = (action: 'suspend' | 'unsuspend' | 'logout') => {
+    setLoggedOut(false);
+    setActiveAction(activeAction === action ? null : action);
+  };
+
+  const handleLogoutDone = () => {
+    setActiveAction(null);
+    setLoggedOut(true);
+  };
 
   const handleActionDone = () => {
     setActiveAction(null);
@@ -502,7 +515,7 @@ function MemberDetailModal({
               {detail.status !== 'SUSPENDED' ? (
                 <button
                   type="button"
-                  onClick={() => setActiveAction(activeAction === 'suspend' ? null : 'suspend')}
+                  onClick={() => toggleAction('suspend')}
                   className={`rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors ${
                     activeAction === 'suspend'
                       ? 'border-red-500 bg-red-500 text-white'
@@ -514,7 +527,7 @@ function MemberDetailModal({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setActiveAction(activeAction === 'unsuspend' ? null : 'unsuspend')}
+                  onClick={() => toggleAction('unsuspend')}
                   className={`rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors ${
                     activeAction === 'unsuspend'
                       ? 'border-green-600 bg-green-600 text-white'
@@ -524,7 +537,23 @@ function MemberDetailModal({
                   정지 해제
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => toggleAction('logout')}
+                className={`rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  activeAction === 'logout'
+                    ? 'border-red-500 bg-red-500 text-white'
+                    : 'border-red-300 bg-white text-red-600 hover:bg-red-50'
+                }`}
+              >
+                강제 로그아웃
+              </button>
             </div>
+          )}
+          {loggedOut && (
+            <p role="status" className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+              모든 기기에서 로그아웃했습니다.
+            </p>
           )}
 
           {activeAction === 'suspend' && (
@@ -538,6 +567,14 @@ function MemberDetailModal({
             <UnsuspendPanel
               memberId={memberId}
               onDone={handleActionDone}
+              onCancel={() => setActiveAction(null)}
+            />
+          )}
+          {activeAction === 'logout' && (
+            <ForceLogoutPanel
+              memberId={memberId}
+              loginId={detail.loginId}
+              onDone={handleLogoutDone}
               onCancel={() => setActiveAction(null)}
             />
           )}
@@ -682,6 +719,58 @@ function UnsuspendPanel({
   );
 }
 
+// ─── 강제 로그아웃 패널 ─────────────────────────────────────────────────────────
+
+function ForceLogoutPanel({
+  memberId,
+  loginId,
+  onDone,
+  onCancel,
+}: {
+  memberId: string;
+  loginId: string;
+  onDone: () => void;
+  onCancel: () => void;
+}) {
+  const isSelf = useAuthStore((s) => s.user?.id === memberId);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const onConfirm = async () => {
+    setSaving(true);
+    setError('');
+    try {
+      await AdminMemberService.forceLogout(memberId);
+      onDone();
+    } catch (e) {
+      setError(extractApiError(e, '강제 로그아웃에 실패했습니다.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-red-200 bg-red-50 p-4">
+      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-red-600">강제 로그아웃</p>
+      {error && <div className="mb-2"><ErrorBox message={error} /></div>}
+      <p className="text-sm text-brand-gray-700">
+        <span className="font-semibold">{loginId}</span> 회원을 모든 기기에서 로그아웃시킬까요? 계정은 정지되지 않아 다시 로그인할 수 있습니다.
+        {isSelf && <span className="mt-1 block font-semibold text-red-600">본인 계정입니다. 실행하면 지금 이 화면도 로그아웃됩니다.</span>}
+      </p>
+      <div className="mt-3 flex justify-end gap-2">
+        <button type="button" onClick={onCancel}
+          className="rounded-md border border-brand-gray-300 px-3 py-1.5 text-sm font-semibold text-brand-gray-700 hover:bg-brand-gray-100">
+          취소
+        </button>
+        <button type="button" onClick={onConfirm} disabled={saving}
+          className="rounded-md bg-red-500 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50 hover:opacity-80">
+          {saving ? '처리 중…' : '로그아웃'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // ─── 어드민 계정 생성 모달 ────────────────────────────────────────────────────
 
 function CreateAdminModal({
@@ -707,6 +796,11 @@ function CreateAdminModal({
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const password = newPasswordSchema.safeParse(form.password);
+    if (!password.success) {
+      setError(password.error.issues[0].message);
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -735,6 +829,7 @@ function CreateAdminModal({
               value={form.memberName}
               onChange={(e) => set('memberName', e.target.value)}
               placeholder="홍길동"
+              maxLength={10}
               className="w-full rounded-md border border-brand-gray-200 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
             />
           </div>
@@ -781,6 +876,7 @@ function CreateAdminModal({
               value={form.email}
               onChange={(e) => set('email', e.target.value)}
               placeholder="admin@example.com"
+              maxLength={EMAIL_MAX_LENGTH}
               className="w-full rounded-md border border-brand-gray-200 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
             />
           </div>

@@ -7,11 +7,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { AuthService } from '@/lib/api/auth';
-import { extractApiError } from '@/lib/api/result-codes';
+import { extractApiError, isRetryLater } from '@/lib/api/result-codes';
+import { newPasswordSchema } from '@/lib/auth/validation';
 
 const schema = z
   .object({
-    newPassword: z.string().min(8, '비밀번호는 최소 8자 이상이어야 합니다.'),
+    newPassword: newPasswordSchema,
     confirmPassword: z.string(),
   })
   .refine((v) => v.newPassword === v.confirmPassword, {
@@ -25,7 +26,7 @@ function PasswordResetConfirmInner() {
   const router = useRouter();
   const params = useSearchParams();
   const token = params.get('token') ?? '';
-  const [tokenState, setTokenState] = useState<'checking' | 'valid' | 'invalid'>(() =>
+  const [tokenState, setTokenState] = useState<'checking' | 'valid' | 'invalid' | 'busy'>(() =>
     token ? 'checking' : 'invalid',
   );
   const [serverError, setServerError] = useState('');
@@ -42,7 +43,8 @@ function PasswordResetConfirmInner() {
     AuthService.passwordReset
       .verify({ token })
       .then(() => setTokenState('valid'))
-      .catch(() => setTokenState('invalid'));
+      // 요청이 몰려 확인하지 못한 링크를 만료된 링크라고 안내하지 않는다.
+      .catch((e) => setTokenState(isRetryLater(e) ? 'busy' : 'invalid'));
   }, [token]);
 
   const onSubmit = async (data: FormValues) => {
@@ -67,6 +69,20 @@ function PasswordResetConfirmInner() {
         <div className="bg-white py-8 px-4 shadow sm:rounded-2xl sm:px-10 border border-brand-gray-100">
           {tokenState === 'checking' && (
             <p className="text-center text-sm text-brand-gray-500">토큰 확인 중…</p>
+          )}
+          {tokenState === 'busy' && (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-danger/30 bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">
+                요청이 많아 링크를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.
+              </div>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="block w-full rounded-lg bg-brand-black px-4 py-3 text-sm font-bold text-white hover:bg-brand-gray-800"
+              >
+                다시 시도
+              </button>
+            </div>
           )}
           {tokenState === 'invalid' && (
             <div className="space-y-4">

@@ -3,11 +3,12 @@
 import React, { Suspense, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthService } from '@/lib/api/auth';
 import { useAuthStore } from '@/store/useAuthStore';
 import { extractApiError } from '@/lib/api/result-codes';
+import { safeNextPath } from '@/lib/auth/next-path';
+import { loginSchema, type LoginForm } from '@/lib/auth/validation';
 
 /**
  * 관리자 사이트 로그인.
@@ -15,13 +16,6 @@ import { extractApiError } from '@/lib/api/result-codes';
  * `(manager)` 레이아웃은 `ManagerShell`(인증 가드)로 감싸져 있어, 로그인 페이지는 별도 route group 에 둔다.
  * 관리자 계정만 로그인할 수 있고(일반 계정은 403), 관리자 로그인으로만 `/api/v1/admin/**` 를 호출할 수 있다.
  */
-const loginSchema = z.object({
-  loginId: z.string().min(4, '아이디는 최소 4자 이상이어야 합니다.'),
-  password: z.string().min(6, '비밀번호는 최소 6자 이상이어야 합니다.'),
-});
-
-type LoginForm = z.infer<typeof loginSchema>;
-
 function AdminLoginInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -39,9 +33,7 @@ function AdminLoginInner() {
       setServerError('');
       await AuthService.adminLogin(data);
       startSession('admin');
-      const rawNext = searchParams.get('next');
-      const next = rawNext && rawNext.startsWith('/') && !rawNext.startsWith('//') ? rawNext : '/manager';
-      router.push(next);
+      router.push(safeNextPath(searchParams.get('next'), '/manager', window.location.origin));
     } catch (error) {
       setServerError(extractApiError(error, '로그인에 실패했습니다. 아이디와 비밀번호를 확인해주세요.'));
     }

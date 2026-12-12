@@ -38,10 +38,9 @@ export interface MyReservation {
   createdAt: string;
 }
 
+/** 회원에게는 상담 상태와 날짜만 내려온다. 상담 메모와 담당자는 관리자 응답에만 있다. */
 export interface ConsultationHistory {
-  consultationId: string;
   status: ReservationStatus;
-  note?: string;
   createdAt: string;
 }
 

@@ -1,7 +1,7 @@
 import { api } from '../client';
 import { toPageResult } from '../types';
 import type { ApiResponse, BackendPage, PageResult } from '../types';
-import type { MyReservation, ConsultationHistory } from '../reservation';
+import type { ConsultationHistory, MyReservation } from '../reservation';
 
 /**
  * 어드민 예약 목록 조회 시 반환되는 데이터 DTO
@@ -13,12 +13,20 @@ export interface AdminReservationRow extends MyReservation {
 }
 
 /**
+ * 어드민 예약 상세의 상담 이력. 회원용과 달리 상담 메모가 함께 온다.
+ */
+export interface AdminConsultationHistory extends ConsultationHistory {
+  consultationId: string;
+  note?: string;
+}
+
+/**
  * 어드민 예약 상세 조회 시 반환되는 데이터 DTO
  */
 export interface AdminReservationDetail extends MyReservation {
   memberId: string;
   assigneeId?: string;
-  consultations: ConsultationHistory[];
+  consultations: AdminConsultationHistory[];
 }
 
 /**
