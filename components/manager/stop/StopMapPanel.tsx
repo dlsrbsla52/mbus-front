@@ -98,7 +98,7 @@ export default function StopMapPanel({
         setRateLimited(true);
         setError('지도 조회 요청이 많아 잠시 중단되었습니다. 30초 후 다시 시도해주세요.');
       } else {
-        setError(extractApiError(e, '지도 정류소를 불러오지 못했습니다.'));
+        setError(extractApiError(e, '지도의 정류장을 불러오지 못했습니다.'));
       }
     } finally {
       if (!controller.signal.aborted) setLoading(false);

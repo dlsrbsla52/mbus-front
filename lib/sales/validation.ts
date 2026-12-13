@@ -136,8 +136,8 @@ function effectiveFromBound(
       const what = latest.effectiveTo ? `종료일(${boundary})` : `시작일(${boundary})`;
       return {
         date: afterLast,
-        message: `새 기간은 마지막 기간의 ${what}보다 늦게 시작해야 합니다.`,
-        hint: `마지막 기간의 ${what}보다 뒤인 ${afterLast}부터 고를 수 있습니다.`,
+        message: `새 유형은 마지막 유형의 ${what}보다 늦게 시작해야 합니다.`,
+        hint: `마지막 유형의 ${what}보다 뒤인 ${afterLast}부터 선택할 수 있습니다.`,
       };
     }
   }
@@ -147,12 +147,12 @@ function effectiveFromBound(
     kind === 'PRICING_POLICY'
       ? ' 시작일이 지나면 고치거나 지울 수 없습니다.'
       : base < today
-        ? ' 오늘보다 이른 날을 고르면 그날부터의 판매분에 적용됩니다.'
+        ? ' 오늘보다 이른 날을 선택하면 그날부터의 판매분에 적용됩니다.'
         : '';
   return {
     date: base,
     message: `적용 시작일은 ${base}(${label}) 이후로 정하세요.`,
-    hint: `${base}(${label})부터 고를 수 있습니다.${note}`,
+    hint: `${base}(${label})부터 선택할 수 있습니다.${note}`,
   };
 }
 
@@ -289,7 +289,7 @@ export function surchargeOverlapIssue(values: {
     return null;
   }
   if (Number(shortTermSurchargeMonthly) > 0 && Number(shortTermMaxMonths) >= Number(benefitMinMonths)) {
-    return `할증이 붙는 개월과 혜택 개월이 겹칩니다. 단기 할증 적용 개월은 혜택 최소 계약 개월(${Number(benefitMinMonths)})보다 작게 정하세요.`;
+    return `단기 계약 기준과 할인·보너스 적용 기간이 겹칩니다. 단기 계약 기준은 할인·보너스 적용 기간(최소) ${Number(benefitMinMonths)}개월보다 작게 정하세요.`;
   }
   return null;
 }
@@ -317,7 +317,7 @@ export const pricingPolicyFormSchema = (today: string) =>
         ctx.addIssue({
           code: 'custom',
           path: ['benefitMaxMonths'],
-          message: '혜택 최대 개월은 최소 개월보다 작을 수 없습니다.',
+          message: '할인·보너스 적용 기간의 최대는 최소보다 작을 수 없습니다.',
         });
       }
       const issue = surchargeOverlapIssue(values);
@@ -420,7 +420,7 @@ export type SalesAgencyUpdateFormValues = z.input<typeof salesAgencyUpdateSchema
 export const sellerTypeFormSchema = (today: string, latest: LatestSellerTypePeriod) =>
   z
     .object({
-      sellerType: z.enum(SELLER_TYPES, { message: '판매자 유형을 선택하세요.' }),
+      sellerType: z.enum(SELLER_TYPES, { message: '영업사원 유형을 선택하세요.' }),
       effectiveFrom: effectiveFromText('SELLER_TYPE', today, latest),
       reason: reasonText,
     })
@@ -440,8 +440,8 @@ export type SellerTypeFormValues = z.input<ReturnType<typeof sellerTypeFormSchem
  * 취소 API와 같은 판정: 마지막 기간이고 시작일이 이번 달 1일 이후).
  */
 export const sellerTypeCancelRule = (today: string): string =>
-  `마지막 기간만, 시작일이 ${earliestEffectiveFrom('SELLER_TYPE', today)}(${EARLIEST_RULE_LABEL[EARLIEST_RULE.SELLER_TYPE]}) 이후일 때 취소할 수 있습니다. ` +
-  '취소하면 그 기간을 넣을 때 자동으로 끝난 이전 기간이 다시 이어집니다.';
+  `마지막 유형 변경만, 시작일이 ${earliestEffectiveFrom('SELLER_TYPE', today)}(${EARLIEST_RULE_LABEL[EARLIEST_RULE.SELLER_TYPE]}) 이후일 때 취소할 수 있습니다. ` +
+  '바로 앞 유형이 있으면 다시 이어집니다.';
 
 // ─── 요율 판 묶음(요율표·할증 자치구) ─────────────────────────────────────────
 
@@ -479,11 +479,11 @@ export function premiumDistrictIssues(districts: readonly PremiumDistrictText[])
   districts.forEach((district, index) => {
     const sido = district.sidoCode.trim();
     const sigungu = district.sigunguCode.trim();
-    if (!sido) issues.push({ index, field: 'sidoCode', message: '시/도를 고르세요.' });
+    if (!sido) issues.push({ index, field: 'sidoCode', message: '시/도를 선택하세요.' });
     if (!sigungu) {
-      issues.push({ index, field: 'sigunguCode', message: '시군구를 고르세요.' });
+      issues.push({ index, field: 'sigunguCode', message: '시군구를 선택하세요.' });
     } else if (sido && !isRegionPair(sido, sigungu)) {
-      issues.push({ index, field: 'sigunguCode', message: '지역 목록에 없는 값입니다. 시/도와 시군구를 다시 고르세요.' });
+      issues.push({ index, field: 'sigunguCode', message: '지역 목록에 없는 값입니다. 시/도와 시군구를 다시 선택하세요.' });
     } else if (seen.has(sigungu)) {
       issues.push({ index, field: 'sigunguCode', message: '같은 시군구가 위에 있습니다.' });
     }
@@ -492,7 +492,7 @@ export function premiumDistrictIssues(districts: readonly PremiumDistrictText[])
   return issues;
 }
 
-export const NO_POLICY_AREA_MESSAGE = '등록할 판을 하나 이상 켜세요.';
+export const NO_POLICY_AREA_MESSAGE = '변경할 항목을 하나 이상 선택하세요.';
 
 const rateArea = z.object({ enabled: z.boolean(), baseRate: z.string(), premiumRate: z.string() });
 
@@ -535,7 +535,7 @@ export const commissionPolicyFormSchema = (today: string) =>
       }
       if (premiumDistricts.enabled) {
         if (premiumDistricts.districts.length > PREMIUM_DISTRICT_MAX_COUNT) {
-          issue(['premiumDistricts', 'districts'], `할증 자치구는 ${PREMIUM_DISTRICT_MAX_COUNT}곳까지 넣을 수 있습니다.`);
+          issue(['premiumDistricts', 'districts'], `우대 지역은 ${PREMIUM_DISTRICT_MAX_COUNT}곳까지 넣을 수 있습니다.`);
         }
         for (const { index, field, message } of premiumDistrictIssues(premiumDistricts.districts)) {
           issue(['premiumDistricts', 'districts', index, field], message);

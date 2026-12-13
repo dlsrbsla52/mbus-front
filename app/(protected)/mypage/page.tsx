@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ChevronRight, KeyRound, LogOut, UserX } from 'lucide-react';
 import { useAuthStore } from '@/store/useAuthStore';
 import { AuthService } from '@/lib/api/auth';
+import { MEMBER_TYPE_LABEL, PERMISSION_LABEL } from '@/lib/api/member';
 
 export default function MyPage() {
   const user = useAuthStore((s) => s.user);
@@ -46,8 +47,8 @@ export default function MyPage() {
               </>
             }
           />
-          <InfoRow label="회원 유형" value={user?.memberType} />
-          <InfoRow label="권한" value={user?.permissions?.join(', ')} />
+          <InfoRow label="회원 유형" value={user ? (MEMBER_TYPE_LABEL[user.memberType] ?? user.memberType) : undefined} />
+          <InfoRow label="권한" value={user?.permissions?.map((p) => PERMISSION_LABEL[p] ?? p).join(', ')} />
         </dl>
       </section>
 

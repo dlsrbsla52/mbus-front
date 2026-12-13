@@ -39,10 +39,10 @@ export default function RateTableSection({ onRegister }: { onRegister?: (type: S
     <section className="flex flex-col gap-4" aria-labelledby="rate-table-heading">
       <SectionHeading
         id="rate-table-heading"
-        title="판매자 유형별 요율표"
-        description="직원 판매분에 씁니다. 급여형은 한 달 판매 정류장을 금액이 낮은 순으로 세워 정해진 개수까지 낮은 요율을 줍니다."
+        title="영업사원 유형별 수수료율표"
+        description="직원 판매분에 씁니다. 급여형은 한 달 판매 정류장을 금액이 낮은 순으로 세워 기준 개수까지 낮은 수수료율을 줍니다."
       />
-      <QueryState error={error} hasData={data != null} fallback="요율표를 불러오지 못했습니다." onRetry={() => void mutate()}>
+      <QueryState error={error} hasData={data != null} fallback="수수료율표를 불러오지 못했습니다." onRetry={() => void mutate()}>
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {SELLER_TYPES.map((type) => (
             <RateTableColumn
@@ -74,7 +74,7 @@ function RateTableColumn({
   const createButton = onCreate && (
     <button type="button" onClick={onCreate} className={`inline-flex items-center gap-1.5 ${secondaryButton}`}>
       <Plus className="h-4 w-4" aria-hidden="true" />
-      {label} 새 판
+      {label} 변경
     </button>
   );
   return (
@@ -84,10 +84,10 @@ function RateTableColumn({
         {createButton}
       </div>
       {!loading && view.versions.length > 0 && !view.current && (
-        <Notice tone="warning">오늘 적용 중인 {label} 요율표가 없어 이 유형 직원의 수수료는 정산 보류가 됩니다.</Notice>
+        <Notice tone="warning">오늘 적용 중인 {label} 수수료율표가 없어 이 유형 직원의 수수료 정산이 보류됩니다.</Notice>
       )}
       <VersionTimeline<CommissionRateTable>
-        label={`${label} 요율표 판`}
+        label={`${label} 수수료율표 변경 이력`}
         versions={view.versions}
         statuses={view.statuses}
         loading={loading}
@@ -95,8 +95,8 @@ function RateTableColumn({
         renderMeta={(table) => <ReasonMeta reason={table.reason} createdAt={table.createdAt} />}
         empty={
           <EmptyState
-            title={`${label} 요율표가 없습니다.`}
-            description="요율표가 없으면 이 유형 직원의 수수료는 정산 보류가 됩니다."
+            title={`${label} 수수료율표가 없습니다.`}
+            description="수수료율표가 없으면 이 유형 직원의 수수료 정산이 보류됩니다."
             action={createButton}
           />
         }

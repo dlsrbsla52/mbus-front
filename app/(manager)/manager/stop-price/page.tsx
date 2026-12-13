@@ -161,7 +161,7 @@ function StopPriceManager() {
               type="search"
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
-              placeholder="정류장명 또는 ARS ID"
+              placeholder="정류장명 또는 정류장 번호"
               className="w-64 rounded-md border border-brand-gray-200 bg-white py-2 pl-9 pr-3 text-sm focus:border-brand-blue focus:outline-none"
             />
           </div>
@@ -207,7 +207,7 @@ function StopPriceManager() {
             title={appliedKeyword ? '검색 결과가 없습니다' : '등록된 정류장이 없습니다'}
             description={
               appliedKeyword
-                ? '다른 정류장명 또는 ARS ID로 다시 검색해주세요.'
+                ? '다른 정류장명 또는 정류장 번호로 다시 검색해주세요.'
                 : '정류장이 등록되면 이곳에서 단가를 관리할 수 있습니다.'
             }
           />

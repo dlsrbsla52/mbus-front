@@ -54,18 +54,18 @@ export default function CommissionRateManager() {
   return (
     <>
       <PageHeader
-        title="수수료 요율"
-        description={`수수료는 할인 뒤 실제 판매 금액에 요율을 곱해 정합니다. 요율은 적용 시작일을 가진 판으로 쌓고, 시작일은 ${effectiveFromRuleText('COMMISSION_RATE_TABLE')}만 고를 수 있습니다. 같은 시작일로 다시 등록하면 나중에 등록한 판이 적용됩니다.`}
+        title="수수료율"
+        description={`수수료는 할인 뒤 실제 판매 금액에 수수료율을 곱해 정합니다. 수수료율은 적용 시작일을 정해 변경 등록하고, 시작일은 ${effectiveFromRuleText('COMMISSION_RATE_TABLE')}만 선택할 수 있습니다. 같은 시작일로 다시 등록하면 나중에 등록한 내용이 적용됩니다.`}
         actions={
           canEdit && (
             <button type="button" onClick={() => open([])} className={`inline-flex items-center gap-1.5 ${primaryButton}`}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              요율 새 판 등록
+              수수료율 변경 등록
             </button>
           )
         }
       />
-      {!canEdit && <Notice tone="info">요율 등록은 마스터 관리자만 할 수 있습니다. 지금은 조회만 됩니다.</Notice>}
+      {!canEdit && <Notice tone="info">수수료율 등록은 마스터 관리자만 할 수 있습니다. 지금은 조회만 됩니다.</Notice>}
       <SuccessMessage message={notice} />
       <div className="flex flex-col gap-10">
         <RateTableSection
@@ -73,11 +73,11 @@ export default function CommissionRateManager() {
         />
         <PremiumDistrictSection onRegister={canEdit ? () => open(['premiumDistricts']) : undefined} />
         <p className="text-sm text-brand-gray-600">
-          대행사 판매분의 요율은 대행사마다 하나이고,{' '}
+          대행사 판매분의 수수료율은 대행사마다 하나이고,{' '}
           <Link href={SALES_AGENCY_NAV.href} className="font-semibold text-brand-blue hover:underline">
             대행사
           </Link>{' '}
-          화면의 대행사 상세에서 현재 요율·이력과 함께 관리합니다.
+          화면의 대행사 상세에서 현재 수수료율·이력과 함께 관리합니다.
         </p>
       </div>
 

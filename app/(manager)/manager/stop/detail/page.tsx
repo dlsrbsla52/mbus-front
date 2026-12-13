@@ -25,7 +25,7 @@ export default function ManagerStopDetailPage() {
 function PageById() {
   const id = useSearchParams().get('id');
   if (!id?.trim()) {
-    return <p role="alert" className="p-6">상세 정보를 열려면 ID가 필요합니다.</p>;
+    return <p role="alert" className="p-6">잘못된 주소입니다. 목록에서 다시 선택해 주세요.</p>;
   }
   return <PageContent key={id} id={id} />;
 }

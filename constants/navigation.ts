@@ -92,7 +92,7 @@ export const CONTRACT_CREATE_NAV = {
  * 판매 조건 영역은 `SALES_PRICING_NAV` 를 만족할 때만 보인다(마스터 관리자).
  */
 export const SALES_OVERVIEW_NAV = {
-  label: "개요",
+  label: "현황",
   href: "/manager/sales",
   icon: "LayoutGrid",
   exact: true,
@@ -102,7 +102,7 @@ export const SALES_OVERVIEW_NAV = {
 
 /** 판매 조건 판(할인·보너스·할증·해지 조건). 백엔드가 마스터 관리자에게만 연다. */
 export const SALES_PRICING_NAV = {
-  label: "판매 조건",
+  label: "할인·계약 조건",
   href: "/manager/sales/pricing",
   icon: "Tags",
   requirePermission: "MANAGE",
@@ -118,7 +118,7 @@ export const SALES_AGENCY_NAV = {
 } satisfies ManagerNavItem;
 
 export const SELLER_TYPE_NAV = {
-  label: "판매자 유형",
+  label: "영업사원 유형",
   href: "/manager/sales/seller-type",
   icon: "UserCog",
   requirePermission: "MANAGE",
@@ -130,7 +130,7 @@ export const SELLER_TYPE_NAV = {
  * (`COMMISSION_RATE_EDIT`). 대행사별 요율은 대행사 화면의 대행사 상세에서 다룬다.
  */
 export const COMMISSION_RATE_NAV = {
-  label: "수수료 요율",
+  label: "수수료율",
   href: "/manager/sales/commission-rate",
   icon: "Percent",
   requirePermission: "MANAGE",
@@ -191,7 +191,7 @@ export const MANAGER_NAV: ManagerNavGroup[] = [
     ],
   },
   {
-    title: "거래",
+    title: "예약·계약",
     items: [
       { label: "예약 관리", href: "/manager/reservation", icon: "CalendarClock" },
       CONTRACT_MANAGE_NAV,
@@ -237,7 +237,7 @@ export const MANAGER_NAV: ManagerNavGroup[] = [
     title: "정산",
     items: [
       {
-        label: "정산 관리",
+        label: "영업사원 수수료율",
         href: "/manager/commission",
         icon: "CirclePercent",
         requireMemberType: ["ADMIN_MASTER"],
@@ -248,13 +248,13 @@ export const MANAGER_NAV: ManagerNavGroup[] = [
     title: "권한",
     items: [
       {
-        label: "회원 역할 부여",
+        label: "회원 역할 설정",
         href: "/manager/role",
         icon: "ShieldCheck",
         requireMemberType: ["ADMIN_MASTER"],
       },
       {
-        label: "역할 권한 템플릿",
+        label: "역할별 권한",
         href: "/manager/role-permission",
         icon: "KeyRound",
         requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],

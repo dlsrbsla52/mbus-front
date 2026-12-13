@@ -45,7 +45,7 @@ export const AdminCommissionRateService = {
   /** `GET /api/v1/admin/commission/rate-table` — 두 유형의 요율표 판 전체. */
   listTables: (): Promise<CommissionRateTable[]> =>
     unwrap<CommissionRateTableRaw[]>(api.get(RATE_TABLE_PATH)).then((list) =>
-      requireList(list, '요율표').map(toCommissionRateTable),
+      requireList(list, '수수료율표').map(toCommissionRateTable),
     ),
 
   /**
@@ -60,7 +60,7 @@ export const AdminCommissionRateService = {
   /** `GET /api/v1/admin/commission/premium-district` — 할증 자치구 판 목록. */
   listPremiumDistricts: (): Promise<PremiumDistrictVersion[]> =>
     unwrap<PremiumDistrictVersionRaw[]>(api.get(PREMIUM_DISTRICT_PATH)).then((list) =>
-      requireList(list, '할증 자치구').map(toPremiumDistrictVersion),
+      requireList(list, '우대 지역').map(toPremiumDistrictVersion),
     ),
 
   /**
@@ -76,7 +76,7 @@ export const AdminCommissionRateService = {
   /** `GET /api/v1/admin/commission/agency/{agencyId}/rate` — 대행사 요율 판 목록. */
   listAgencyRates: (agencyId: string): Promise<SalesAgencyRate[]> =>
     unwrap<SalesAgencyRateRaw[]>(api.get(agencyRatePath(agencyId))).then((list) =>
-      requireList(list, '대행사 요율').map(toSalesAgencyRate),
+      requireList(list, '대행사 수수료율').map(toSalesAgencyRate),
     ),
 
   /** `POST /api/v1/admin/commission/agency/{agencyId}/rate` — 대행사 요율 새 판 등록. */

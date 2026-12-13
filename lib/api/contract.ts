@@ -2,8 +2,23 @@ import { api } from './client';
 import { toPageResult } from './types';
 import type { ApiResponse, BackendPage } from './types';
 
-export type ContractStatus = 'ACTIVE' | 'EXPIRED' | 'TERMINATED' | 'PENDING';
-export type PaymentStatus = 'UNPAID' | 'PAID' | 'REFUNDED';
+export type ContractStatus = 'ACTIVE' | 'EXPIRED' | 'TERMINATED' | 'CANCELLED' | 'PENDING';
+export type PaymentStatus = 'UNPAID' | 'PAID' | 'OVERDUE' | 'REFUNDED';
+
+export const CONTRACT_STATUS_LABEL: Record<ContractStatus, string> = {
+  ACTIVE: '진행중',
+  EXPIRED: '만료',
+  TERMINATED: '해지',
+  CANCELLED: '취소',
+  PENDING: '대기',
+};
+
+export const PAYMENT_STATUS_LABEL: Record<PaymentStatus, string> = {
+  UNPAID: '미결제',
+  PAID: '결제 완료',
+  OVERDUE: '연체',
+  REFUNDED: '환불',
+};
 
 export interface Contract {
   id: string;

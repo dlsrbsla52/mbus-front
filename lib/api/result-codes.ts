@@ -71,17 +71,17 @@ export const RESULT_CODES = {
 export type ResultCode = (typeof RESULT_CODES)[keyof typeof RESULT_CODES];
 
 export const RESULT_CODE_MESSAGES: Record<string, string> = {
-  [RESULT_CODES.AUTH_INVALID_CREDENTIALS]: '이메일 또는 비밀번호가 일치하지 않습니다.',
-  [RESULT_CODES.AUTH_TOKEN_EXPIRED]: '세션이 만료되었습니다. 다시 로그인해주세요.',
+  [RESULT_CODES.AUTH_INVALID_CREDENTIALS]: '아이디 또는 비밀번호가 일치하지 않습니다.',
+  [RESULT_CODES.AUTH_TOKEN_EXPIRED]: '로그인 시간이 지났습니다. 다시 로그인해 주세요.',
   [RESULT_CODES.AUTH_EMAIL_NOT_VERIFIED]: '이메일 인증이 필요합니다.',
   [RESULT_CODES.AUTH_ACCOUNT_LOCKED]: '계정이 잠겼습니다. 관리자에게 문의해주세요.',
-  [RESULT_CODES.AUTH_ACCOUNT_DEACTIVATED]: '비활성화된 계정입니다. 재활성화가 필요합니다.',
+  [RESULT_CODES.AUTH_ACCOUNT_DEACTIVATED]: '비활성화된 계정입니다. 관리자에게 계정 복구를 요청해 주세요.',
   [RESULT_CODES.FORBIDDEN]: '이 작업을 수행할 권한이 없습니다.',
-  [RESULT_CODES.NOT_FOUND]: '요청한 리소스를 찾을 수 없습니다.',
+  [RESULT_CODES.NOT_FOUND]: '요청한 정보를 찾을 수 없습니다.',
   [RESULT_CODES.SERVER_BUSY]: '지금은 이용자가 많습니다. 잠시 후 다시 시도해 주세요.',
   [RESULT_CODES.REQUEST_TOO_LARGE]: '보내는 내용이 너무 큽니다. 내용을 줄여서 다시 시도해 주세요.',
   [RESULT_CODES.RESERVATION_CONFLICT]: '해당 시간대에 이미 예약이 존재합니다.',
-  [RESULT_CODES.RESERVATION_NOT_CANCELABLE]: 'PENDING 상태의 예약만 취소 가능합니다.',
+  [RESULT_CODES.RESERVATION_NOT_CANCELABLE]: '대기 중인 예약만 취소할 수 있습니다.',
   [RESULT_CODES.CONTRACT_NOT_SIGNABLE]: '이미 서명된 계약입니다.',
   [RESULT_CODES.CONTRACT_NOT_PAYABLE]: '결제 가능한 상태가 아닙니다.',
   [RESULT_CODES.CONTRACT_RENEWAL_DENIED]: '갱신할 수 없는 계약입니다.',

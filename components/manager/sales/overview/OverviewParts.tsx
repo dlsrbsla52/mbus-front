@@ -72,7 +72,7 @@ export function UpcomingList({ items }: { items: { key: string; date: string; te
     <div>
       <h3 className="text-xs font-semibold text-brand-gray-600">적용 예정</h3>
       {items.length === 0 ? (
-        <p className="mt-1 text-sm text-brand-gray-500">기준일 뒤에 시작하는 판이 없습니다.</p>
+        <p className="mt-1 text-sm text-brand-gray-500">조회 날짜 뒤에 시작하는 변경이 없습니다.</p>
       ) : (
         <ul className="mt-1 flex flex-col gap-1">
           {items.map((item) => (
@@ -90,7 +90,7 @@ export function UpcomingList({ items }: { items: { key: string; date: string; te
   );
 }
 
-export const changesText = (count: number) => (count === 0 ? '값 변화 없음' : `바뀌는 값 ${count}개`);
+export const changesText = (count: number) => (count === 0 ? '변경 없음' : `변경 ${count}건`);
 
 /** 영역의 불러오는 중·오류. 오류면 같은 자리에 다시 시도를 둔다. */
 export function AreaState({

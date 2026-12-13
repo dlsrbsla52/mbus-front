@@ -23,7 +23,7 @@ export type VersionStatus = 'SCHEDULED' | 'CURRENT' | 'PAST';
 export const VERSION_STATUS_LABEL: Record<VersionStatus, string> = {
   SCHEDULED: '적용 예정',
   CURRENT: '적용 중',
-  PAST: '지난 판',
+  PAST: '종료',
 };
 
 export interface Versioned {
@@ -416,9 +416,9 @@ export const toSellerTypePeriod = (raw: SellerTypePeriodRaw): SellerTypePeriod =
 });
 
 export const PERIOD_STATUS_LABEL: Record<VersionStatus, string> = {
-  SCHEDULED: '시작 전',
+  SCHEDULED: '적용 예정',
   CURRENT: '적용 중',
-  PAST: '끝남',
+  PAST: '종료',
 };
 
 /** 기간 하나의 기준일 상태. 시작 전, 기준일이 기간 안(종료일 포함), 끝남. */
@@ -457,11 +457,11 @@ export const toSellerTypePeriodCancelResult = (raw: SellerTypePeriodCancelRaw): 
 });
 
 const periodLabel = (period: Pick<SellerTypePeriod, 'effectiveFrom' | 'sellerType'>): string =>
-  `${formatFrom(period.effectiveFrom)}의 ${SELLER_TYPE_LABEL[period.sellerType] ?? period.sellerType} 기간`;
+  `${formatFrom(period.effectiveFrom)} ${SELLER_TYPE_LABEL[period.sellerType] ?? period.sellerType} 적용`;
 
 /** 취소 확인 문구. */
 export const sellerTypeCancelConfirm = (period: Pick<SellerTypePeriod, 'effectiveFrom' | 'sellerType'>): string =>
-  `${periodLabel(period)}을 취소할까요? 이 기간을 넣을 때 자동으로 끝난 이전 기간이 있으면 종료일이 다시 비워집니다.`;
+  `${periodLabel(period)}을 취소할까요? 바로 앞 유형이 있으면 다시 이어집니다.`;
 
 /** 취소 결과 문구. 다시 이어지는 이전 기간이 있으면 함께 알린다. */
 export const sellerTypeCancelNotice = ({ cancelled, reopened }: SellerTypePeriodCancelResult): string =>
@@ -478,7 +478,7 @@ export type SellerTypeFilter = (typeof SELLER_TYPE_FILTERS)[number];
 export const SELLER_TYPE_FILTER_LABEL: Record<SellerTypeFilter, string> = {
   SALARIED: '급여형',
   INCENTIVE: '인센티브형',
-  NONE: '유형 없음',
+  NONE: '미지정',
 };
 
 /** 판매자 목록 조건. 기준일은 YYYY-MM-DD, 페이지는 0부터. */
@@ -512,7 +512,7 @@ export type SellerRaw = ApiSchema<'SellerListResponse'>;
 export function toSeller(raw: SellerRaw): Seller {
   let period: Seller['period'] = null;
   if (raw.periodId) {
-    if (!raw.sellerType || !raw.effectiveFrom) throw contractError('판매자의 기준일 기간에 유형·시작일이 없습니다.');
+    if (!raw.sellerType || !raw.effectiveFrom) throw contractError('판매자의 조회 날짜 기간에 유형·시작일이 없습니다.');
     period = {
       id: raw.periodId,
       sellerType: raw.sellerType,
@@ -633,14 +633,14 @@ export const toCommissionRateTable = (raw: CommissionRateTableRaw): CommissionRa
 export function rateTableSummary(table: CommissionRateTable): string {
   switch (table.sellerType) {
     case 'SALARIED':
-      return `낮은 금액 ${table.lowTierCount}개까지 ${formatRate(table.lowTierRate)} · 그 위 ${formatRate(table.baseRate)} · 할증 자치구 ${formatRate(table.premiumRate)}`;
+      return `낮은 금액 ${table.lowTierCount}개까지 ${formatRate(table.lowTierRate)} · 초과 ${formatRate(table.baseRate)} · 우대 지역 ${formatRate(table.premiumRate)}`;
     case 'INCENTIVE':
-      return `기본 ${formatRate(table.baseRate)} · 할증 자치구 ${formatRate(table.premiumRate)}`;
+      return `기본 ${formatRate(table.baseRate)} · 우대 지역 ${formatRate(table.premiumRate)}`;
   }
 }
 
 /** 급여형 요율표에서 할증 자치구 정류장을 낮은 요율 개수·순위에 넣는지. */
-export const premiumCountsLabel = (counts: boolean): string => (counts ? '개수·순위에 넣음' : '개수·순위에서 뺌');
+export const premiumCountsLabel = (counts: boolean): string => (counts ? '개수 계산에 포함' : '개수 계산에서 제외');
 
 /** 프리미엄(할증) 요율을 쓰는 자치구 하나. 키 형식은 정류장 자치구 키(CM-4)와 같이 정한다. */
 export interface PremiumDistrict {
@@ -755,9 +755,9 @@ export const POLICY_AREAS = ['incentive', 'salaried', 'premiumDistricts'] as con
 export type PolicyArea = (typeof POLICY_AREAS)[number];
 
 export const POLICY_AREA_LABEL: Record<PolicyArea, string> = {
-  incentive: '인센티브형 요율표',
-  salaried: '급여형 요율표',
-  premiumDistricts: '할증 자치구',
+  incentive: '인센티브형 수수료율표',
+  salaried: '급여형 수수료율표',
+  premiumDistricts: '우대 지역',
 };
 
 /** 요율표 값(인센티브형). */
@@ -837,7 +837,7 @@ export const toCommissionPolicyVersions = (raw: CommissionPolicyVersionsRaw): Co
 
 /**
  * 묶음 등록 결과 문구. 판 이름 뒤에 조사를 붙이지 않는 문장이다.
- * `2030-07-01부터 적용할 판을 등록했습니다: 인센티브형 요율표(2번째 등록), 할증 자치구`
+ * `2030-07-01부터 적용할 내용을 등록했습니다: 인센티브형 수수료율표(2번째 등록), 우대 지역`
  */
 export function policyVersionsNotice(result: CommissionPolicyVersions): string {
   const parts = POLICY_AREAS.flatMap((area) => {
@@ -845,5 +845,5 @@ export function policyVersionsNotice(result: CommissionPolicyVersions): string {
     if (!version) return [];
     return [`${POLICY_AREA_LABEL[area]}${version.revision > 1 ? `(${version.revision}번째 등록)` : ''}`];
   });
-  return `${formatFrom(result.effectiveFrom)} 적용할 판을 등록했습니다: ${parts.join(', ')}`;
+  return `${formatFrom(result.effectiveFrom)} 적용할 내용을 등록했습니다: ${parts.join(', ')}`;
 }

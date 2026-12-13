@@ -71,7 +71,7 @@ export default function SalesAgencyManager() {
       return ratesError ? '—' : <Skeleton className="ml-auto h-4 w-14" />;
     }
     if (!status.current) {
-      return <span className="font-semibold text-warning-strong">요율 없음</span>;
+      return <span className="font-semibold text-warning-strong">수수료율 없음</span>;
     }
     return (
       <span className="flex flex-col items-end">
@@ -98,14 +98,14 @@ export default function SalesAgencyManager() {
     { key: 'status', header: '상태', width: '110px', cell: ({ agency }) => <AgencyStatusBadge status={agency.status} /> },
     {
       key: 'current',
-      header: '오늘 요율',
+      header: '오늘 수수료율',
       width: '130px',
       align: 'right',
       cell: (status) => <div className={NUMBER_CELL}>{rateCell(status)}</div>,
     },
     {
       key: 'next',
-      header: '다음 요율',
+      header: '변경 예정',
       width: '150px',
       align: 'right',
       cell: ({ next }) =>
@@ -147,7 +147,7 @@ export default function SalesAgencyManager() {
     <>
       <PageHeader
         title="대행사"
-        description="계약을 대신 판매하는 파트너사와 대행사별 고정 요율을 관리합니다. 대행사를 고르면 기본 정보·현재 요율·요율 이력·새 요율 등록을 한 드로어에서 처리합니다."
+        description="계약을 대신 판매하는 파트너사와 대행사별 고정 수수료율을 관리합니다. 대행사를 선택하면 기본 정보·수수료율·변경 이력을 한 창에서 봅니다."
         actions={createButton}
       />
 
@@ -155,13 +155,13 @@ export default function SalesAgencyManager() {
         <SuccessMessage message={notice} />
         {ratesLoaded && summary.activeWithoutRate.length > 0 && (
           <Notice tone="warning">
-            거래 중인 대행사 {summary.activeCount}곳 중 {summary.activeWithoutRate.length}곳에 오늘 적용되는 요율이 없습니다
-            ({summary.activeWithoutRate.map((status) => status.agency.name).join(', ')}). 이 대행사들의 판매분 수수료는 정산 보류가
-            됩니다.
+            거래 중인 대행사 {summary.activeCount}곳 중 {summary.activeWithoutRate.length}곳에 오늘 적용되는 수수료율이 없습니다
+            ({summary.activeWithoutRate.map((status) => status.agency.name).join(', ')}). 이 대행사들의 판매분 수수료 정산이
+            보류됩니다.
           </Notice>
         )}
         {ratesError && agencies.data && (
-          <QueryError error={ratesError} fallback="대행사 요율을 불러오지 못했습니다." onRetry={() => void mutate()} />
+          <QueryError error={ratesError} fallback="대행사 수수료율을 불러오지 못했습니다." onRetry={() => void mutate()} />
         )}
         <QueryState
           error={agencies.error}
@@ -174,7 +174,7 @@ export default function SalesAgencyManager() {
             rows={statuses}
             rowKey={(status) => status.agency.id}
             loading={agencies.isLoading}
-            empty={<EmptyState title="등록된 대행사가 없습니다." description="대행사를 등록한 뒤 요율을 등록하세요." action={createButton} />}
+            empty={<EmptyState title="등록된 대행사가 없습니다." description="대행사를 등록한 뒤 수수료율을 등록하세요." action={createButton} />}
           />
         </QueryState>
       </div>
@@ -184,7 +184,7 @@ export default function SalesAgencyManager() {
           onClose={() => setCreating(false)}
           onCreated={async (agency) => {
             setCreating(false);
-            setNotice(`대행사를 등록했습니다: ${agency.name}.${canEditRates ? ' 이어서 요율을 등록하세요.' : ''}`);
+            setNotice(`대행사를 등록했습니다: ${agency.name}.${canEditRates ? ' 이어서 수수료율을 등록하세요.' : ''}`);
             await revalidate({ type: 'AGENCY' });
             setSelectedId(agency.id);
           }}

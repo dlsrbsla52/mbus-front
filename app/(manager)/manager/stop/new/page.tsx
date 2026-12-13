@@ -17,7 +17,7 @@ export default function ManagerStopNewPage() {
     <>
       <PageHeader
         title="정류장 등록"
-        description="단건 직접 등록 또는 공공 API 일괄 등록을 선택해 진행합니다."
+        description="직접 등록 또는 서울시 자료 일괄 등록을 선택해 진행합니다."
         actions={
           <Link
             href="/manager/stop"

@@ -8,7 +8,7 @@ import {
 } from '../api/sales-model';
 
 /** 같은 시작일에 나중 등록이 있어 적용되지 않는 판의 표시. */
-export const CORRECTED_LABEL = '정정됨';
+export const CORRECTED_LABEL = '다시 등록됨';
 
 /** 판 타임라인 한 줄. */
 export interface TimelineEntry<T extends Versioned> {

@@ -17,7 +17,7 @@ export default function ContractRenewPage() {
 function PageById() {
   const id = useSearchParams().get('id');
   if (!id?.trim()) {
-    return <p role="alert" className="p-6">상세 정보를 열려면 ID가 필요합니다.</p>;
+    return <p role="alert" className="p-6">잘못된 주소입니다. 목록에서 다시 선택해 주세요.</p>;
   }
   return <PageContent key={id} id={id} />;
 }
@@ -49,12 +49,12 @@ function PageContent({ id }: { id: string }) {
       </div>
       <h1 className="text-2xl font-black text-brand-black tracking-tight">계약 갱신</h1>
       <p className="mt-1 text-sm text-brand-gray-500">
-        기존 계약을 기준으로 1년 갱신 계약을 생성합니다. 단가는 현재 시점 정책으로 재산정됩니다.
+        기존 계약을 기준으로 1년 갱신 계약을 만듭니다. 금액은 지금 단가로 다시 계산됩니다.
       </p>
 
       <div className="mt-6 rounded-lg border border-brand-gray-200 bg-white p-5 text-sm">
         <p className="text-brand-gray-600">
-          확인 후 [갱신 계약 생성] 을 누르면 신규 계약이 즉시 생성되며, 결제·서명은 새 계약 화면에서 진행합니다.
+          확인 후 [갱신 신청]을 누르면 새 계약이 바로 만들어지며, 결제·서명은 새 계약 화면에서 진행합니다.
         </p>
       </div>
 
@@ -77,7 +77,7 @@ function PageContent({ id }: { id: string }) {
           disabled={submitting}
           className="rounded-md bg-brand-black px-4 py-2 text-sm font-bold text-white hover:bg-brand-gray-800 disabled:opacity-50"
         >
-          {submitting ? '갱신 중…' : '갱신 계약 생성'}
+          {submitting ? '갱신 중…' : '갱신 신청'}
         </button>
       </div>
     </div>

@@ -16,8 +16,8 @@ export default function ManagerRolePage() {
   return (
     <>
       <PageHeader
-        title="회원 역할 부여"
-        description="멤버를 검색해 회원별 역할을 부여합니다."
+        title="회원 역할 설정"
+        description="회원을 검색해 회원별 역할을 설정합니다."
       />
       <div className="flex flex-col gap-6">
         <MemberRolePanel />
@@ -26,7 +26,7 @@ export default function ManagerRolePage() {
   );
 }
 
-// ─── 주: 멤버 역할 부여 ──────────────────────────────────────────────────────
+// ─── 주: 회원 역할 부여 ──────────────────────────────────────────────────────
 
 function MemberRolePanel() {
   const [keyword, setKeyword] = useState('');
@@ -71,7 +71,7 @@ function MemberRolePanel() {
       const result = await AdminMemberService.list({ keyword: kw.trim(), size: 20 });
       setSearchResults(result.content);
     } catch (e) {
-      setError(extractApiError(e, '멤버 검색에 실패했습니다.'));
+      setError(extractApiError(e, '회원 검색에 실패했습니다.'));
     } finally { setSearching(false); }
   }, []);
 
@@ -82,7 +82,7 @@ function MemberRolePanel() {
   };
 
   const selectMember = async (member: AdminMemberRow) => {
-    if (!member.id) { setError('멤버 ID를 확인할 수 없습니다. 잠시 후 다시 검색해주세요.'); return; }
+    if (!member.id) { setError('회원 ID를 확인할 수 없습니다. 잠시 후 다시 검색해주세요.'); return; }
     setSelectedMember(member);
     setSearchResults([]);
     setKeyword(member.loginId);
@@ -129,9 +129,9 @@ function MemberRolePanel() {
         </div>
       )}
 
-      {/* 멤버 검색 */}
+      {/* 회원 검색 */}
       <div className="relative">
-        <label className="mb-1 block text-xs font-semibold text-brand-gray-600">멤버 검색</label>
+        <label className="mb-1 block text-xs font-semibold text-brand-gray-600">회원 검색</label>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-brand-gray-400" />
           <input
@@ -169,10 +169,10 @@ function MemberRolePanel() {
         )}
       </div>
 
-      {/* 선택된 멤버 — 역할 변경 + 현재 권한 */}
+      {/* 선택된 회원 — 역할 변경 + 현재 권한 */}
       {selectedMember ? (
         <div className="rounded-lg border border-brand-gray-200 bg-white">
-          {/* 멤버 헤더 */}
+          {/* 회원 헤더 */}
           <div className="flex items-center justify-between border-b border-brand-gray-200 px-5 py-4">
             <div>
               <p className="text-sm font-bold text-brand-black">{selectedMember.loginId}</p>
@@ -192,7 +192,7 @@ function MemberRolePanel() {
             {/* 역할 선택 */}
             <div className="p-5">
               <p className="mb-1 text-xs font-bold uppercase tracking-wider text-brand-gray-500">부여할 역할 선택</p>
-              <p className="mb-3 text-xs text-brand-gray-400">아래 권한 칩은 각 역할 템플릿의 현재 권한입니다.</p>
+              <p className="mb-3 text-xs text-brand-gray-400">아래는 각 역할에 연결된 권한입니다.</p>
               {roleLoading ? (
                 <p className="text-sm text-brand-gray-400">불러오는 중…</p>
               ) : allRoles.length === 0 ? (
@@ -255,15 +255,15 @@ function MemberRolePanel() {
                   ))}
                 </ul>
               )}
-              <p className="mt-4 text-[10px] text-brand-gray-400">역할 자체 권한은 별도 역할 권한 템플릿 화면에서 관리합니다.</p>
+              <p className="mt-4 text-[10px] text-brand-gray-400">역할 자체 권한은 역할별 권한 화면에서 관리합니다.</p>
             </div>
           </div>
         </div>
       ) : (
         !error && (
           <EmptyState
-            title="멤버를 검색하세요"
-            description="아이디나 이메일로 멤버를 찾아 역할과 권한을 확인·변경할 수 있습니다."
+            title="회원을 검색하세요"
+            description="아이디나 이메일로 회원을 찾아 역할과 권한을 확인·변경할 수 있습니다."
           />
         )
       )}

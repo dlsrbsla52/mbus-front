@@ -77,7 +77,7 @@ export default function AgencyDetailDrawer({
     const draft = flow.draft;
     const ok = await flow.submit(
       (input) => AdminCommissionRateService.createAgencyRate(agencyId, input).then(() => undefined),
-      { fallback: '대행사 요율을 등록하지 못했습니다.' },
+      { fallback: '대행사 수수료율을 등록하지 못했습니다.' },
     );
     if (!ok || !draft) return;
     switchMode('view');
@@ -98,7 +98,7 @@ export default function AgencyDetailDrawer({
         )}
         {agency && canEditRates && (
           <button type="button" onClick={() => switchMode('rate')} className={primaryButton}>
-            새 요율 등록
+            수수료율 변경 등록
           </button>
         )}
       </>
@@ -131,7 +131,7 @@ export default function AgencyDetailDrawer({
           '대행사'
         )
       }
-      description="기본 정보, 현재 요율, 요율 이력을 한곳에서 보고 고칩니다."
+      description="기본 정보, 현재 수수료율, 변경 이력을 한곳에서 보고 고칩니다."
       footer={footer}
     >
       <div ref={bodyRef} className="flex flex-col gap-5">
@@ -158,7 +158,7 @@ export default function AgencyDetailDrawer({
           </>
         ) : mode === 'rate' ? (
           <>
-            <ModeHeading>새 요율 등록</ModeHeading>
+            <ModeHeading>수수료율 변경 등록</ModeHeading>
             <RegisterBody
               flow={flow}
               form={<AgencyRateForm formId={rateFormId} base={rates.current} onNext={flow.next} />}
@@ -230,11 +230,11 @@ function AgencyView({
 
       <section aria-labelledby="agency-current-rate" className="rounded-lg border border-brand-gray-200 p-4">
         <h3 id="agency-current-rate" className="text-sm font-bold text-brand-black">
-          현재 요율
+          현재 수수료율
         </h3>
         {rates.isLoading && !rates.data ? (
           <div className="mt-3">
-            <SkeletonBlock lines={2} label="현재 요율 불러오는 중" />
+            <SkeletonBlock lines={2} label="현재 수수료율 불러오는 중" />
           </div>
         ) : rates.current ? (
           <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -243,12 +243,12 @@ function AgencyView({
           </p>
         ) : (
           <div className="mt-2">
-            <Notice tone="warning">오늘 적용되는 요율이 없어 이 대행사 판매분의 수수료는 정산 보류가 됩니다.</Notice>
+            <Notice tone="warning">오늘 적용되는 수수료율이 없어 이 대행사 판매분의 수수료 정산이 보류됩니다.</Notice>
           </div>
         )}
         {next && (
           <p className="mt-2 text-sm text-brand-gray-600">
-            다음 요율 <strong className="tabular-nums">{formatRate(next.rate)}</strong>
+            변경 예정 <strong className="tabular-nums">{formatRate(next.rate)}</strong>
             <span className="tabular-nums"> · {formatFrom(next.effectiveFrom)}</span>
           </p>
         )}
@@ -256,11 +256,11 @@ function AgencyView({
 
       <section aria-labelledby="agency-rate-history" className="flex flex-col gap-3">
         <h3 id="agency-rate-history" className="text-sm font-bold text-brand-black">
-          요율 이력
+          변경 이력
         </h3>
-        <QueryState error={ratesError} hasData={rates.data != null} fallback="대행사 요율을 불러오지 못했습니다." onRetry={onRetryRates}>
+        <QueryState error={ratesError} hasData={rates.data != null} fallback="대행사 수수료율을 불러오지 못했습니다." onRetry={onRetryRates}>
           <VersionTimeline<SalesAgencyRate>
-            label={`${agency.name} 요율 판`}
+            label={`${agency.name} 수수료율 변경 이력`}
             versions={rates.versions}
             statuses={rates.statuses}
             loading={rates.isLoading}
@@ -268,12 +268,12 @@ function AgencyView({
             renderMeta={(rate) => <ReasonMeta reason={rate.reason} createdAt={rate.createdAt} />}
             empty={
               <EmptyState
-                title="등록된 요율이 없습니다."
-                description="요율이 없으면 이 대행사 판매분의 수수료는 정산 보류가 됩니다."
+                title="등록된 수수료율이 없습니다."
+                description="수수료율이 없으면 이 대행사 판매분의 수수료 정산이 보류됩니다."
                 action={
                   onRegister && (
                     <button type="button" onClick={onRegister} className={primaryButton}>
-                      첫 요율 등록
+                      수수료율 등록
                     </button>
                   )
                 }

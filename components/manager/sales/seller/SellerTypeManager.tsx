@@ -69,7 +69,7 @@ export default function SellerTypeManager() {
     const name = seller.memberName || seller.loginId;
     return period
       ? `${name}: ${sellerTypeCancelConfirm(period)}`
-      : `${name}의 마지막 기간을 취소할까요? 이 기간을 넣을 때 자동으로 끝난 이전 기간이 있으면 종료일이 다시 비워집니다.`;
+      : `${name}의 마지막 유형 변경을 취소할까요? 바로 앞 유형이 있으면 다시 이어집니다.`;
   };
 
   const onCancel = async (seller: Seller) => {
@@ -86,7 +86,7 @@ export default function SellerTypeManager() {
       await revalidate({ type: 'SELLER_TYPE', memberId: seller.memberId });
     } catch (e) {
       setCancelTarget(null);
-      setActionError(errorText(e, '판매자 유형 기간을 취소하지 못했습니다.'));
+      setActionError(errorText(e, '유형 변경을 취소하지 못했습니다.'));
       // 다른 관리자가 기간을 더 넣었으면(A0045) 목록이 달라졌으므로 다시 불러온다.
       void mutate();
     } finally {
@@ -97,7 +97,7 @@ export default function SellerTypeManager() {
   const columns: DataTableColumn<Seller>[] = [
     {
       key: 'seller',
-      header: '판매자',
+      header: '영업사원',
       cell: (seller) => (
         <div className="min-w-0">
           <p className="font-semibold text-brand-black">{seller.memberName || seller.loginId}</p>
@@ -107,7 +107,7 @@ export default function SellerTypeManager() {
     },
     {
       key: 'type',
-      header: '기준일 유형',
+      header: '그날 유형',
       width: '120px',
       cell: (seller) => <SellerTypeBadge sellerType={seller.period?.sellerType ?? null} />,
     },
@@ -126,7 +126,7 @@ export default function SellerTypeManager() {
     },
     {
       key: 'next',
-      header: '다음 기간',
+      header: '변경 예정',
       width: '190px',
       cell: (seller) =>
         seller.nextPeriod ? (
@@ -152,18 +152,18 @@ export default function SellerTypeManager() {
                 setActionError('');
                 setAdding({ memberId: seller.memberId, memberName: seller.memberName, loginId: seller.loginId });
               }}
-              aria-label={`${name} 기간 추가`}
+              aria-label={`${name} 유형 변경`}
               className={`${rowActionButton} text-brand-blue hover:bg-brand-blue-soft`}
             >
               <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              기간 추가
+              유형 변경
             </button>
             {seller.cancellablePeriodId && (
               <button
                 type="button"
                 onClick={() => setCancelTarget(seller)}
                 disabled={cancelling}
-                aria-label={`${name}의 마지막 기간 취소`}
+                aria-label={`${name}의 마지막 변경 취소`}
                 className={`${rowActionButton} text-danger hover:bg-danger-soft`}
               >
                 <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -179,14 +179,14 @@ export default function SellerTypeManager() {
   return (
     <>
       <PageHeader
-        title="판매자 유형"
-        description="판매자 유형 기간을 넣을 수 있는 활성 관리자 전체입니다. 기준일의 유형(급여형·인센티브형)과 다음 기간을 보고, 행에서 기간을 추가하거나 마지막 기간을 취소합니다. 권한(회원 유형)과 따로 관리합니다."
+        title="영업사원 유형"
+        description="수수료 계산에 쓰는 영업사원 유형(급여형·인센티브형)을 관리합니다. 조회 날짜의 유형과 변경 예정을 보고, 유형을 바꾸거나 마지막 변경을 취소합니다."
       />
 
       <div className="flex flex-col gap-4">
         <form
           role="search"
-          aria-label="판매자 조건"
+          aria-label="영업사원 검색 조건"
           onSubmit={(event) => {
             event.preventDefault();
             const keyword = new FormData(event.currentTarget).get('keyword');
@@ -195,7 +195,7 @@ export default function SellerTypeManager() {
           className="flex flex-wrap items-end gap-3 rounded-lg border border-brand-gray-200 bg-white p-4"
         >
           <div className="w-44">
-            <FormField label="기준일" htmlFor="seller-date">
+            <FormField label="조회 날짜" htmlFor="seller-date">
               <TextInput
                 id="seller-date"
                 type="date"
@@ -209,7 +209,7 @@ export default function SellerTypeManager() {
             </FormField>
           </div>
           <div className="w-40">
-            <FormField label="기준일 유형" htmlFor="seller-type">
+            <FormField label="그날 유형" htmlFor="seller-type">
               <Select
                 id="seller-type"
                 value={query.sellerType ?? ''}
@@ -252,16 +252,16 @@ export default function SellerTypeManager() {
 
         {query.date !== today && (
           <Notice tone="info">
-            <span className="tabular-nums">{query.date}</span> 기준 유형과 다음 기간입니다. 취소할 수 있는지는 기준일과 상관없이 지금
+            <span className="tabular-nums">{query.date}</span> 기준 유형과 변경 예정입니다. 취소할 수 있는지는 조회 날짜와 상관없이 지금
             기준입니다.
           </Notice>
         )}
         <SuccessMessage message={notice} />
         <FormError message={actionError} />
 
-        <QueryState error={error} hasData={data != null} fallback="판매자 목록을 불러오지 못했습니다." onRetry={() => void mutate()}>
+        <QueryState error={error} hasData={data != null} fallback="영업사원 목록을 불러오지 못했습니다." onRetry={() => void mutate()}>
           <p className="text-xs text-brand-gray-500" aria-live="polite">
-            {data ? `판매자 ${data.totalElements.toLocaleString('ko-KR')}명` : ''}
+            {data ? `영업사원 ${data.totalElements.toLocaleString('ko-KR')}명` : ''}
             {isValidating && data ? ' · 불러오는 중…' : ''}
           </p>
           <DataTable
@@ -272,7 +272,7 @@ export default function SellerTypeManager() {
             empty={
               filtered ? (
                 <EmptyState
-                  title="조건에 맞는 판매자가 없습니다."
+                  title="조건에 맞는 영업사원이 없습니다."
                   description="검색 조건을 변경하거나 초기화해보세요."
                   action={
                     <button type="button" onClick={reset} className={secondaryButton}>
@@ -281,7 +281,7 @@ export default function SellerTypeManager() {
                   }
                 />
               ) : (
-                <EmptyState title="판매자가 없습니다." description="활성 관리자 회원이 생기면 여기에 보입니다." />
+                <EmptyState title="영업사원이 없습니다." description="활성 관리자 회원이 생기면 여기에 보입니다." />
               )
             }
           />
@@ -293,9 +293,9 @@ export default function SellerTypeManager() {
       <ConfirmDialog
         open={cancelTarget != null}
         tone="danger"
-        title="판매자 유형 기간 취소"
+        title="유형 변경 취소"
         message={cancelTarget ? cancelMessage(cancelTarget) : ''}
-        confirmLabel="기간 취소"
+        confirmLabel="변경 취소"
         busyLabel="취소 중…"
         busy={cancelling}
         onConfirm={() => cancelTarget && void onCancel(cancelTarget)}
