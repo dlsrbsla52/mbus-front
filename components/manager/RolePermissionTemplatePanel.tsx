@@ -45,7 +45,7 @@ export default function RolePermissionTemplatePanel() {
     }
   };
 
-  if (loading) return <p className="text-sm text-brand-gray-400">불러오는 중...</p>;
+  if (loading) return <p className="text-sm text-brand-gray-400">불러오는 중…</p>;
   if (rolesError) return <p role="alert" className="text-sm text-danger">{error}</p>;
   if (roles.length === 0) return <p className="text-sm text-brand-gray-400">등록된 역할이 없습니다.</p>;
 
@@ -60,7 +60,7 @@ export default function RolePermissionTemplatePanel() {
           <p className="text-sm font-semibold">이 화면은 회원별 권한 설정이 아닙니다.</p>
           <p className="mt-1 text-xs leading-5">
             여기서 BUSINESS, MEMBER 같은 역할 권한을 바꾸면 해당 역할을 가진 모든 회원에게 적용됩니다.
-            특정 회원에게 역할만 부여하려면 역할·권한 화면에서 회원을 검색해 저장하세요.
+            특정 회원에게 역할만 부여하려면 회원 역할 설정 화면에서 회원을 검색해 저장하세요.
           </p>
         </div>
       </div>
@@ -70,7 +70,7 @@ export default function RolePermissionTemplatePanel() {
           {error && <div className="lg:col-span-2"><ErrorBox message={error} /></div>}
 
           <div>
-            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-brand-gray-500">역할 템플릿</p>
+            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-brand-gray-500">역할</p>
             <ul className="flex flex-col gap-0.5">
               {roles.map((role) => (
                 <li key={role.id ?? role.name}>
@@ -96,12 +96,12 @@ export default function RolePermissionTemplatePanel() {
           </div>
 
           {detailLoading || !roleDetail ? (
-            <p className="text-sm text-brand-gray-400">로딩 중...</p>
+            <p className="text-sm text-brand-gray-400">불러오는 중…</p>
           ) : (
             <div className="flex flex-col gap-4">
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider text-brand-gray-500">
-                  역할 템플릿: {roleDetail.name} - 연결된 권한 ({roleDetail.permissions.length})
+                  역할: {roleDetail.name} - 연결된 권한 ({roleDetail.permissions.length})
                 </p>
                 {roleDetail.permissions.length === 0 ? (
                   <p className="mt-2 text-xs text-brand-gray-400">연결된 권한이 없습니다.</p>
@@ -126,7 +126,7 @@ export default function RolePermissionTemplatePanel() {
 
               {availableToAssign.length > 0 && (
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-brand-gray-500">추가 가능</p>
+                  <p className="text-xs font-bold uppercase tracking-wider text-brand-gray-500">추가할 수 있는 권한</p>
                   <ul className="mt-2 flex flex-wrap gap-1.5">
                     {availableToAssign.map((p) => (
                       <li key={String(p.name)}>

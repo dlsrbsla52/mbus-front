@@ -30,8 +30,8 @@ export function PricingPolicySummary({ policy }: { policy: PricingPolicyValues }
       ))}
       <div className="min-w-0">
         <p className="text-xs font-semibold text-brand-gray-500">공통 조건</p>
-        <p className="tabular-nums text-brand-black">혜택 {formatMonthRange(policy.benefitMinMonths, policy.benefitMaxMonths)}</p>
-        <p className="text-xs tabular-nums text-brand-gray-500">단기 할증 {surchargeText(policy)}</p>
+        <p className="tabular-nums text-brand-black">할인·보너스 적용 {formatMonthRange(policy.benefitMinMonths, policy.benefitMaxMonths)}</p>
+        <p className="text-xs tabular-nums text-brand-gray-500">단기 계약 추가 요금 {surchargeText(policy)}</p>
       </div>
     </div>
   );
@@ -46,14 +46,14 @@ export function PricingPolicyFacts({ policy }: { policy: PricingPolicyValues }) 
           <section key={plan} className="rounded-lg border border-brand-gray-200 p-4" aria-label={`${PAYMENT_PLAN_LABEL[plan]} 조건`}>
             <h4 className="text-sm font-bold text-brand-black">{PAYMENT_PLAN_LABEL[plan]}</h4>
             <p className="mt-1 text-xs tabular-nums text-brand-gray-500">
-              기간 보너스 +{formatCount(policy.planRules[plan].bonusMonths, '개월')}
+              보너스 +{formatCount(policy.planRules[plan].bonusMonths, '개월')}
             </p>
             <table className="mt-3 w-full text-sm">
               <caption className="sr-only">{PAYMENT_PLAN_LABEL[plan]} 할인 구간</caption>
               <thead>
                 <tr className="border-b border-brand-gray-200 text-xs text-brand-gray-500">
                   <th scope="col" className="py-1.5 text-left font-semibold">
-                    유상 정류장 수
+                    유료 정류장 수
                   </th>
                   <th scope="col" className="py-1.5 text-right font-semibold">
                     할인율
@@ -80,12 +80,12 @@ export function PricingPolicyFacts({ policy }: { policy: PricingPolicyValues }) 
         ))}
       </div>
       <dl className="grid grid-cols-1 gap-x-8 divide-y divide-brand-gray-100 sm:grid-cols-2 sm:divide-y-0">
-        <FigureRow label="혜택 적용 계약 개월">{formatMonthRange(policy.benefitMinMonths, policy.benefitMaxMonths)}</FigureRow>
-        <FigureRow label="단기 할증 월액">{formatWon(policy.shortTermSurchargeMonthly)}</FigureRow>
-        <FigureRow label="단기 할증 적용 개월">{formatCount(policy.shortTermMaxMonths, '개월')} 이하</FigureRow>
+        <FigureRow label="할인·보너스 적용 기간">{formatMonthRange(policy.benefitMinMonths, policy.benefitMaxMonths)}</FigureRow>
+        <FigureRow label="단기 계약 추가 요금(월)">{formatWon(policy.shortTermSurchargeMonthly)}</FigureRow>
+        <FigureRow label="단기 계약 기준">{formatCount(policy.shortTermMaxMonths, '개월')} 이하</FigureRow>
         <FigureRow label="연간 무료 시안 변경">{formatCount(policy.freeDesignChangesPerYear, '회')}</FigureRow>
         <FigureRow label="해지 통보">해지 희망일 {formatCount(policy.terminationNoticeDays, '일')} 전</FigureRow>
-        <FigureRow label="해지월 이후 청구">{formatCount(policy.billingMonthsAfterTermination, '개월')}</FigureRow>
+        <FigureRow label="해지 후 추가 청구 개월">{formatCount(policy.billingMonthsAfterTermination, '개월')}</FigureRow>
       </dl>
     </div>
   );

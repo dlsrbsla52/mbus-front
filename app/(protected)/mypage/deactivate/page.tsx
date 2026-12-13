@@ -42,7 +42,7 @@ export default function DeactivatePage() {
       <h1 className="text-2xl font-black text-brand-black tracking-tight">계정 비활성화</h1>
       <p className="mt-2 text-sm text-brand-gray-600">
         비활성화 후에도 진행 중인 계약과 예약은 유지되지만, 로그인은 불가합니다.
-        재로그인 시 관리자에게 재활성화를 요청해야 합니다. 완전한 탈퇴를 원하시면 고객센터로 문의해주세요.
+        다시 이용하려면 관리자에게 계정 복구를 요청해야 합니다. 완전한 탈퇴를 원하시면 고객센터로 문의해주세요.
       </p>
 
       <div className="mt-8 rounded-lg border border-danger/30 bg-danger-soft p-4">

@@ -215,12 +215,12 @@ export default function ManagerMemberPage() {
     <>
       <PageHeader
         title="회원 관리"
-        description="어드민·일반 회원을 검색하고 상태를 관리합니다."
+        description="관리자·일반 회원을 검색하고 상태를 관리합니다."
       />
 
       {/* 탭 */}
       <div className="flex gap-0 rounded-lg border border-brand-gray-200 bg-brand-gray-50 p-1 w-fit">
-        {([['admin', '어드민 회원'], ['user', '일반 회원']] as [Tab, string][]).map(([t, label]) => (
+        {([['admin', '관리자 회원'], ['user', '일반 회원']] as [Tab, string][]).map(([t, label]) => (
           <button
             key={t}
             type="button"
@@ -291,7 +291,7 @@ export default function ManagerMemberPage() {
         )}
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">가입일 시작</label>
+          <label className="text-xs font-semibold text-brand-gray-600">가입일(부터)</label>
           <input
             type="date"
             value={createdFrom}
@@ -301,7 +301,7 @@ export default function ManagerMemberPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">가입일 종료</label>
+          <label className="text-xs font-semibold text-brand-gray-600">가입일(까지)</label>
           <input
             type="date"
             value={createdTo}
@@ -335,7 +335,7 @@ export default function ManagerMemberPage() {
               onClick={() => setShowCreate(true)}
               className="rounded-md bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:opacity-80"
             >
-              + 어드민 계정 생성
+              + 관리자 계정 만들기
             </button>
           )}
           <PageSizeSelect
@@ -807,14 +807,14 @@ function CreateAdminModal({
       await AdminMemberService.createAdmin(form);
       onCreated();
     } catch (e) {
-      setError(extractApiError(e, '계정 생성에 실패했습니다.'));
+      setError(extractApiError(e, '계정을 만들지 못했습니다.'));
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <Modal open onClose={onClose} title="어드민 계정 생성" size="md">
+    <Modal open onClose={onClose} title="관리자 계정 만들기" size="md">
       <form onSubmit={onSubmit} className="flex flex-col gap-4">
         {error && <ErrorBox message={error} />}
 
@@ -905,9 +905,9 @@ function CreateAdminModal({
               onChange={(e) => set('memberType', e.target.value)}
               className="w-full rounded-md border border-brand-gray-200 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
             >
-              <option value="ADMIN_USER">관리자 (ADMIN_USER)</option>
-              <option value="ADMIN_MASTER">마스터 관리자 (ADMIN_MASTER)</option>
-              <option value="ADMIN_DEVELOPER">개발자 관리자 (ADMIN_DEVELOPER)</option>
+              <option value="ADMIN_USER">관리자</option>
+              <option value="ADMIN_MASTER">마스터 관리자</option>
+              <option value="ADMIN_DEVELOPER">개발자 관리자</option>
             </select>
           </div>
         </div>
@@ -925,7 +925,7 @@ function CreateAdminModal({
             disabled={saving}
             className="rounded-md bg-brand-blue px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 hover:opacity-80"
           >
-            {saving ? '생성 중…' : '계정 생성'}
+            {saving ? '만드는 중…' : '계정 만들기'}
           </button>
         </div>
       </form>

@@ -28,8 +28,14 @@ export const MEMBER_TYPE_LABEL: Record<MemberType, string> = {
   ADMIN_DEVELOPER: '개발자 관리자',
 };
 
+export const PERMISSION_LABEL: Record<Permission, string> = {
+  READ: '조회',
+  WRITE: '등록·수정',
+  MANAGE: '관리',
+};
+
 export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
-  ACTIVE: '활성',
+  ACTIVE: '정상',
   INACTIVE: '비활성',
   SUSPENDED: '정지',
   WITHDRAWN: '탈퇴',

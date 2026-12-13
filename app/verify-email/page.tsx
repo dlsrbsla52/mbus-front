@@ -75,7 +75,7 @@ function VerifyEmailInner() {
             {state.message}
           </div>
           <p className="mt-4 text-xs text-brand-gray-500">
-            토큰이 만료되었다면 로그인 후 마이페이지에서 인증 메일을 다시 받을 수 있습니다.
+            링크가 만료되었다면 로그인 후 마이페이지에서 인증 메일을 다시 받을 수 있습니다.
           </p>
           <Link
             href="/login"

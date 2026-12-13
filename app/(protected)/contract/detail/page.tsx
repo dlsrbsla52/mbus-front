@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-import { ContractService, type Contract } from '@/lib/api/contract';
+import { CONTRACT_STATUS_LABEL, ContractService, PAYMENT_STATUS_LABEL, type Contract, type ContractStatus } from '@/lib/api/contract';
 import { extractApiError } from '@/lib/api/result-codes';
 
 export default function ContractDetailPage() {
@@ -17,7 +17,7 @@ export default function ContractDetailPage() {
 function PageById() {
   const id = useSearchParams().get('id');
   if (!id?.trim()) {
-    return <p role="alert" className="p-6">상세 정보를 열려면 ID가 필요합니다.</p>;
+    return <p role="alert" className="p-6">잘못된 주소입니다. 목록에서 다시 선택해 주세요.</p>;
   }
   return <PageContent key={id} id={id} />;
 }
@@ -59,7 +59,7 @@ function PageContent({ id }: { id: string }) {
             <Row label="정류장" value={contract.stopName ?? contract.stopId} />
             <Row label="기간" value={`${contract.startDate} ~ ${contract.endDate}`} />
             <Row label="계약 상태" value={<StatusBadge value={contract.status} />} />
-            <Row label="결제 상태" value={contract.paymentStatus ?? '—'} />
+            <Row label="결제 상태" value={contract.paymentStatus ? (PAYMENT_STATUS_LABEL[contract.paymentStatus] ?? contract.paymentStatus) : '—'} />
             <Row
               label="금액"
               value={contract.amount ? `${contract.amount.toLocaleString()}원` : '—'}
@@ -73,14 +73,14 @@ function PageContent({ id }: { id: string }) {
               disabled
               className="rounded-md bg-brand-black px-4 py-2.5 text-sm font-bold text-white hover:bg-brand-gray-800 disabled:opacity-50"
             >
-              결제하기 (PG 연동 대기)
+              결제하기 (준비 중)
             </button>
             <button
               type="button"
               disabled
               className="rounded-md border border-brand-gray-300 px-4 py-2.5 text-sm font-bold text-brand-gray-700 hover:bg-brand-gray-50 disabled:opacity-50"
             >
-              전자서명 (캔버스 구현 대기)
+              전자서명 (준비 중)
             </button>
             <Link
               href={`/contract/renew?id=${encodeURIComponent(id)}`}
@@ -104,12 +104,12 @@ function Row({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function StatusBadge({ value }: { value: string }) {
+function StatusBadge({ value }: { value: ContractStatus }) {
   const tone =
     value === 'ACTIVE'
       ? 'bg-success-soft text-success'
       : value === 'PENDING'
         ? 'bg-warning-soft text-warning'
         : 'bg-brand-gray-100 text-brand-gray-600';
-  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${tone}`}>{value}</span>;
+  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${tone}`}>{CONTRACT_STATUS_LABEL[value] ?? value}</span>;
 }

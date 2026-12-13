@@ -60,7 +60,7 @@ export default function JoinPage() {
     <div className="min-h-screen bg-gray-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-noto">
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <h2 className="mt-6 text-center text-3xl font-black text-brand-black tracking-tighter">
-          사용자 등록
+          회원가입
         </h2>
         <p className="mt-2 text-center text-sm text-gray-600 font-medium">
           이미 계정이 있으신가요?{' '}
@@ -172,7 +172,7 @@ export default function JoinPage() {
                 disabled={isSubmitting}
                 className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-bold text-white bg-brand-blue hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-brand-blue transition-all"
               >
-                {isSubmitting ? '가입 처리 중...' : '회원가입 완료'}
+                {isSubmitting ? '가입 처리 중...' : '가입하기'}
               </button>
             </div>
           </form>

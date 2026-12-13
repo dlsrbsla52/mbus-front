@@ -23,25 +23,25 @@ export default function ManagerDashboardPage() {
           label="이번 달 신규 계약"
           value="—"
           icon={<FileSignature className="h-5 w-5" />}
-          hint="통계 API 연결 대기"
+          hint="준비 중"
         />
         <StatCard
           label="진행 중 예약"
           value="—"
           icon={<CalendarClock className="h-5 w-5" />}
-          hint="통계 API 연결 대기"
+          hint="준비 중"
         />
         <StatCard
           label="등록 정류장"
           value="—"
           icon={<MapPin className="h-5 w-5" />}
-          hint="통계 API 연결 대기"
+          hint="준비 중"
         />
         <StatCard
           label="이번 달 예상 매출"
           value="—"
           icon={<CircleDollarSign className="h-5 w-5" />}
-          hint="통계 API 연결 대기"
+          hint="준비 중"
         />
       </section>
 
@@ -51,7 +51,7 @@ export default function ManagerDashboardPage() {
           <div className="mt-3">
             <EmptyState
               title="아직 표시할 계약이 없습니다."
-              description="GET /api/v1/admin/contract 가 연결되면 표시됩니다."
+              description="준비 중입니다."
             />
           </div>
         </div>
@@ -60,7 +60,7 @@ export default function ManagerDashboardPage() {
           <div className="mt-3">
             <EmptyState
               title="만료 1개월 이내 계약이 없습니다."
-              description="GET /api/v1/admin/contract?within=30d 가 연결되면 표시됩니다."
+              description="준비 중입니다."
             />
           </div>
         </div>

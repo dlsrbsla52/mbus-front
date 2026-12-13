@@ -18,7 +18,7 @@ export default function PremiumDistrictSection({ onRegister }: { onRegister?: ()
   const createButton = onRegister && (
     <button type="button" onClick={onRegister} className={`inline-flex items-center gap-1.5 ${secondaryButton}`}>
       <Plus className="h-4 w-4" aria-hidden="true" />
-      할증 자치구 새 판
+      우대 지역 변경
     </button>
   );
 
@@ -26,27 +26,27 @@ export default function PremiumDistrictSection({ onRegister }: { onRegister?: ()
     <section className="flex flex-col gap-4" aria-labelledby="premium-district-heading">
       <SectionHeading
         id="premium-district-heading"
-        title="할증 자치구"
-        description="요율표의 할증 자치구 요율을 쓰는 시군구 목록입니다. 판마다 목록 전체를 등록합니다."
+        title="우대 지역"
+        description="수수료율표의 우대 지역 수수료율을 쓰는 시군구 목록입니다. 변경할 때마다 목록 전체를 등록합니다."
         actions={createButton}
       />
-      <QueryState error={error} hasData={data != null} fallback="할증 자치구를 불러오지 못했습니다." onRetry={() => void mutate()}>
+      <QueryState error={error} hasData={data != null} fallback="우대 지역을 불러오지 못했습니다." onRetry={() => void mutate()}>
         <VersionTimeline<PremiumDistrictVersion>
-          label="할증 자치구 판"
+          label="우대 지역 변경 이력"
           versions={versions}
           statuses={statuses}
           loading={isLoading}
           renderSummary={(version) => (
             <div className="flex flex-col gap-1.5">
               <p className="text-xs tabular-nums text-brand-gray-500">{formatCount(version.districts.length, '곳')}</p>
-              <DistrictChips districts={version.districts} emptyText="할증 자치구 없음(모든 정류장 기본 요율)" />
+              <DistrictChips districts={version.districts} emptyText="우대 지역 없음(모든 정류장 기본 수수료율)" />
             </div>
           )}
           renderMeta={(version) => <ReasonMeta reason={version.reason} createdAt={version.createdAt} />}
           empty={
             <EmptyState
-              title="등록된 할증 자치구 판이 없습니다."
-              description="판이 없으면 모든 정류장에 기본 요율을 씁니다."
+              title="등록된 우대 지역이 없습니다."
+              description="등록하지 않으면 모든 정류장에 기본 수수료율을 씁니다."
               action={createButton}
             />
           }

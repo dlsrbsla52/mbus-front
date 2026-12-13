@@ -190,7 +190,7 @@ function ContractList() {
     },
     {
       key: 'paymentStatus',
-      header: '납부',
+      header: '납부 상태',
       width: '100px',
       align: 'center',
       cell: (c) => <PaymentBadge status={c.paymentStatus} />,
@@ -201,7 +201,7 @@ function ContractList() {
     <>
       <PageHeader
         title="계약 관리"
-        description="계약 현황을 조회하고 계약별 정산 비율을 관리합니다."
+        description="계약 현황을 조회하고 계약별 수수료율을 관리합니다."
         actions={canCreate && (
           <Link href={CONTRACT_CREATE_NAV.href} className="rounded-md bg-brand-black px-4 py-2 text-sm font-semibold text-white">
             계약 등록
@@ -227,10 +227,10 @@ function ContractList() {
         <FormField label="정류장 ID" htmlFor="contract-stop">
           <TextInput id="contract-stop" name="stopId" pattern={UUID_PATTERN} />
         </FormField>
-        <FormField label="계약 시작일 조회 시작" htmlFor="contract-from">
+        <FormField label="계약 시작일(부터)" htmlFor="contract-from">
           <TextInput id="contract-from" name="startFrom" type="date" max="9999-12-31" />
         </FormField>
-        <FormField label="계약 시작일 조회 종료" htmlFor="contract-through">
+        <FormField label="계약 시작일(까지)" htmlFor="contract-through">
           <TextInput id="contract-through" name="startThrough" type="date" max="9999-12-31" />
         </FormField>
         <div className="flex items-center gap-2 sm:col-span-2 lg:col-span-3">
@@ -335,13 +335,13 @@ function ContractDetail({
         <dl className="divide-y divide-brand-gray-100 rounded-lg border border-brand-gray-200">
           <InfoRow label="계약 ID" value={<span className="font-mono text-xs">{contract.id}</span>} />
           <InfoRow label="계약 회원 ID" value={contract.memberId ?? '—'} />
-          <InfoRow label="영업 담당자 ID" value={contract.managerId ?? '—'} />
+          <InfoRow label="영업사원 ID" value={contract.managerId ?? '—'} />
           <InfoRow
             label="정류장"
             value={
               contract.stopName
                 ? `${contract.stopName}${contract.stopNumber ? ` (${contract.stopNumber})` : ''}`
-                : '정류소 정보 없음'
+                : '정류장 정보 없음'
             }
           />
           <InfoRow
@@ -349,7 +349,7 @@ function ContractDetail({
             value={`${fmtDate(contract.contractStartDate)} ~ ${fmtDate(contract.contractEndDate)}`}
           />
           <InfoRow label="총 계약금액" value={fmtAmount(contract.totalAmount)} />
-          <InfoRow label="분할납 1회 금액" value={fmtAmount(contract.payAmount)} />
+          <InfoRow label="1회 납부 금액" value={fmtAmount(contract.payAmount)} />
           <InfoRow
             label="납부 주기"
             value={contract.paymentCycle ? CONTRACT_PAYMENT_CYCLE_LABEL[contract.paymentCycle] ?? contract.paymentCycle : '—'}
@@ -360,7 +360,7 @@ function ContractDetail({
           />
           <InfoRow label="납부 완료 금액" value={fmtAmount(contract.paidAmount)} />
           <InfoRow label="납부 완료 일시" value={fmtDatetime(contract.paidAt)} />
-          <InfoRow label="계약 생성일시" value={fmtDatetime(contract.createdAt)} />
+          <InfoRow label="계약 등록일시" value={fmtDatetime(contract.createdAt)} />
         </dl>
       </section>
 
@@ -529,7 +529,7 @@ function ContractPaymentStatusForm({
       </FormField>
       {target === 'PAID' && (
         <div className="grid w-full gap-3">
-          <FormField label="실납부 금액 (선택)" htmlFor="contract-paid-amount">
+          <FormField label="실제 납부 금액 (선택)" htmlFor="contract-paid-amount">
             <TextInput id="contract-paid-amount" name="paidAmount" inputMode="decimal" disabled={saving} />
           </FormField>
           <FormField label="납부 일시 (한국 시간, 선택)" htmlFor="contract-paid-at">
@@ -557,7 +557,7 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-// ─── 계약별 정산 비율 오버라이드 ──────────────────────────────────────────────
+// ─── 계약별 수수료율 ──────────────────────────────────────────────
 
 function ContractCommissionPanel({ contractId, managerId }: { contractId: string; managerId?: string | null }) {
   const [draftRate, setRate] = useState<string | null>(null);
@@ -572,13 +572,13 @@ function ContractCommissionPanel({ contractId, managerId }: { contractId: string
   const [override, history] = data ?? [null, []];
   const memberId = override?.memberId ?? managerId;
   const rate = draftRate ?? (override ? String(override.commissionRate) : '');
-  const error = saveError || (queryError && extractApiError(queryError, '정산 비율 정보를 불러오지 못했습니다.'));
+  const error = saveError || (queryError && extractApiError(queryError, '수수료율 정보를 불러오지 못했습니다.'));
 
   const onSave = async () => {
     if (!memberId) return;
     const nextRate = parseFloat(rate);
     if (!Number.isFinite(nextRate) || nextRate < 0 || nextRate > 100) {
-      setError('정산 비율은 0~100 사이의 숫자여야 합니다.');
+      setError('수수료율은 0~100 사이의 숫자여야 합니다.');
       return;
     }
     setSaving(true);
@@ -591,11 +591,11 @@ function ContractCommissionPanel({ contractId, managerId }: { contractId: string
         reason: reason.trim() || undefined,
       });
       setReason('');
-      setSuccess('계약별 정산 비율이 저장되었습니다.');
+      setSuccess('계약별 수수료율이 저장되었습니다.');
       await load();
       setRate(null);
     } catch (e) {
-      setError(extractApiError(e, '정산 비율 저장에 실패했습니다.'));
+      setError(extractApiError(e, '수수료율 저장에 실패했습니다.'));
     } finally {
       setSaving(false);
     }
@@ -604,7 +604,7 @@ function ContractCommissionPanel({ contractId, managerId }: { contractId: string
   return (
     <section>
       <p className="mb-3 text-xs font-bold uppercase tracking-wider text-brand-gray-500">
-        계약별 정산 비율 오버라이드
+        계약별 수수료율
       </p>
 
       <div className="flex flex-col gap-4">
@@ -623,7 +623,7 @@ function ContractCommissionPanel({ contractId, managerId }: { contractId: string
               <div className="rounded-md border border-brand-gray-100 bg-brand-gray-50 px-4 py-3">
                 {override ? (
                   <>
-                    <p className="text-xs font-semibold text-brand-gray-500">현재 오버라이드</p>
+                    <p className="text-xs font-semibold text-brand-gray-500">현재 계약별 수수료율</p>
                     <p className="mt-1 text-2xl font-bold text-brand-black">{override.commissionRate}%</p>
                     <p className="text-[10px] text-brand-gray-400">
                       최종 수정: {fmtDatetime(override.updatedAt)}
@@ -631,7 +631,7 @@ function ContractCommissionPanel({ contractId, managerId }: { contractId: string
                   </>
                 ) : (
                   <p className="text-sm text-brand-gray-400">
-                    오버라이드 없음 — 영업사원 기본율이 적용됩니다.
+                    계약별 수수료율 없음 — 영업사원 기본 수수료율이 적용됩니다.
                   </p>
                 )}
               </div>
@@ -639,7 +639,7 @@ function ContractCommissionPanel({ contractId, managerId }: { contractId: string
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label htmlFor="override-rate" className="mb-1 block text-xs font-semibold text-brand-gray-600">
-                    오버라이드 비율 (%)
+                    계약별 수수료율 (%)
                   </label>
                   <input
                     id="override-rate"
@@ -670,12 +670,12 @@ function ContractCommissionPanel({ contractId, managerId }: { contractId: string
               </div>
 
               {!memberId && !queryError && (
-                <p className="text-xs text-brand-gray-500">정산 비율을 설정하려면 영업 담당자가 필요합니다.</p>
+                <p className="text-xs text-brand-gray-500">수수료율을 설정하려면 영업사원이 필요합니다.</p>
               )}
 
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[11px] text-brand-gray-400">
-                  적용 우선순위: 계약 오버라이드 &gt; 영업사원 기본율 &gt; 시스템 기본값(10%)
+                  적용 순서: 계약별 수수료율 → 영업사원 기본 수수료율 → 기본값(10%)
                 </p>
                 <button
                   type="button"

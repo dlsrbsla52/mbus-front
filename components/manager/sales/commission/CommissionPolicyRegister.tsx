@@ -95,9 +95,9 @@ export default function CommissionPolicyRegister({
         created.value = await AdminCommissionRateService.createPolicyVersions(input);
       },
       {
-        fallback: '요율 판을 등록하지 못했습니다.',
+        fallback: '수수료율을 등록하지 못했습니다.',
         handleError: (error) => {
-          const { fields, general } = policyVersionErrors(error, '요율 판을 등록하지 못했습니다.');
+          const { fields, general } = policyVersionErrors(error, '수수료율을 등록하지 못했습니다.');
           if (fields.length === 0) return false;
           // 칸이 정해진 거절은 입력 단계로 돌아가 그 칸(또는 자치구 표)에 단다.
           flow.back();
@@ -117,8 +117,8 @@ export default function CommissionPolicyRegister({
       open
       onClose={onClose}
       size="xl"
-      title="요율 새 판 등록"
-      description="같은 시작일·사유로 켠 판을 함께 등록합니다. 하나만 켜면 그 판만 등록합니다."
+      title="수수료율 변경 등록"
+      description="선택한 항목을 같은 시작일·사유로 함께 등록합니다. 하나만 선택하면 그 항목만 등록합니다."
       flow={flow}
       formId={formId}
       nextDisabled={noneEnabled}
@@ -148,16 +148,16 @@ export default function CommissionPolicyRegister({
               error={errors.effectiveFrom?.message}
               {...register('effectiveFrom')}
             />
-            <ReasonField id={`${formId}-reason`} label="변경 사유(모든 판 공통)" error={errors.reason?.message} {...register('reason')} />
+            <ReasonField id={`${formId}-reason`} label="변경 사유(공통)" error={errors.reason?.message} {...register('reason')} />
           </div>
 
           {(noneEnabled || areasError) && (
-            <Notice tone={areasError ? 'danger' : 'info'}>등록할 판을 하나 이상 켜세요. 켠 판만 함께 등록합니다.</Notice>
+            <Notice tone={areasError ? 'danger' : 'info'}>변경할 항목을 하나 이상 선택하세요. 선택한 항목만 함께 등록합니다.</Notice>
           )}
 
           <AreaCard
             title={POLICY_AREA_LABEL.incentive}
-            description="할증 자치구가 아닌 정류장에 기본 요율, 할증 자치구 정류장에 할증 요율을 씁니다."
+            description="우대 지역이 아닌 정류장에 기본 수수료율, 우대 지역 정류장에 우대 지역 수수료율을 씁니다."
             enabled={incentiveOn}
             toggle={register('incentive.enabled')}
             current={views.incentive.current}
@@ -165,7 +165,7 @@ export default function CommissionPolicyRegister({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <NumberField
                 id={`${formId}-incentive-base`}
-                label="기본 요율"
+                label="기본 수수료율"
                 unit="%"
                 decimal
                 error={errors.incentive?.baseRate?.message}
@@ -173,7 +173,7 @@ export default function CommissionPolicyRegister({
               />
               <NumberField
                 id={`${formId}-incentive-premium`}
-                label="할증 자치구 요율"
+                label="우대 지역 수수료율"
                 unit="%"
                 decimal
                 error={errors.incentive?.premiumRate?.message}
@@ -184,7 +184,7 @@ export default function CommissionPolicyRegister({
 
           <AreaCard
             title={POLICY_AREA_LABEL.salaried}
-            description="한 달 판매 정류장을 금액이 낮은 순으로 세워 정해진 개수까지 낮은 요율, 그 위는 기본 요율을 줍니다."
+            description="한 달 판매 정류장을 금액이 낮은 순으로 세워 기준 개수까지와 그 초과분에 서로 다른 수수료율을 줍니다."
             enabled={salariedOn}
             toggle={register('salaried.enabled')}
             current={views.salaried.current}
@@ -192,7 +192,7 @@ export default function CommissionPolicyRegister({
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <NumberField
                 id={`${formId}-salaried-count`}
-                label="낮은 요율 개수"
+                label="기준 개수"
                 unit="개"
                 error={errors.salaried?.lowTierCount?.message}
                 hint={`0~${LOW_TIER_COUNT_MAX}`}
@@ -200,7 +200,7 @@ export default function CommissionPolicyRegister({
               />
               <NumberField
                 id={`${formId}-salaried-low`}
-                label="낮은 요율"
+                label="기준 개수까지 수수료율"
                 unit="%"
                 decimal
                 error={errors.salaried?.lowTierRate?.message}
@@ -208,7 +208,7 @@ export default function CommissionPolicyRegister({
               />
               <NumberField
                 id={`${formId}-salaried-base`}
-                label="그 위 정류장 요율"
+                label="기준 개수 초과 수수료율"
                 unit="%"
                 decimal
                 error={errors.salaried?.baseRate?.message}
@@ -216,7 +216,7 @@ export default function CommissionPolicyRegister({
               />
               <NumberField
                 id={`${formId}-salaried-premium`}
-                label="할증 자치구 요율"
+                label="우대 지역 수수료율"
                 unit="%"
                 decimal
                 error={errors.salaried?.premiumRate?.message}
@@ -229,8 +229,8 @@ export default function CommissionPolicyRegister({
                   {...register('salaried.premiumCountsTowardTier')}
                 />
                 <span>
-                  할증 자치구 정류장도 낮은 요율 개수·순위에 넣습니다.
-                  <span className="block text-xs text-brand-gray-500">끄면 할증 자치구 정류장은 늘 할증 자치구 요율이고 개수에서 빠집니다.</span>
+                  우대 지역 정류장도 기준 개수 계산에 포함합니다.
+                  <span className="block text-xs text-brand-gray-500">끄면 우대 지역 정류장은 늘 우대 지역 수수료율이고 개수 계산에서 제외합니다.</span>
                 </span>
               </label>
             </div>
@@ -238,7 +238,7 @@ export default function CommissionPolicyRegister({
 
           <AreaCard
             title={POLICY_AREA_LABEL.premiumDistricts}
-            description="요율표의 할증 자치구 요율을 쓰는 시군구 목록 전체입니다. 빈 목록은 그날부터 할증 자치구가 없다는 뜻입니다."
+            description="수수료율표의 우대 지역 수수료율을 쓰는 시군구 목록 전체입니다. 빈 목록은 그날부터 우대 지역이 없다는 뜻입니다."
             enabled={districtsOn}
             toggle={register('premiumDistricts.enabled')}
             current={views.premiumDistricts.current}
@@ -251,7 +251,7 @@ export default function CommissionPolicyRegister({
   );
 }
 
-/** 묶음의 영역 하나. "이 판 등록"을 켜야 칸이 열리고 요청에 들어간다. 끄면 지금 판이 그대로 쓰인다. */
+/** 묶음의 영역 하나. "이 항목 변경"을 켜야 칸이 열리고 요청에 들어간다. 끄면 지금 판이 그대로 쓰인다. */
 function AreaCard({
   title,
   description,
@@ -280,7 +280,7 @@ function AreaCard({
         </p>
         <label className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-sm font-semibold text-brand-black">
           <input type="checkbox" className="h-4 w-4 rounded border-brand-gray-300 focus:ring-2 focus:ring-brand-blue" {...toggle} />
-          이 판 등록
+          이 항목 변경
         </label>
       </div>
       <div hidden={!enabled} className="mt-4">
@@ -289,8 +289,8 @@ function AreaCard({
       {!enabled && (
         <p className="mt-2 text-xs text-brand-gray-600">
           {current
-            ? `등록하지 않습니다. 지금 판(${current.effectiveFrom}부터)이 그대로 쓰입니다.`
-            : '등록하지 않습니다. 지금 적용 중인 판이 없습니다.'}
+            ? `변경하지 않습니다. 지금 내용(${current.effectiveFrom}부터)이 그대로 쓰입니다.`
+            : '변경하지 않습니다. 지금 적용 중인 내용이 없습니다.'}
         </p>
       )}
     </fieldset>

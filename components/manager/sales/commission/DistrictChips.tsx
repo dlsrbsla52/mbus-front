@@ -37,7 +37,7 @@ export default function DistrictChips({
             }`}
           >
             {label.text}
-            {label.status === 'unknown' && <span className="font-semibold no-underline">(코드 확인 필요)</span>}
+            {label.status === 'unknown' && <span className="font-semibold no-underline">(알 수 없는 지역)</span>}
           </li>
         );
       })}

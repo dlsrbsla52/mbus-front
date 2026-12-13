@@ -314,7 +314,7 @@ export default function ManagerStopListPage() {
               ) : (
                 <EmptyState
                   title="등록된 정류장이 없습니다."
-                  description="공공 API 일괄 등록 또는 단건 등록으로 시작하세요."
+                  description="서울시 자료 일괄 등록 또는 직접 등록으로 시작하세요."
                   action={
                     <button
                       type="button"

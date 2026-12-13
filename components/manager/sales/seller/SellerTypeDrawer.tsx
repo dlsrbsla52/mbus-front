@@ -30,7 +30,7 @@ export interface SellerIdentity {
 }
 
 /**
- * 판매자 한 명의 판매자 유형 기간 드로어: 기간 이력과 새 기간 등록. 시작일 하한은 마지막 기간으로 정하므로
+ * 판매자 한 명의 판매자 유형 기간 드로어: 유형 변경 이력과 새 기간 등록. 시작일 하한은 마지막 기간으로 정하므로
  * 이력을 읽은 뒤에 폼을 연다. 이어지는 마지막 기간은 백엔드가 새 시작일 전날로 끝낸다.
  */
 export default function SellerTypeDrawer({
@@ -55,7 +55,7 @@ export default function SellerTypeDrawer({
       onClose={onClose}
       size="md"
       busy={submitting}
-      title="판매자 유형 기간 추가"
+      title="영업사원 유형 변경"
       description={`${seller.memberName || seller.loginId}(${seller.loginId})`}
       footer={
         <>
@@ -63,7 +63,7 @@ export default function SellerTypeDrawer({
             취소
           </button>
           <button type="submit" form={formId} disabled={submitting || !periods.data} className={primaryButton}>
-            {submitting ? '등록 중…' : '기간 등록'}
+            {submitting ? '등록 중…' : '유형 변경 등록'}
           </button>
         </>
       }
@@ -71,12 +71,12 @@ export default function SellerTypeDrawer({
       <div className="flex flex-col gap-6">
         <section aria-labelledby={`${formId}-history`} className="flex flex-col gap-2">
           <h3 id={`${formId}-history`} className="text-sm font-bold text-brand-black">
-            기간 이력
+            유형 변경 이력
           </h3>
           {periods.error && !periods.data ? (
-            <QueryError error={periods.error} fallback="기간 이력을 불러오지 못했습니다." onRetry={() => void periods.mutate()} />
+            <QueryError error={periods.error} fallback="유형 변경 이력을 불러오지 못했습니다." onRetry={() => void periods.mutate()} />
           ) : !periods.data ? (
-            <SkeletonBlock lines={3} label="기간 이력 불러오는 중" />
+            <SkeletonBlock lines={3} label="유형 변경 이력 불러오는 중" />
           ) : (
             <PeriodHistory periods={periods.versions} statuses={periods.statuses} />
           )}
@@ -97,7 +97,7 @@ export default function SellerTypeDrawer({
 }
 
 function PeriodHistory({ periods, statuses }: { periods: SellerTypePeriod[]; statuses: ReadonlyMap<string, VersionStatus> }) {
-  if (periods.length === 0) return <p className="text-sm text-brand-gray-500">등록된 기간이 없습니다. 첫 기간을 등록하세요.</p>;
+  if (periods.length === 0) return <p className="text-sm text-brand-gray-500">등록된 유형이 없습니다. 유형을 등록하세요.</p>;
   return (
     <ul className="flex flex-col divide-y divide-brand-gray-100 rounded-md border border-brand-gray-200">
       {periods.map((period) => (
@@ -149,7 +149,7 @@ function SellerTypeForm({
       await AdminSellerTypeService.create(memberId, input);
       await onCreated(`${input.effectiveFrom}부터 ${SELLER_TYPE_LABEL[input.sellerType]}으로 등록했습니다.`);
     } catch (e) {
-      setServerError(errorText(e, '판매자 유형을 등록하지 못했습니다.'));
+      setServerError(errorText(e, '영업사원 유형을 등록하지 못했습니다.'));
     } finally {
       onSubmittingChange(false);
     }
@@ -157,9 +157,9 @@ function SellerTypeForm({
 
   return (
     <form id={formId} onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
-      <h3 className="text-sm font-bold text-brand-black">새 기간</h3>
+      <h3 className="text-sm font-bold text-brand-black">유형 변경</h3>
       <FormError message={serverError} />
-      <FormField label="판매자 유형" htmlFor={`${formId}-type`} required error={errors.sellerType?.message}>
+      <FormField label="영업사원 유형" htmlFor={`${formId}-type`} required error={errors.sellerType?.message}>
         <Select id={`${formId}-type`} defaultValue="" invalid={!!errors.sellerType} {...register('sellerType')}>
           <option value="" disabled>
             선택하세요

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ContractService, type Contract } from '@/lib/api/contract';
+import { CONTRACT_STATUS_LABEL, ContractService, type Contract } from '@/lib/api/contract';
 import { extractApiError } from '@/lib/api/result-codes';
 import type { PageResult } from '@/lib/api/types';
 
@@ -40,14 +40,14 @@ export default function ContractListPage() {
             >
               <div>
                 <p className="text-sm font-bold text-brand-black">
-                  {c.stopName ?? `정류소 ${c.stopId}`}
+                  {c.stopName ?? `정류장 ${c.stopId}`}
                 </p>
                 <p className="text-xs text-brand-gray-500">
                   {c.startDate} ~ {c.endDate}
                 </p>
               </div>
               <span className="rounded-full bg-brand-gray-100 px-3 py-1 text-xs font-bold text-brand-gray-700">
-                {c.status}
+                {CONTRACT_STATUS_LABEL[c.status] ?? c.status}
               </span>
             </Link>
           </li>

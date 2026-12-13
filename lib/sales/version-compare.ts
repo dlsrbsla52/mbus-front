@@ -66,11 +66,11 @@ export function compareBaseOf<T extends Versioned>(versions: readonly T[], effec
 export function compareBaseText(base: CompareBase<Versioned>, effectiveFrom: string): string {
   switch (base.reason) {
     case 'EFFECTIVE_ON_DATE':
-      return `${effectiveFrom}에 적용되던 판(${base.version.effectiveFrom}부터)과 비교합니다.`;
+      return `${effectiveFrom}에 적용되던 내용(${base.version.effectiveFrom}부터)과 비교합니다.`;
     case 'LATEST':
-      return `${effectiveFrom} 전에 시작한 판이 없어 가장 최근 판(${base.version.effectiveFrom}부터)과 비교합니다.`;
+      return `${effectiveFrom} 전에 시작한 내용이 없어 가장 최근 내용(${base.version.effectiveFrom}부터)과 비교합니다.`;
     case 'NONE':
-      return '등록된 판이 없어 첫 판으로 등록합니다.';
+      return '등록된 내용이 없어 최초 등록입니다.';
   }
 }
 
@@ -95,7 +95,7 @@ export function pricingPolicyFields(values: PricingPolicyValues): CompareField[]
     const rule = values.planRules[plan];
     const group = PAYMENT_PLAN_LABEL[plan];
     return [
-      { key: `${plan}.bonusMonths`, group, label: '기간 보너스', value: `+${formatCount(rule.bonusMonths, '개월')}` },
+      { key: `${plan}.bonusMonths`, group, label: '보너스 개월', value: `+${formatCount(rule.bonusMonths, '개월')}` },
       { key: `${plan}.discountTiers`, group, label: '할인 구간', value: discountTierSummary(rule.discountTiers) },
     ];
   });
@@ -105,19 +105,19 @@ export function pricingPolicyFields(values: PricingPolicyValues): CompareField[]
     {
       key: 'benefitMonths',
       group,
-      label: '혜택 계약 개월',
+      label: '할인·보너스 적용 기간',
       value: formatMonthRange(values.benefitMinMonths, values.benefitMaxMonths),
     },
     {
       key: 'shortTermSurchargeMonthly',
       group,
-      label: '단기 할증 월액',
-      value: values.shortTermSurchargeMonthly === 0 ? '0원(할증 없음)' : formatWon(values.shortTermSurchargeMonthly),
+      label: '단기 계약 추가 요금(월)',
+      value: values.shortTermSurchargeMonthly === 0 ? '0원(추가 요금 없음)' : formatWon(values.shortTermSurchargeMonthly),
     },
     {
       key: 'shortTermMaxMonths',
       group,
-      label: '단기 할증 적용 개월',
+      label: '단기 계약 기준',
       value: `${formatCount(values.shortTermMaxMonths, '개월')} 이하`,
     },
     {
@@ -135,7 +135,7 @@ export function pricingPolicyFields(values: PricingPolicyValues): CompareField[]
     {
       key: 'billingMonthsAfterTermination',
       group,
-      label: '해지월 이후 청구',
+      label: '해지 후 추가 청구 개월',
       value: formatCount(values.billingMonthsAfterTermination, '개월'),
     },
   ];
@@ -147,21 +147,21 @@ export function rateTableFields(table: CommissionRateTableInput): CompareField[]
   switch (table.sellerType) {
     case 'SALARIED':
       return [
-        { key: 'lowTierCount', group, label: '낮은 요율 개수', value: `금액 낮은 순 ${formatCount(table.lowTierCount, '개')}까지` },
-        { key: 'lowTierRate', group, label: '낮은 요율', value: formatRate(table.lowTierRate) },
-        { key: 'baseRate', group, label: '그 위 정류장 요율', value: formatRate(table.baseRate) },
-        { key: 'premiumRate', group, label: '할증 자치구 요율', value: formatRate(table.premiumRate) },
+        { key: 'lowTierCount', group, label: '기준 개수', value: `금액 낮은 순 ${formatCount(table.lowTierCount, '개')}까지` },
+        { key: 'lowTierRate', group, label: '기준 개수까지 수수료율', value: formatRate(table.lowTierRate) },
+        { key: 'baseRate', group, label: '기준 개수 초과 수수료율', value: formatRate(table.baseRate) },
+        { key: 'premiumRate', group, label: '우대 지역 수수료율', value: formatRate(table.premiumRate) },
         {
           key: 'premiumCountsTowardTier',
           group,
-          label: '할증 자치구 정류장',
+          label: '우대 지역 정류장',
           value: premiumCountsLabel(table.premiumCountsTowardTier),
         },
       ];
     case 'INCENTIVE':
       return [
-        { key: 'baseRate', group, label: '기본 요율', value: formatRate(table.baseRate) },
-        { key: 'premiumRate', group, label: '할증 자치구 요율', value: formatRate(table.premiumRate) },
+        { key: 'baseRate', group, label: '기본 수수료율', value: formatRate(table.baseRate) },
+        { key: 'premiumRate', group, label: '우대 지역 수수료율', value: formatRate(table.premiumRate) },
       ];
   }
 }
@@ -179,18 +179,18 @@ export const premiumDistrictFields = (
   version: { districts: readonly PremiumDistrict[] },
   labelOf: DistrictLabeler = rawDistrictLabel,
 ): CompareField[] => [
-  { key: 'districtCount', group: '할증 자치구', label: '자치구 수', value: formatCount(version.districts.length, '곳') },
+  { key: 'districtCount', group: '우대 지역', label: '지역 수', value: formatCount(version.districts.length, '곳') },
   {
     key: 'districts',
-    group: '할증 자치구',
-    label: '자치구',
+    group: '우대 지역',
+    label: '지역',
     value: version.districts.length === 0 ? '없음' : version.districts.map(labelOf).sort((a, b) => a.localeCompare(b, 'ko')).join(', '),
   },
 ];
 
 /** 대행사 요율 판의 비교 값. */
 export const agencyRateFields = (version: { rate: number }): CompareField[] => [
-  { key: 'rate', group: '대행사 요율', label: '고정 요율', value: formatRate(version.rate) },
+  { key: 'rate', group: '대행사 수수료율', label: '고정 수수료율', value: formatRate(version.rate) },
 ];
 
 const districtKey = (district: PremiumDistrict) => `${district.sidoCode}\u0000${district.sigunguCode}`;
@@ -213,8 +213,8 @@ export function districtChanges(
 /** 등록 전에 알리는 판 규칙(정책 5.5 판매 조건 판, 6.5 요율 판). */
 export function versionRuleText(kind: VersionKind): string {
   return kind === 'PRICING_POLICY'
-    ? '적용 시작일 전까지는 이 판을 삭제할 수 있습니다. 시작한 뒤에는 고치거나 지울 수 없으니, 바꾸려면 새 판을 등록하세요.'
-    : '등록한 판은 고치거나 지울 수 없습니다. 같은 시작일로 다시 등록하면 나중에 등록한 판이 적용됩니다.';
+    ? '적용 시작일 전까지는 삭제할 수 있습니다. 시작한 뒤에는 고치거나 지울 수 없으니, 바꾸려면 새 시작일로 변경 등록을 하세요.'
+    : '등록한 내용은 고치거나 지울 수 없습니다. 같은 시작일로 다시 등록하면 나중에 등록한 내용이 적용됩니다.';
 }
 
 /** 같은 시작일 판이 이미 있을 때의 안내. `blocking` 이면 백엔드가 거절하므로 등록하지 않는다. */
@@ -237,13 +237,13 @@ export function sameDateNotice(
   if (kind === 'PRICING_POLICY') {
     return {
       blocking: true,
-      message: `${effectiveFrom}에 시작하는 판이 이미 있습니다. 판매 조건은 시작일마다 판 하나만 받으니 다른 날짜를 고르거나, 시작 전이면 그 판을 지운 뒤 등록하세요.`,
+      message: `${effectiveFrom}에 시작하는 변경이 이미 있습니다. 할인·계약 조건은 시작일마다 하나만 등록할 수 있으니 다른 날짜를 선택하거나, 시작 전이면 먼저 등록한 것을 지운 뒤 등록하세요.`,
     };
   }
   const next = Math.max(...sameDay.map((version) => version.revision ?? 1)) + 1;
   return {
     blocking: false,
-    message: `${effectiveFrom}에 시작하는 판이 이미 있습니다. 이번 판은 그 시작일의 ${next}번째 등록이 되고, 그날부터는 이번 판이 적용됩니다.`,
+    message: `${effectiveFrom}에 시작하는 변경이 이미 있습니다. 이번 등록은 그 시작일의 ${next}번째 등록이 되고, 그날부터는 이번 내용이 적용됩니다.`,
   };
 }
 

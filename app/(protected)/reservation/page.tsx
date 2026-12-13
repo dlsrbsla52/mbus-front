@@ -54,7 +54,7 @@ export default function ReservationListPage() {
           <li key={r.reservationId} className="flex items-center justify-between px-5 py-4">
             <div>
               <p className="text-sm font-bold text-brand-black">
-                {r.stopName ?? `정류소 ${r.stopNumber ?? r.stopId}`}
+                {r.stopName ?? `정류장 ${r.stopNumber ?? r.stopId}`}
               </p>
               <p className="text-xs text-brand-gray-500">
                 상담 희망: {new Date(r.consultationRequestedAt).toLocaleString('ko-KR')}
@@ -66,7 +66,7 @@ export default function ReservationListPage() {
               )}
               {isHolding(r.status) && r.holdExpiresAt && (
                 <p className="text-xs text-brand-gray-500">
-                  선점 만료: {new Date(r.holdExpiresAt).toLocaleString('ko-KR')}
+                  예약 유지 기한: {new Date(r.holdExpiresAt).toLocaleString('ko-KR')}
                 </p>
               )}
             </div>

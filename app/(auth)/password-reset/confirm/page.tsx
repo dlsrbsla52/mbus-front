@@ -68,7 +68,7 @@ function PasswordResetConfirmInner() {
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-4 shadow sm:rounded-2xl sm:px-10 border border-brand-gray-100">
           {tokenState === 'checking' && (
-            <p className="text-center text-sm text-brand-gray-500">토큰 확인 중…</p>
+            <p className="text-center text-sm text-brand-gray-500">링크 확인 중…</p>
           )}
           {tokenState === 'busy' && (
             <div className="space-y-4">

@@ -19,7 +19,7 @@ import { extractApiError } from '@/lib/api/result-codes';
 const STEPS = [
   { id: 1, label: '정류장 선택' },
   { id: 2, label: '상담 일정 입력' },
-  { id: 3, label: '확인 / 예약' },
+  { id: 3, label: '예약 확인' },
 ] as const;
 
 interface Draft {
@@ -72,7 +72,7 @@ export default function ReservationNewPage() {
       }
       setResult(res);
     } catch (e) {
-      setSubmitError(extractApiError(e, '예약 생성에 실패했습니다.'));
+      setSubmitError(extractApiError(e, '예약하지 못했습니다.'));
     } finally {
       setSubmitting(false);
     }
@@ -129,7 +129,7 @@ export default function ReservationNewPage() {
     <div className="mx-auto max-w-4xl px-6 py-12">
       <h1 className="text-2xl font-black text-brand-black tracking-tight">예약하기</h1>
       <p className="mt-1 text-sm text-brand-gray-500">
-        정류장을 선택하고 상담 희망 일자를 입력하면 상담 예약이 생성됩니다.
+        정류장을 선택하고 상담 희망일을 입력하면 상담 예약이 접수됩니다.
       </p>
 
       <ol className="mt-6 flex items-center gap-2 text-xs">
@@ -257,7 +257,7 @@ export default function ReservationNewPage() {
             <div className="space-y-3">
               <label className="block text-sm">
                 <span className="block text-xs font-semibold text-brand-gray-600">
-                  상담 희망 일자 <span className="text-danger">*</span>
+                  상담 희망일 <span className="text-danger">*</span>
                 </span>
                 <input
                   type="date"
@@ -323,7 +323,7 @@ export default function ReservationNewPage() {
                     )}
                     {r.success && r.holdExpiresAt && (
                       <p className="mt-0.5 text-xs text-brand-gray-500">
-                        선점 만료: {new Date(r.holdExpiresAt).toLocaleString('ko-KR')}
+                        예약 유지 기한: {new Date(r.holdExpiresAt).toLocaleString('ko-KR')}
                       </p>
                     )}
                   </div>
@@ -382,7 +382,7 @@ export default function ReservationNewPage() {
                   ))}
                 </ul>
               </dt>
-              <dt className="text-brand-gray-500">상담 희망 일자</dt>
+              <dt className="text-brand-gray-500">상담 희망일</dt>
               <dd className="text-right font-semibold text-brand-black">
                 {draft.consultationDate ?? '—'}
               </dd>
@@ -412,7 +412,7 @@ export default function ReservationNewPage() {
                 disabled={submitting}
                 className="rounded-md bg-brand-blue px-4 py-2 text-sm font-bold text-white hover:bg-brand-blue/90 disabled:opacity-50"
               >
-                {submitting ? '예약 생성 중…' : '예약 생성'}
+                {submitting ? '예약하는 중…' : '예약하기'}
               </button>
             </div>
           </div>

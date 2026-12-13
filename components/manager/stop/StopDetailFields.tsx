@@ -9,7 +9,7 @@ export default function StopDetailFields({ stop }: { stop: Stop }) {
         <Field label="정류장 번호 (ARS)" value={stopNumberLabel(stop)} mono muted={!stop.arsNo} />
         <Field label="표준 정류소 ID" value={stop.stopId} mono />
         <Field label="정류장 이름" value={stop.name} />
-        <Field label="정류소 유형" value={STOP_TYPE_LABEL[stop.stopsType]} />
+        <Field label="정류장 유형" value={STOP_TYPE_LABEL[stop.stopsType]} />
         <Field label="위도 (latitude)" value={stop.latitude.toFixed(6)} mono />
         <Field label="경도 (longitude)" value={stop.longitude.toFixed(6)} mono />
         <Field label="등록일시" value={new Date(stop.createdAt).toLocaleString('ko-KR')} />
@@ -17,7 +17,7 @@ export default function StopDetailFields({ stop }: { stop: Stop }) {
       </dl>
 
       <p className="mt-6 rounded-md border border-brand-gray-200 bg-brand-gray-50 px-3 py-2 text-xs text-brand-gray-500">
-        정류장 정보 수정·삭제 API는 아직 제공되지 않습니다.{' '}
+        정류장 정보 수정·삭제는 준비 중입니다.{' '}
         <Link
           href={`/manager/stop-price?stopId=${encodeURIComponent(stop.id)}`}
           className="font-semibold text-brand-blue hover:underline"

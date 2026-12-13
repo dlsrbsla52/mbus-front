@@ -42,7 +42,7 @@ export default function PricingPolicyDetailDrawer({
     } catch (e) {
       // 실패는 확인창을 닫고 드로어 안에 보인다.
       setConfirming(false);
-      setError(errorText(e, '판매 조건을 삭제하지 못했습니다.'));
+      setError(errorText(e, '할인·계약 조건을 삭제하지 못했습니다.'));
     } finally {
       setDeleting(false);
     }
@@ -56,7 +56,7 @@ export default function PricingPolicyDetailDrawer({
       busy={deleting}
       title={
         <span className="flex flex-wrap items-center gap-2">
-          <span className="tabular-nums">{policy.effectiveFrom}</span>부터 판매 조건
+          <span className="tabular-nums">{policy.effectiveFrom}</span>부터 할인·계약 조건
           <VersionStatusBadge status={status} />
         </span>
       }
@@ -65,7 +65,7 @@ export default function PricingPolicyDetailDrawer({
         <>
           {deletable && (
             <button type="button" onClick={() => setConfirming(true)} disabled={deleting} className={dangerButton}>
-              {deleting ? '삭제 중…' : '이 판 삭제'}
+              {deleting ? '삭제 중…' : '삭제'}
             </button>
           )}
           <button type="button" onClick={onClose} disabled={deleting} className={secondaryButton}>
@@ -78,14 +78,14 @@ export default function PricingPolicyDetailDrawer({
         <FormError message={error} />
         <PricingPolicyFacts policy={policy} />
         <Notice tone="info">
-          {deletable ? versionRuleText('PRICING_POLICY') : '이미 시작한 판은 고치거나 지울 수 없습니다. 바꾸려면 새 판을 등록하세요.'}
+          {deletable ? versionRuleText('PRICING_POLICY') : '적용이 시작된 조건은 고치거나 지울 수 없습니다. 바꾸려면 새 시작일로 변경 등록을 하세요.'}
         </Notice>
       </div>
       <ConfirmDialog
         open={confirming}
         tone="danger"
-        title="판매 조건 삭제"
-        message={`${policy.effectiveFrom}부터 적용할 판매 조건을 삭제할까요? 삭제하면 되돌릴 수 없습니다.`}
+        title="할인·계약 조건 삭제"
+        message={`${policy.effectiveFrom}부터 적용할 할인·계약 조건을 삭제할까요? 삭제하면 되돌릴 수 없습니다.`}
         confirmLabel="삭제"
         busyLabel="삭제 중…"
         busy={deleting}

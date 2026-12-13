@@ -61,12 +61,12 @@ export default function PricingPolicyRegister({
   const onSubmit = async () => {
     const draft = flow.draft;
     const ok = await flow.submit((input) => AdminPricingPolicyService.create(input).then(() => undefined), {
-      fallback: '판매 조건을 등록하지 못했습니다.',
+      fallback: '할인·계약 조건을 등록하지 못했습니다.',
       handleError: (e) => {
         if (resultCodeOf(e) !== RESULT_CODES.PRICING_SURCHARGE_OVERLAPS_BENEFIT) return false;
         // 할증 개월과 혜택 개월이 겹친다는 거절은 고칠 칸이 정해져 있으므로 입력 단계로 돌아가 그 칸에 단다.
         flow.back();
-        setError('shortTermMaxMonths', { type: 'server', message: errorText(e, '할증 개월과 혜택 개월이 겹칩니다.') });
+        setError('shortTermMaxMonths', { type: 'server', message: errorText(e, '단기 계약 기준과 할인·보너스 적용 기간이 겹칩니다.') });
         return true;
       },
     });
@@ -78,8 +78,8 @@ export default function PricingPolicyRegister({
       open
       onClose={onClose}
       size="xl"
-      title="판매 조건 새 판 등록"
-      description="새 계약은 체결일에 적용되는 판의 조건으로 금액을 정합니다."
+      title="할인·계약 조건 변경 등록"
+      description="새 계약은 체결일에 적용되는 조건으로 금액을 정합니다."
       flow={flow}
       formId={formId}
       blocked={blocked}
@@ -100,7 +100,7 @@ export default function PricingPolicyRegister({
         <form id={formId} onSubmit={handleSubmit(flow.next)} className="flex flex-col gap-6" noValidate>
           {latest && (
             <Notice tone="info">
-              가장 최근 판(<span className="tabular-nums">{latest.effectiveFrom}</span>부터)의 값을 채웠습니다. 바꿀 곳만 고치세요.
+              가장 최근 내용(<span className="tabular-nums">{latest.effectiveFrom}</span>부터)의 값을 채웠습니다. 바꿀 곳만 고치세요.
             </Notice>
           )}
           <div className="max-w-xs">
@@ -123,7 +123,7 @@ export default function PricingPolicyRegister({
             <legend className="px-1 text-sm font-bold text-brand-black">공통 조건</legend>
             <NumberField
               id={`${formId}-benefit-min`}
-              label="혜택 최소 계약 개월"
+              label="할인·보너스 적용 기간(최소)"
               unit="개월"
               error={errors.benefitMinMonths?.message}
               hint={`이 개월 수 이상 계약에 할인·보너스를 줍니다(1~${PRICING_LIMITS.benefitMonths}).`}
@@ -131,7 +131,7 @@ export default function PricingPolicyRegister({
             />
             <NumberField
               id={`${formId}-benefit-max`}
-              label="혜택 최대 계약 개월"
+              label="할인·보너스 적용 기간(최대)"
               unit="개월"
               error={errors.benefitMaxMonths?.message}
               hint={`1~${PRICING_LIMITS.benefitMonths}`}
@@ -139,18 +139,18 @@ export default function PricingPolicyRegister({
             />
             <NumberField
               id={`${formId}-surcharge`}
-              label="단기 할증 월액"
+              label="단기 계약 추가 요금(월)"
               unit="원"
               error={errors.shortTermSurchargeMonthly?.message}
-              hint="정류장당 월액입니다. 0이면 할증하지 않습니다."
+              hint="정류장당 월 금액입니다. 0이면 추가 요금이 없습니다."
               {...register('shortTermSurchargeMonthly', { deps: ['shortTermMaxMonths'] })}
             />
             <NumberField
               id={`${formId}-surcharge-months`}
-              label="단기 할증 적용 개월(이하)"
+              label="단기 계약 기준(개월 이하)"
               unit="개월"
               error={errors.shortTermMaxMonths?.message}
-              hint={`0~${PRICING_LIMITS.shortTermMaxMonths}. 할증 월액이 있으면 혜택 최소 계약 개월보다 작아야 합니다(겹치지 않게).`}
+              hint={`0~${PRICING_LIMITS.shortTermMaxMonths}. 추가 요금이 있으면 할인·보너스 적용 기간(최소)보다 작아야 합니다(겹치지 않게).`}
               {...register('shortTermMaxMonths')}
             />
             <NumberField
@@ -163,7 +163,7 @@ export default function PricingPolicyRegister({
             />
             <NumberField
               id={`${formId}-notice-days`}
-              label="해지 통보 일수"
+              label="해지 통보 기한"
               unit="일 전"
               error={errors.terminationNoticeDays?.message}
               hint={`0~${PRICING_LIMITS.terminationNoticeDays}`}
@@ -171,7 +171,7 @@ export default function PricingPolicyRegister({
             />
             <NumberField
               id={`${formId}-billing-after`}
-              label="해지월 이후 청구"
+              label="해지 후 추가 청구 개월"
               unit="개월"
               error={errors.billingMonthsAfterTermination?.message}
               hint={`0~${PRICING_LIMITS.billingMonthsAfterTermination}`}
@@ -208,18 +208,18 @@ function PlanRuleEditor({
       <h3 className="text-sm font-bold text-brand-black">{label}</h3>
       <NumberField
         id={`${formId}-bonus-${plan}`}
-        label="기간 보너스"
+        label="보너스 개월"
         unit="개월"
         error={planErrors?.bonusMonths?.message}
-        hint={`혜택 개월 범위의 계약에 청구 없이 더하는 노출 개월입니다(0~${PRICING_LIMITS.bonusMonths}).`}
+        hint={`할인·보너스 적용 기간의 계약에 청구 없이 더하는 노출 개월입니다(0~${PRICING_LIMITS.bonusMonths}).`}
         {...register(`plans.${plan}.bonusMonths`)}
       />
       <EditableTable
         legend={`${label} 할인 구간`}
         required
-        description="유상 정류장 수가 구간 값 이상인 가장 큰 구간의 할인율을 씁니다. 첫 구간은 1개부터, 아래로 갈수록 커지게 입력합니다."
+        description="유료 정류장 수가 구간 값 이상인 가장 큰 구간의 할인율을 씁니다. 첫 구간은 1개부터, 아래로 갈수록 커지게 입력합니다."
         columns={[
-          { header: '유상 정류장 수(이상)', align: 'right' },
+          { header: '유료 정류장 수(이상)', align: 'right' },
           { header: '할인율(%)', align: 'right' },
         ]}
         rowKeys={fields.map((field) => field.id)}

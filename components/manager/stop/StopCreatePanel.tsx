@@ -31,7 +31,7 @@ const schema = z.object({
     .number({ message: '경도를 입력하세요.' })
     .min(-180, '경도는 -180 ~ 180 사이여야 합니다.')
     .max(180, '경도는 -180 ~ 180 사이여야 합니다.'),
-  stopsType: z.enum(STOP_TYPES, { message: '정류소 유형을 선택하세요.' }),
+  stopsType: z.enum(STOP_TYPES, { message: '정류장 유형을 선택하세요.' }),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -39,7 +39,7 @@ type FormValues = z.infer<typeof schema>;
 type Tab = 'single' | 'bulk';
 
 interface StopCreatePanelProps {
-  /** 단건 등록 성공 시. 목록 모달은 닫고 목록을 갱신하고, 페이지는 목록으로 돌아간다. */
+  /** 직접 등록 성공 시. 목록 모달은 닫고 목록을 갱신하고, 페이지는 목록으로 돌아간다. */
   onCreated: () => void;
   onCancel: () => void;
   /** 대량 등록이 실제로 정류장을 바꿨을 때. 목록 갱신용. */
@@ -48,7 +48,7 @@ interface StopCreatePanelProps {
   bare?: boolean;
 }
 
-/** 정류장 등록 패널(단건 폼 + 공공 API 대량 등록). 목록 모달과 `/manager/stop/new` 가 공유한다. */
+/** 정류장 등록 패널(단건 폼 + 서울시 자료로 일괄 등록). 목록 모달과 `/manager/stop/new` 가 공유한다. */
 export default function StopCreatePanel({
   onCreated,
   onCancel,
@@ -61,10 +61,10 @@ export default function StopCreatePanel({
     <>
       <div className="flex border-b border-brand-gray-200">
         <TabButton active={tab === 'single'} onClick={() => setTab('single')} icon={<MapPin className="h-4 w-4" />}>
-          단건 등록
+          직접 등록
         </TabButton>
         <TabButton active={tab === 'bulk'} onClick={() => setTab('bulk')} icon={<Database className="h-4 w-4" />}>
-          공공 API 대량 등록
+          서울시 자료로 일괄 등록
         </TabButton>
       </div>
 
@@ -179,7 +179,7 @@ function SingleForm({
         <FormField label="정류장 이름" htmlFor="name" required error={errors.name?.message}>
           <TextInput id="name" placeholder="역삼역 4번 출구" {...register('name')} invalid={!!errors.name} />
         </FormField>
-        <FormField label="정류소 유형" htmlFor="stopsType" required error={errors.stopsType?.message}>
+        <FormField label="정류장 유형" htmlFor="stopsType" required error={errors.stopsType?.message}>
           <Select id="stopsType" defaultValue="" {...register('stopsType')} invalid={!!errors.stopsType}>
             <option value="" disabled>
               선택하세요
@@ -250,7 +250,7 @@ function BulkPanel({ onCompleted, bare }: { onCompleted?: () => void; bare: bool
   >(null);
 
   const onRun = async () => {
-    if (!confirm('공공 API 로 전체 정류장을 동기화합니다. 계속하시겠습니까?')) return;
+    if (!confirm('서울시 자료로 전체 정류장을 일괄 등록·갱신합니다. 계속하시겠습니까?')) return;
     setRunning(true);
     setResult(null);
     try {
@@ -260,7 +260,7 @@ function BulkPanel({ onCompleted, bare }: { onCompleted?: () => void; bare: bool
     } catch (e) {
       setResult({
         ok: false,
-        message: extractApiError(e, '대량 등록에 실패했습니다.'),
+        message: extractApiError(e, '일괄 등록에 실패했습니다.'),
       });
     } finally {
       setRunning(false);
@@ -269,9 +269,9 @@ function BulkPanel({ onCompleted, bare }: { onCompleted?: () => void; bare: bool
 
   return (
     <div className={bare ? 'pt-5' : 'max-w-2xl rounded-lg border border-brand-gray-200 bg-white p-6'}>
-      <h2 className="text-sm font-bold text-brand-black">공공 API 일괄 동기화</h2>
+      <h2 className="text-sm font-bold text-brand-black">서울시 자료로 일괄 등록</h2>
       <p className="mt-1 text-sm text-brand-gray-600">
-        서울시 버스정보시스템 등 공공 API 로부터 전체 정류장을 가져와 일괄 등록·갱신합니다. 기존 데이터는 9자리
+        서울시 버스정보시스템 등 공공 자료에서 전체 정류장을 가져와 일괄 등록·갱신합니다. 기존 데이터는 9자리
         표준 정류소 ID 기준으로 갱신됩니다.
       </p>
 
@@ -281,7 +281,7 @@ function BulkPanel({ onCompleted, bare }: { onCompleted?: () => void; bare: bool
         disabled={running}
         className="mt-5 rounded-md bg-brand-black px-4 py-2 text-sm font-bold text-white hover:bg-brand-gray-800 disabled:opacity-50"
       >
-        {running ? '동기화 중…' : '대량 등록 실행'}
+        {running ? '등록 중…' : '일괄 등록 실행'}
       </button>
 
       {result && result.ok && (

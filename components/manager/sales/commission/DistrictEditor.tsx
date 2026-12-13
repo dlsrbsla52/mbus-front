@@ -24,7 +24,7 @@ interface SelectFieldProps {
 /** 지금 값이 목록에 없으면(예전에 자유 문자열로 저장한 판) 그 값을 그대로 보이는 선택지. 목록을 읽은 뒤에만 "코드 확인 필요". */
 function UnknownOption({ value, options }: { value: string; options: readonly Region[] | undefined }) {
   if (!value || options?.some((region) => region.code === value)) return null;
-  return <option value={value}>{options ? `${value} (코드 확인 필요)` : value}</option>;
+  return <option value={value}>{options ? `${value} (알 수 없는 지역)` : value}</option>;
 }
 
 function SidoSelect({ value, onChange, onBlur, selectRef, label, error, sidos }: SelectFieldProps & { sidos: ReturnType<typeof useSidoRegions> }) {
@@ -61,9 +61,9 @@ function SigunguSelect({
 }: SelectFieldProps & { sidoCode: string; taken: ReadonlySet<string> }) {
   const sigungus = useSigunguRegions(sidoCode);
   const placeholder = !sidoCode
-    ? '시/도를 먼저 고르세요'
+    ? '시/도를 먼저 선택하세요'
     : !isSidoCode(sidoCode)
-      ? '시/도를 다시 고르세요'
+      ? '시/도를 다시 선택하세요'
       : sigungus.error
         ? '목록을 불러오지 못함'
         : sigungus.data
@@ -84,7 +84,7 @@ function SigunguSelect({
       {sigungus.data?.map((region) => (
         <option key={region.code} value={region.code} disabled={taken.has(region.code)}>
           {region.name}
-          {taken.has(region.code) ? ' (다른 줄에서 고름)' : ''}
+          {taken.has(region.code) ? ' (이미 선택함)' : ''}
         </option>
       ))}
     </CellSelect>
@@ -116,11 +116,11 @@ export default function DistrictEditor({
         <QueryError error={sidos.error} fallback="시/도 목록을 불러오지 못했습니다." onRetry={() => void sidos.mutate()} />
       )}
       <EditableTable
-        legend="할증 자치구 목록"
-        description={`판마다 목록 전체를 등록합니다(최대 ${PREMIUM_DISTRICT_MAX_COUNT}곳). 같은 시군구는 한 번만 고를 수 있습니다.`}
+        legend="우대 지역 목록"
+        description={`변경할 때마다 목록 전체를 등록합니다(최대 ${PREMIUM_DISTRICT_MAX_COUNT}곳). 같은 시군구는 한 번만 선택할 수 있습니다.`}
         columns={[{ header: '시/도' }, { header: '시군구' }]}
         rowKeys={fields.map((field) => field.id)}
-        rowLabel={(index) => `${index + 1}번째 자치구`}
+        rowLabel={(index) => `${index + 1}번째 지역`}
         renderRow={(index) => {
           const rowErrors = districtErrors?.[index];
           return [
@@ -166,11 +166,11 @@ export default function DistrictEditor({
         onAdd={() => append({ sidoCode: '', sigunguCode: '' })}
         onRemove={remove}
         maxRows={PREMIUM_DISTRICT_MAX_COUNT}
-        addLabel="자치구 추가"
+        addLabel="지역 추가"
         error={listError}
       />
       {rows.length === 0 && (
-        <Notice tone="warning">목록이 비어 있습니다. 이대로 등록하면 그날부터 할증 자치구가 없고 모든 정류장에 기본 요율을 씁니다.</Notice>
+        <Notice tone="warning">목록이 비어 있습니다. 이대로 등록하면 그날부터 우대 지역이 없고 모든 정류장에 기본 수수료율을 씁니다.</Notice>
       )}
     </div>
   );

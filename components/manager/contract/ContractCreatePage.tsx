@@ -129,15 +129,15 @@ function ContractCreateForm() {
             {isMaster ? (
               <IdLookup
                 name="managerId"
-                label="영업 담당자"
+                label="영업사원"
                 lookup={canAssign ? findManagers : undefined}
                 value={managerId}
                 onChange={setManagerId}
-                hint="비워두면 로그인 계정이 담당자로 지정됩니다."
+                hint="비워두면 로그인 계정이 영업사원으로 지정됩니다."
               />
             ) : (
               <div>
-                <p className="text-sm font-semibold">영업 담당자</p>
+                <p className="text-sm font-semibold">영업사원</p>
                 <p className="mt-2 text-sm text-brand-gray-600">{loginId}</p>
               </div>
             )}
@@ -172,7 +172,7 @@ function ContractCreateForm() {
                 {Object.entries(CONTRACT_PAYMENT_METHOD_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </Select>
             </FormField>
-            <FormField label="분할납 1회 금액 (원)" htmlFor="pay-amount">
+            <FormField label="1회 납부 금액 (원)" htmlFor="pay-amount">
               <TextInput id="pay-amount" name="payAmount" inputMode="decimal" pattern={AMOUNT_PATTERN} />
             </FormField>
           </fieldset>

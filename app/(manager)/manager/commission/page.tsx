@@ -17,8 +17,8 @@ export default function CommissionPage() {
   return (
     <>
       <PageHeader
-        title="정산 관리"
-        description="영업사원별 정산 비율을 관리하고 계약별 오버라이드를 설정합니다."
+        title="영업사원 수수료율"
+        description="영업사원별 수수료율과 계약별 수수료율을 관리합니다."
       />
       <div className="flex flex-col gap-6">
         <ManagerCommissionPanel />
@@ -28,7 +28,7 @@ export default function CommissionPage() {
   );
 }
 
-// ─── 매니저 정산 비율 관리 ────────────────────────────────────────────────────
+// ─── 매니저 수수료율 관리 ────────────────────────────────────────────────────
 
 function ManagerCommissionPanel() {
   const [keyword, setKeyword] = useState('');
@@ -53,7 +53,7 @@ function ManagerCommissionPanel() {
       const result = await AdminMemberService.list({ keyword: kw.trim(), size: 20 });
       setSearchResults(result.content);
     } catch (e) {
-      setError(extractApiError(e, '멤버 검색에 실패했습니다.'));
+      setError(extractApiError(e, '영업사원 검색에 실패했습니다.'));
     } finally { setSearching(false); }
   }, []);
 
@@ -77,12 +77,12 @@ function ManagerCommissionPanel() {
       setNewRate(String(c.commissionRate));
       setHistory(h);
     } catch (e) {
-      setError(extractApiError(e, '정산 비율 정보를 불러오지 못했습니다.'));
+      setError(extractApiError(e, '수수료율 정보를 불러오지 못했습니다.'));
     } finally { setCommissionLoading(false); }
   }, []);
 
   const selectMember = async (member: AdminMemberRow) => {
-    if (!member.id) { setError('멤버 ID를 확인할 수 없습니다.'); return; }
+    if (!member.id) { setError('영업사원 ID를 확인할 수 없습니다.'); return; }
     setSelectedMember(member);
     setSearchResults([]);
     setKeyword(member.loginId);
@@ -95,7 +95,7 @@ function ManagerCommissionPanel() {
     if (!selectedMember?.id) return;
     const rate = parseFloat(newRate);
     if (isNaN(rate) || rate < 0 || rate > 100) {
-      setError('정산 비율은 0~100 사이의 숫자여야 합니다.');
+      setError('수수료율은 0~100 사이의 숫자여야 합니다.');
       return;
     }
     setSaving(true);
@@ -108,16 +108,16 @@ function ManagerCommissionPanel() {
       });
       await loadCommission(selectedMember.id);
       setReason('');
-      setSuccess('정산 비율이 저장되었습니다.');
+      setSuccess('수수료율이 저장되었습니다.');
     } catch (e) {
-      setError(extractApiError(e, '정산 비율 저장에 실패했습니다.'));
+      setError(extractApiError(e, '수수료율 저장에 실패했습니다.'));
     } finally { setSaving(false); }
   };
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex items-baseline justify-between">
-        <h2 className="text-sm font-bold text-brand-black">영업사원 기본 정산 비율</h2>
+        <h2 className="text-sm font-bold text-brand-black">영업사원 기본 수수료율</h2>
         <span className="text-xs text-brand-gray-400">기본값 10%</span>
       </div>
 
@@ -166,7 +166,7 @@ function ManagerCommissionPanel() {
         )}
       </div>
 
-      {/* 선택된 멤버 — 정산 비율 편집 */}
+      {/* 선택된 멤버 — 수수료율 편집 */}
       {selectedMember ? (
         <div className="rounded-lg border border-brand-gray-200 bg-white">
           <div className="flex items-center justify-between border-b border-brand-gray-200 px-5 py-4">
@@ -187,13 +187,13 @@ function ManagerCommissionPanel() {
           <div className="grid grid-cols-1 divide-y divide-brand-gray-200 lg:grid-cols-[1fr_300px] lg:divide-x lg:divide-y-0">
             {/* 비율 편집 */}
             <div className="p-5">
-              <p className="mb-4 text-xs font-bold uppercase tracking-wider text-brand-gray-500">정산 비율 수정</p>
+              <p className="mb-4 text-xs font-bold uppercase tracking-wider text-brand-gray-500">수수료율 수정</p>
               {commissionLoading ? (
                 <p className="text-sm text-brand-gray-400">불러오는 중…</p>
               ) : (
                 <div className="flex flex-col gap-4">
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-brand-gray-600">현재 정산 비율</label>
+                    <label className="mb-1 block text-xs font-semibold text-brand-gray-600">현재 수수료율</label>
                     <p className="text-2xl font-bold text-brand-black">
                       {commission?.commissionRate ?? '—'}%
                     </p>
@@ -245,7 +245,7 @@ function ManagerCommissionPanel() {
         !error && (
           <EmptyState
             title="영업사원을 검색하세요"
-            description="아이디나 이메일로 영업사원을 찾아 정산 비율을 확인·변경할 수 있습니다."
+            description="아이디나 이메일로 영업사원을 찾아 수수료율을 확인·변경할 수 있습니다."
           />
         )
       )}
@@ -266,8 +266,8 @@ function ContractOverrideSection() {
         className="flex w-full items-center justify-between px-5 py-4 text-left"
       >
         <div>
-          <p className="text-sm font-bold text-brand-black">계약별 정산 비율 오버라이드</p>
-          <p className="text-xs text-brand-gray-500">특정 계약에만 별도 정산 비율을 적용합니다.</p>
+          <p className="text-sm font-bold text-brand-black">계약별 수수료율</p>
+          <p className="text-xs text-brand-gray-500">특정 계약에만 별도 수수료율을 적용합니다.</p>
         </div>
         {open ? <ChevronUp className="h-4 w-4 text-brand-gray-400" /> : <ChevronDown className="h-4 w-4 text-brand-gray-400" />}
       </button>
@@ -324,7 +324,7 @@ function ContractOverridePanel() {
     if (!id || !memberId.trim()) { setError('계약 ID와 담당 영업사원 ID를 입력해주세요.'); return; }
     const rate = parseFloat(newRate);
     if (isNaN(rate) || rate < 0 || rate > 100) {
-      setError('정산 비율은 0~100 사이의 숫자여야 합니다.');
+      setError('수수료율은 0~100 사이의 숫자여야 합니다.');
       return;
     }
     setSaving(true);
@@ -336,11 +336,11 @@ function ContractOverridePanel() {
         rate,
         reason: reason.trim() || undefined,
       });
-      setSuccess('계약별 오버라이드가 저장되었습니다.');
+      setSuccess('계약별 수수료율이 저장되었습니다.');
       setReason('');
       await onSearch();
     } catch (e) {
-      setError(extractApiError(e, '오버라이드 저장에 실패했습니다.'));
+      setError(extractApiError(e, '계약별 수수료율 저장에 실패했습니다.'));
     } finally { setSaving(false); }
   };
 
@@ -362,7 +362,7 @@ function ContractOverridePanel() {
             value={contractId}
             onChange={(e) => setContractId(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && onSearch()}
-            placeholder="계약 UUID 입력"
+            placeholder="계약 ID 붙여넣기"
             className="flex-1 rounded-lg border border-brand-gray-300 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
           />
           <button
@@ -382,7 +382,7 @@ function ContractOverridePanel() {
           <div className="flex flex-col gap-4">
             {override ? (
               <div className="rounded-md border border-brand-gray-100 bg-brand-gray-50 px-4 py-3">
-                <p className="text-xs font-semibold text-brand-gray-500">현재 오버라이드</p>
+                <p className="text-xs font-semibold text-brand-gray-500">현재 계약별 수수료율</p>
                 <p className="mt-1 text-2xl font-bold text-brand-black">{override.commissionRate}%</p>
                 <p className="text-[10px] text-brand-gray-400">
                   최종 수정: {new Date(override.updatedAt).toLocaleString('ko-KR')}
@@ -390,7 +390,7 @@ function ContractOverridePanel() {
               </div>
             ) : (
               <div className="rounded-md border border-brand-gray-100 bg-brand-gray-50 px-4 py-3">
-                <p className="text-sm text-brand-gray-400">오버라이드 없음 — 영업사원 기본율이 적용됩니다.</p>
+                <p className="text-sm text-brand-gray-400">계약별 수수료율 없음 — 영업사원 기본 수수료율이 적용됩니다.</p>
               </div>
             )}
 
@@ -401,12 +401,12 @@ function ContractOverridePanel() {
                   type="text"
                   value={memberId}
                   onChange={(e) => setMemberId(e.target.value)}
-                  placeholder="멤버 UUID"
+                  placeholder="영업사원 ID 붙여넣기"
                   className="w-full rounded-lg border border-brand-gray-300 px-3 py-2 text-sm focus:border-brand-black focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-semibold text-brand-gray-600">오버라이드 비율 (%)</label>
+                <label className="mb-1 block text-xs font-semibold text-brand-gray-600">계약별 수수료율 (%)</label>
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
@@ -437,7 +437,7 @@ function ContractOverridePanel() {
 
             <div className="flex items-center justify-between">
               <p className="text-[11px] text-brand-gray-400">
-                적용 우선순위: 계약 오버라이드 &gt; 영업사원 기본율 &gt; 시스템 기본값(10%)
+                적용 순서: 계약별 수수료율 → 영업사원 기본 수수료율 → 기본값(10%)
               </p>
               <button
                 type="button"
@@ -483,7 +483,7 @@ function HistoryList({ items, loading }: { items: CommissionRateHistoryResponse[
                 ? 'bg-yellow-100 text-yellow-700'
                 : 'bg-brand-blue-soft text-brand-blue'
             }`}>
-              {h.changeType === 'CONTRACT_OVERRIDE' ? '계약 오버라이드' : '기본율'}
+              {h.changeType === 'CONTRACT_OVERRIDE' ? '계약별 수수료율' : '기본 수수료율'}
             </span>
           </div>
           {h.reason && (

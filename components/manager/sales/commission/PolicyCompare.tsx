@@ -23,7 +23,7 @@ export default function PolicyCompare({
       <div className="flex flex-col gap-1">
         <ConfirmHeading id={headingId} />
         <p className="text-sm text-brand-gray-600">
-          <span className="font-semibold tabular-nums text-brand-black">{draft.effectiveFrom}</span>부터 적용할 판{' '}
+          <span className="font-semibold tabular-nums text-brand-black">{draft.effectiveFrom}</span>부터 적용할 항목{' '}
           <strong className="tabular-nums">{comparisons.length}개</strong>({comparisons.map((comparison) => comparison.title).join(', ')})를
           함께 등록합니다. 모두 함께 저장되거나 하나도 저장되지 않습니다.
         </p>
@@ -34,7 +34,7 @@ export default function PolicyCompare({
       ))}
 
       <p className="text-sm text-brand-gray-600">
-        <span className="font-semibold text-brand-black">변경 사유(모든 판 공통)</span> {draft.reason ?? '없음'}
+        <span className="font-semibold text-brand-black">변경 사유(공통)</span> {draft.reason ?? '없음'}
       </p>
       <Notice tone="info">{versionRuleText('COMMISSION_RATE_TABLE')}</Notice>
     </section>
@@ -51,20 +51,20 @@ function AreaCompare({ comparison, effectiveFrom }: { comparison: AreaComparison
       </h4>
       {comparison.clearsDistricts && (
         <Notice tone="danger">
-          <strong>할증 자치구 없음으로 바뀝니다.</strong> {effectiveFrom}부터 모든 정류장에 기본 요율을 씁니다. 의도한 것이
-          아니면 이전으로 돌아가 자치구를 넣으세요.
+          <strong>우대 지역 없음으로 바뀝니다.</strong> {effectiveFrom}부터 모든 정류장에 기본 수수료율을 씁니다. 의도한 것이
+          아니면 이전으로 돌아가 지역을 넣으세요.
         </Notice>
       )}
       <CompareSummary effectiveFrom={effectiveFrom} base={comparison.base} rows={comparison.rows} sameDate={comparison.sameDate} />
-      <CompareTable base={comparison.base} rows={comparison.rows} caption={`${comparison.title} 기준 판과 새 판`} />
+      <CompareTable base={comparison.base} rows={comparison.rows} caption={`${comparison.title} 변경 전과 변경 후`} />
       {districts && districts.added.length + districts.removed.length > 0 && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-xs font-semibold text-brand-gray-600">더해지는 자치구 {districts.added.length}곳</p>
+            <p className="mb-1.5 text-xs font-semibold text-brand-gray-600">추가되는 지역 {districts.added.length}곳</p>
             <DistrictChips districts={districts.added} tone="added" />
           </div>
           <div>
-            <p className="mb-1.5 text-xs font-semibold text-brand-gray-600">빠지는 자치구 {districts.removed.length}곳</p>
+            <p className="mb-1.5 text-xs font-semibold text-brand-gray-600">제외되는 지역 {districts.removed.length}곳</p>
             <DistrictChips districts={districts.removed} tone="removed" />
           </div>
         </div>

@@ -50,10 +50,10 @@ export function CompareSummary({
         <p className="text-sm text-brand-gray-700">
           {changed > 0 ? (
             <>
-              바뀌는 값 <strong className="tabular-nums">{changed}개</strong>를 강조했습니다.
+              변경 <strong className="tabular-nums">{changed}건</strong>을 강조했습니다.
             </>
           ) : (
-            '기준 판과 값이 모두 같습니다. 바꿀 값이 없으면 등록하지 않아도 됩니다.'
+            '변경 전과 값이 모두 같습니다. 바꿀 값이 없으면 등록하지 않아도 됩니다.'
           )}
         </p>
       )}
@@ -67,17 +67,17 @@ export function CompareTable({ base, rows, caption }: { base: CompareBase<Versio
   return (
     <div className="overflow-x-auto rounded-lg border border-brand-gray-200">
       <table className="w-full border-collapse text-sm">
-        <caption className="sr-only">{caption}. 바뀌는 값은 바뀜으로 표시합니다.</caption>
+        <caption className="sr-only">{caption}. 바뀌는 값은 변경으로 표시합니다.</caption>
         <thead className="border-b border-brand-gray-200 bg-brand-gray-50 text-xs text-brand-gray-600">
           <tr>
             <th scope="col" className="px-3 py-2 text-left font-semibold">
               항목
             </th>
             <th scope="col" className="px-3 py-2 text-right font-semibold">
-              {base.version ? `기준 판(${base.version.effectiveFrom}부터)` : '기준 판'}
+              {base.version ? `변경 전(${base.version.effectiveFrom}부터)` : '변경 전'}
             </th>
             <th scope="col" className="px-3 py-2 text-right font-semibold">
-              새 판
+              변경 후
             </th>
           </tr>
         </thead>
@@ -105,7 +105,7 @@ export function CompareTable({ base, rows, caption }: { base: CompareBase<Versio
                           {row.label}
                           {highlight && (
                             <span className="rounded-full bg-brand-blue px-1.5 py-0.5 text-[11px] font-semibold text-white">
-                              바뀜
+                              변경
                             </span>
                           )}
                         </span>
@@ -164,11 +164,11 @@ export default function VersionCompare({
       <div className="flex flex-col gap-1">
         <ConfirmHeading id={headingId} />
         <p className="text-sm text-brand-gray-600">
-          <span className="font-semibold tabular-nums text-brand-black">{effectiveFrom}</span>부터 적용할 판입니다.
+          <span className="font-semibold tabular-nums text-brand-black">{effectiveFrom}</span>부터 적용합니다.
         </p>
       </div>
       <CompareSummary effectiveFrom={effectiveFrom} base={base} rows={rows} sameDate={sameDate} />
-      <CompareTable base={base} rows={rows} caption="기준 판과 새 판의 값 비교" />
+      <CompareTable base={base} rows={rows} caption="변경 전과 변경 후의 값 비교" />
       {children}
       {reason !== undefined && (
         <p className="text-sm text-brand-gray-600">

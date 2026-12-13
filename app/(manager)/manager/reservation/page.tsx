@@ -33,7 +33,7 @@ const STATUS_BADGE: Record<ReservationStatus, string> = {
 // 관리자가 직접 고를 수 있는 상태(백엔드 전이 규칙 기준).
 // - EXPIRED 는 선점 기간이 지나면 시스템이 넣는다.
 // - CANCELLED 는 회원 본인 취소 전용이고, 관리자가 선점을 풀 때는 REJECTED(반려)를 쓴다.
-// - COMPLETED 는 '계약 생성'으로만 전환한다(계약과 한 트랜잭션).
+// - COMPLETED 는 '계약 등록'으로만 전환한다(계약과 한 트랜잭션).
 const SELECTABLE_STATUSES: ReservationStatus[] = ['CONSULTING', 'REJECTED'];
 
 function StatusBadge({ status }: { status: string }) {
@@ -118,7 +118,7 @@ export default function ManagerReservationPage() {
     },
     {
       key: 'consultationRequestedAt',
-      header: '상담 신청일',
+      header: '상담 희망일',
       width: '160px',
       cell: (r) => (
         <span className="text-xs text-brand-gray-600">{fmtDatetime(r.consultationRequestedAt)}</span>
@@ -126,7 +126,7 @@ export default function ManagerReservationPage() {
     },
     {
       key: 'desiredContractStartDate',
-      header: '계약 희망일',
+      header: '계약 시작 희망일',
       width: '110px',
       cell: (r) => (
         <span className="text-xs text-brand-gray-600">{fmtDate(r.desiredContractStartDate)}</span>
@@ -171,7 +171,7 @@ export default function ManagerReservationPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">신청일 시작</label>
+          <label className="text-xs font-semibold text-brand-gray-600">등록일(부터)</label>
           <input
             type="date"
             value={createdFrom}
@@ -181,7 +181,7 @@ export default function ManagerReservationPage() {
         </div>
 
         <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">신청일 종료</label>
+          <label className="text-xs font-semibold text-brand-gray-600">등록일(까지)</label>
           <input
             type="date"
             value={createdTo}
@@ -284,7 +284,7 @@ function ReservationDetailModal({
     onUpdated();
   };
 
-  // 진행 중(선점 중)인 예약만 상태 변경·배정·연장·계약 생성이 가능하다.
+  // 진행 중(선점 중)인 예약만 상태 변경·배정·연장·계약 등록이 가능하다.
   const isDone = !detail || !isHolding(detail.status);
 
   return (
@@ -299,11 +299,11 @@ function ReservationDetailModal({
           <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg bg-brand-gray-50 p-4">
             <InfoRow label="정류장" value={`${detail.stopName ?? '—'}${detail.stopNumber ? ` (${detail.stopNumber})` : ''}`} />
             <InfoRow label="상태" value={<StatusBadge status={detail.status} />} />
-            <InfoRow label="상담 신청일" value={fmtDatetime(detail.consultationRequestedAt)} />
-            <InfoRow label="계약 희망일" value={fmtDate(detail.desiredContractStartDate)} />
+            <InfoRow label="상담 희망일" value={fmtDatetime(detail.consultationRequestedAt)} />
+            <InfoRow label="계약 시작 희망일" value={fmtDate(detail.desiredContractStartDate)} />
             <InfoRow label="등록일" value={fmtDatetime(detail.createdAt)} />
             <InfoRow
-              label="선점 만료"
+              label="예약 유지 기한"
               value={isHolding(detail.status) ? fmtDatetime(detail.holdExpiresAt ?? undefined) : '—'}
             />
             <InfoRow
@@ -379,21 +379,21 @@ function ReservationDetailModal({
                     : 'border-brand-gray-300 bg-white text-brand-gray-700 hover:bg-brand-gray-50'
                 }`}
               >
-                선점 연장
+                기한 연장
               </button>
               <button
                 type="button"
                 onClick={() => setActivePanel(activePanel === 'contract' ? null : 'contract')}
                 // 백엔드는 상담중(CONSULTING)인 예약만 완료·계약 전환을 허용한다.
                 disabled={detail.status !== 'CONSULTING'}
-                title={detail.status !== 'CONSULTING' ? '상담중 상태에서만 계약을 생성할 수 있습니다.' : undefined}
+                title={detail.status !== 'CONSULTING' ? '상담중 상태에서만 계약을 등록할 수 있습니다.' : undefined}
                 className={`rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                   activePanel === 'contract'
                     ? 'border-brand-blue bg-brand-blue text-white'
                     : 'border-brand-blue bg-white text-brand-blue hover:bg-blue-50'
                 }`}
               >
-                계약 생성
+                계약 등록
               </button>
             </div>
           )}
@@ -445,7 +445,7 @@ function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-// ─── 선점 연장 패널 ───────────────────────────────────────────────────────────
+// ─── 기한 연장 패널 ───────────────────────────────────────────────────────────
 
 function ExtendHoldPanel({
   reservationId,
@@ -477,7 +477,7 @@ function ExtendHoldPanel({
       });
       onDone();
     } catch (e) {
-      setError(extractApiError(e, '선점 기간 변경에 실패했습니다.'));
+      setError(extractApiError(e, '예약 유지 기한 변경에 실패했습니다.'));
     } finally {
       setSaving(false);
     }
@@ -485,7 +485,7 @@ function ExtendHoldPanel({
 
   return (
     <form onSubmit={onSubmit} className="rounded-lg border border-brand-gray-200 bg-brand-gray-50 p-4">
-      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-brand-gray-500">선점 연장</p>
+      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-brand-gray-500">기한 연장</p>
       {error && <div className="mb-2"><ErrorBox message={error} /></div>}
       <div className="flex flex-col gap-3">
         <p className="text-xs text-brand-gray-600">현재 만료: {fmtDatetime(currentHoldExpiresAt)}</p>
@@ -497,7 +497,7 @@ function ExtendHoldPanel({
             onChange={(e) => setDate(e.target.value)}
             className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
           />
-          <p className="mt-1 text-xs text-brand-gray-500">선택한 날짜의 23:59까지 선점이 유지됩니다.</p>
+          <p className="mt-1 text-xs text-brand-gray-500">선택한 날짜의 23:59까지 예약이 유지됩니다.</p>
         </div>
         <div className="flex justify-end gap-2">
           <button
@@ -676,7 +676,7 @@ function AssignPanel({
           type="text"
           value={keyword}
           onChange={(e) => onKeywordChange(e.target.value)}
-          placeholder="어드민 아이디 또는 이메일로 검색"
+          placeholder="관리자 아이디 또는 이메일로 검색"
           className="w-full rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
         />
         {(searching || results.length > 0) && (
@@ -735,7 +735,7 @@ function AssignPanel({
   );
 }
 
-// ─── 계약 생성 패널 ───────────────────────────────────────────────────────────
+// ─── 계약 등록 패널 ───────────────────────────────────────────────────────────
 
 const PAYMENT_CYCLE_OPTIONS = [
   { value: 'MONTHLY', label: '월납' },
@@ -790,7 +790,7 @@ function CompleteToContractPanel({
       });
       onDone();
     } catch (e) {
-      setError(extractApiError(e, '계약 생성에 실패했습니다.'));
+      setError(extractApiError(e, '계약 등록에 실패했습니다.'));
     } finally {
       setSaving(false);
     }
@@ -798,7 +798,7 @@ function CompleteToContractPanel({
 
   return (
     <form onSubmit={onSubmit} className="rounded-lg border border-brand-gray-200 bg-brand-gray-50 p-4">
-      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-brand-gray-500">계약 생성</p>
+      <p className="mb-3 text-xs font-bold uppercase tracking-wider text-brand-gray-500">계약 등록</p>
       {error && <div className="mb-2"><ErrorBox message={error} /></div>}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -828,7 +828,7 @@ function CompleteToContractPanel({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold text-brand-gray-600">회당 납부금액</label>
+          <label className="mb-1 block text-xs font-semibold text-brand-gray-600">1회 납부 금액</label>
           <input
             type="number"
             min={0}
@@ -912,7 +912,7 @@ function CompleteToContractPanel({
           disabled={saving}
           className="rounded-md bg-brand-blue px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50 hover:opacity-80"
         >
-          {saving ? '생성 중…' : '계약 생성'}
+          {saving ? '등록 중…' : '계약 등록'}
         </button>
       </div>
     </form>
