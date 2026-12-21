@@ -1,12 +1,23 @@
-import type { ExistingSaleOutcome, ExistingSaleResponse, ExistingSaleResult, ExistingSaleRow } from '../api/grade-model';
-import { notImplemented } from '../not-implemented';
+import {
+  EXISTING_SALE_OUTCOMES,
+  type ExistingSaleOutcome,
+  type ExistingSaleResponse,
+  type ExistingSaleResult,
+  type ExistingSaleRow,
+} from '../api/grade-model';
 
 /**
  * 나눠 보낸 응답을 합친다. 개수는 더하고, `index`는 묶음마다 0부터 오므로 `묶음 순번 × chunkSize`를 더해 전체 순번으로 바꾼다.
  * 빈 목록이면 0과 `[]`. 보낼 때 쓴 `chunkSize`와 같은 값을 넣어야 한다.
  */
 export function mergeSaleResponses(responses: readonly ExistingSaleResponse[], chunkSize: number = 1000): ExistingSaleResponse {
-  return notImplemented(responses, chunkSize);
+  return {
+    readyCount: responses.reduce((sum, response) => sum + response.readyCount, 0),
+    createdCount: responses.reduce((sum, response) => sum + response.createdCount, 0),
+    results: responses.flatMap((response, chunk) =>
+      response.results.map((result) => ({ ...result, index: chunk * chunkSize + result.index })),
+    ),
+  };
 }
 
 /**
@@ -18,15 +29,28 @@ export function saleRowsToCreate(
   results: readonly ExistingSaleResult[],
   confirmedIndexes: ReadonlySet<number>,
 ): ExistingSaleRow[] {
-  return notImplemented(rows, results, confirmedIndexes);
+  if (rows.length !== results.length) {
+    throw new Error(`보낸 줄(${rows.length})과 결과(${results.length})의 수가 다릅니다.`);
+  }
+  return rows.flatMap((row, i) => {
+    const { outcome } = results[i];
+    if (outcome === 'READY') return [row];
+    if (outcome === 'NAME_DIFFERENT' && confirmedIndexes.has(i)) return [{ ...row, confirmed: true }];
+    return [];
+  });
 }
 
 /** 결과별 줄 수. 열 가지가 항상 있고 없는 것은 0이다. */
 export function countByOutcome(results: readonly ExistingSaleResult[]): Record<ExistingSaleOutcome, number> {
-  return notImplemented(results);
+  const counts = Object.fromEntries(EXISTING_SALE_OUTCOMES.map((outcome) => [outcome, 0])) as Record<
+    ExistingSaleOutcome,
+    number
+  >;
+  for (const { outcome } of results) counts[outcome] += 1;
+  return counts;
 }
 
 /** 부킹이 잡혀 있는 줄만. 화면이 따로 표시한다. */
 export function salesWithActiveBooking(results: readonly ExistingSaleResult[]): ExistingSaleResult[] {
-  return notImplemented(results);
+  return results.filter((result) => result.hasActiveBooking);
 }
