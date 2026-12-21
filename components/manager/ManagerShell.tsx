@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { LogOut, Menu, X } from 'lucide-react';
-import type { RequireAuthOptions } from '@/hooks/useRequireAuth';
+import type { AccessRule } from '@/lib/auth/access';
 import ProtectedShell from '@/components/auth/ProtectedShell';
 import Sidebar from './Sidebar';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -15,7 +15,7 @@ export default function ManagerShell({
   children,
   requirePermission = 'MANAGE',
   requireMemberType,
-}: { children: React.ReactNode } & RequireAuthOptions) {
+}: { children: React.ReactNode } & AccessRule) {
   return (
     <ProtectedShell requirePermission={requirePermission} requireMemberType={requireMemberType}>
       <ManagerLayout>{children}</ManagerLayout>

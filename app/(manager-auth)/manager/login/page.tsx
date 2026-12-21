@@ -14,7 +14,8 @@ import { loginSchema, type LoginForm } from '@/lib/auth/validation';
  * 관리자 사이트 로그인.
  *
  * `(manager)` 레이아웃은 `ManagerShell`(인증 가드)로 감싸져 있어, 로그인 페이지는 별도 route group 에 둔다.
- * 관리자 계정만 로그인할 수 있고(일반 계정은 403), 관리자 로그인으로만 `/api/v1/admin/**` 를 호출할 수 있다.
+ * 관리자와 파트너 계정만 로그인할 수 있고(일반 계정은 403), 관리자 로그인으로만 `/api/v1/admin/**` 를 호출할 수 있다.
+ * 파트너는 어느 주소로 돌아가든 화면 가드(`decideAccess`)가 파트너 첫 화면으로 보낸다.
  */
 function AdminLoginInner() {
   const router = useRouter();
@@ -45,7 +46,7 @@ function AdminLoginInner() {
         <h2 className="mt-6 text-center text-3xl font-black text-brand-black tracking-tighter">
           MEDIA<span className="text-brand-blue">BUS</span> 관리자
         </h2>
-        <p className="mt-2 text-center text-sm text-gray-600 font-medium">관리자 계정으로 로그인하세요.</p>
+        <p className="mt-2 text-center text-sm text-gray-600 font-medium">관리자 또는 파트너 계정으로 로그인하세요.</p>
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
