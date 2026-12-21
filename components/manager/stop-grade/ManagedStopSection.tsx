@@ -14,6 +14,9 @@ import type { SalesGrade } from '@/lib/api/partner-model';
 import { formatCount } from '@/lib/api/sales-model';
 import { QueryState, SectionHeading, secondaryButton } from '../sales/shared';
 
+/** 목록 API는 한 번에 100건까지 받는다. */
+const PAGE_SIZE_CHOICES = [10, 20, 50, 100];
+
 const STATUS_LABEL: Record<ManagedStopStatus, string> = { ACTIVE: '관리 중', INACTIVE: '관리 안 함' };
 
 const COLUMNS: DataTableColumn<ManagedStop>[] = [
@@ -117,7 +120,12 @@ export default function ManagedStopSection() {
             초기화
           </button>
         )}
-        <PageSizeSelect value={query.size} onChange={(size) => setQuery({ ...query, size, page: 0 })} className="ml-auto" />
+        <PageSizeSelect
+          value={query.size}
+          options={PAGE_SIZE_CHOICES}
+          onChange={(size) => setQuery({ ...query, size, page: 0 })}
+          className="ml-auto"
+        />
       </form>
 
       <QueryState
