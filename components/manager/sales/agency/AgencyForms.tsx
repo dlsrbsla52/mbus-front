@@ -3,6 +3,7 @@
 import { useId, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import ConfirmDialog from '@/components/common/ConfirmDialog';
 import Drawer from '@/components/common/Drawer';
 import FormField, { Select, TextInput } from '@/components/common/FormField';
 import { AdminSalesAgencyService } from '@/lib/api/admin/sales';
@@ -61,7 +62,7 @@ export function AgencyCreateDrawer({
       size="md"
       busy={isSubmitting}
       title="파트너 등록"
-      description="계약을 대신 판매하는 회사입니다. 등록한 뒤 상세에서 수수료율을 등록합니다."
+      description="계약을 대신 판매하는 회사입니다. 등록한 뒤 상세에서 로그인 계정을 만들고 수수료율을 등록합니다."
       footer={
         <>
           <button type="button" onClick={onClose} disabled={isSubmitting} className={secondaryButton}>
@@ -89,7 +90,10 @@ export function AgencyCreateDrawer({
   );
 }
 
-/** 대행사 이름·상태 수정 폼(대행사 상세 드로어 안). 실행 줄은 드로어가 `formId` 로 잇는다. */
+/**
+ * 대행사 이름·상태 수정 폼(대행사 상세 드로어 안). 실행 줄은 드로어가 `formId` 로 잇는다.
+ * 거래 중지로 바꾸면 백엔드가 그 회사 계정을 모두 로그아웃시키므로 저장하기 전에 확인받는다.
+ */
 export function AgencyInfoForm({
   formId,
   agency,
@@ -102,6 +106,8 @@ export function AgencyInfoForm({
   onSubmittingChange?: (submitting: boolean) => void;
 }) {
   const [serverError, setServerError] = useState('');
+  const [suspendValues, setSuspendValues] = useState<SalesAgencyUpdateFormValues | null>(null);
+  const [saving, setSaving] = useState(false);
   const {
     register,
     handleSubmit,
@@ -111,46 +117,69 @@ export function AgencyInfoForm({
     defaultValues: { name: agency.name, status: agency.status },
   });
 
-  const onSubmit = async (values: SalesAgencyUpdateFormValues) => {
+  const save = async (values: SalesAgencyUpdateFormValues) => {
     setServerError('');
+    setSaving(true);
     onSubmittingChange?.(true);
     try {
       await onSaved(await AdminSalesAgencyService.update(agency.id, values));
     } catch (e) {
       setServerError(errorText(e, '파트너를 수정하지 못했습니다.'));
     } finally {
+      setSuspendValues(null);
+      setSaving(false);
       onSubmittingChange?.(false);
     }
   };
 
+  const onSubmit = (values: SalesAgencyUpdateFormValues) => {
+    if (values.status === 'INACTIVE' && agency.status !== 'INACTIVE') {
+      setSuspendValues(values);
+      return;
+    }
+    return save(values);
+  };
+
   return (
-    <form id={formId} onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
-      <FormError message={serverError} />
-      <FormField label="파트너 이름" htmlFor={`${formId}-name`} required error={errors.name?.message}>
-        <TextInput
-          id={`${formId}-name`}
-          maxLength={AGENCY_NAME_MAX_LENGTH}
-          autoComplete="off"
-          invalid={!!errors.name}
-          {...register('name')}
-        />
-      </FormField>
-      <FormField
-        label="상태"
-        htmlFor={`${formId}-status`}
-        required
-        error={errors.status?.message}
-        hint="거래를 멈춘 파트너는 새 계약의 판매 채널로 선택하지 않습니다. 기존 계약과 수수료율 이력은 남습니다."
-      >
-        <Select id={`${formId}-status`} invalid={!!errors.status} {...register('status')}>
-          {SALES_AGENCY_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {SALES_AGENCY_STATUS_LABEL[status]}
-            </option>
-          ))}
-        </Select>
-      </FormField>
-    </form>
+    <>
+      <form id={formId} onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
+        <FormError message={serverError} />
+        <FormField label="파트너 이름" htmlFor={`${formId}-name`} required error={errors.name?.message}>
+          <TextInput
+            id={`${formId}-name`}
+            maxLength={AGENCY_NAME_MAX_LENGTH}
+            autoComplete="off"
+            invalid={!!errors.name}
+            {...register('name')}
+          />
+        </FormField>
+        <FormField
+          label="상태"
+          htmlFor={`${formId}-status`}
+          required
+          error={errors.status?.message}
+          hint="거래를 멈춘 파트너는 새 계약의 판매 채널로 선택하지 않습니다. 기존 계약과 수수료율 이력은 남습니다."
+        >
+          <Select id={`${formId}-status`} invalid={!!errors.status} {...register('status')}>
+            {SALES_AGENCY_STATUSES.map((status) => (
+              <option key={status} value={status}>
+                {SALES_AGENCY_STATUS_LABEL[status]}
+              </option>
+            ))}
+          </Select>
+        </FormField>
+      </form>
+      <ConfirmDialog
+        open={suspendValues != null}
+        tone="danger"
+        title="거래 중지"
+        message="이 회사 계정이 모두 로그아웃됩니다. 거래 중으로 바꿀 때까지 로그인할 수 없습니다. 이미 잡은 부킹은 그대로 남습니다."
+        confirmLabel="거래 중지"
+        busy={saving}
+        onConfirm={() => suspendValues && void save(suspendValues)}
+        onCancel={() => setSuspendValues(null)}
+      />
+    </>
   );
 }
 

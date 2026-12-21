@@ -147,7 +147,7 @@ export default function SalesAgencyManager() {
     <>
       <PageHeader
         title="파트너"
-        description="계약을 대신 판매하는 파트너와 파트너별 고정 수수료율을 관리합니다. 파트너를 선택하면 기본 정보·수수료율·변경 이력을 한 창에서 봅니다."
+        description="계약을 대신 판매하는 파트너와 파트너별 고정 수수료율을 관리합니다. 파트너를 선택하면 기본 정보·로그인 계정·수수료율·변경 이력을 한 창에서 봅니다."
         actions={createButton}
       />
 

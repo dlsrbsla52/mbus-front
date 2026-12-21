@@ -32,7 +32,7 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
   p.then((res) => res.data.data);
 
 /**
- * 대행사(파트너사) 관리. 대행사는 로그인 계정이 없는 조직 데이터다.
+ * 대행사(파트너사) 관리. 직원의 로그인 계정은 `partner-account.ts` 의 `AdminPartnerAccountService` 로 관리한다.
  * `ADMIN_MASTER`·`ADMIN_DEVELOPER` + `MANAGE` 전용.
  */
 export const AdminSalesAgencyService = {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import Drawer from '@/components/common/Drawer';
 import EmptyState from '@/components/common/EmptyState';
 import SkeletonBlock from '@/components/common/Skeleton';
@@ -24,20 +24,26 @@ import { ReasonMeta } from '../version/fields';
 import {
   AgencyStatusBadge,
   InfoItem,
+  ModeHeading,
   QueryError,
   QueryState,
   SuccessMessage,
+  dangerButton,
   formatDateTime,
   primaryButton,
   secondaryButton,
+  useModeHeadingFocus,
 } from '../shared';
+import AccountTaskForm, { ACCOUNT_TASK_SUBMIT, ACCOUNT_TASK_TITLE, type AccountTask } from './AgencyAccountForms';
+import AgencyAccounts from './AgencyAccounts';
 import { AgencyInfoForm, AgencyRateForm } from './AgencyForms';
 
-type Mode = 'view' | 'edit' | 'rate';
+/** 드로어가 보여 주는 것. 계정 폼은 할 일(`AccountTask`)을 그대로 들고 있는다. */
+type Mode = 'view' | 'edit' | 'rate' | AccountTask;
 
 /**
- * 대행사 하나를 한 드로어에서 처리한다: 기본 정보(이름·상태 수정), 현재 요율, 요율 이력(타임라인), 새 요율 등록
- * (입력 → 등록 전 확인 → 등록). 요율 등록은 마스터 관리자만 한다(`canEditRates`).
+ * 대행사 하나를 한 드로어에서 처리한다: 기본 정보(이름·상태 수정), 로그인 계정, 현재 요율, 요율 이력(타임라인),
+ * 새 요율 등록(입력 → 등록 전 확인 → 등록). 요율 등록은 마스터 관리자만 한다(`canEditRates`).
  */
 export default function AgencyDetailDrawer({
   agencyId,
@@ -57,15 +63,8 @@ export default function AgencyDetailDrawer({
   const [saving, setSaving] = useState(false);
   const editFormId = useId();
   const rateFormId = useId();
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const previousMode = useRef(mode);
-
-  // 모드를 바꾼 버튼은 실행 줄에서 사라지므로 새 모드의 제목으로 포커스를 옮긴다.
-  useEffect(() => {
-    if (previousMode.current === mode) return;
-    previousMode.current = mode;
-    bodyRef.current?.querySelector<HTMLElement>('[data-mode-heading]')?.focus();
-  }, [mode]);
+  const accountFormId = useId();
+  const bodyRef = useModeHeadingFocus(mode);
 
   const switchMode = (next: Mode) => {
     setNotice('');
@@ -111,6 +110,20 @@ export default function AgencyDetailDrawer({
           {saving ? '저장 중…' : '저장'}
         </button>
       </>
+    ) : typeof mode === 'object' ? (
+      <>
+        <button type="button" onClick={() => switchMode('view')} disabled={saving} className={secondaryButton}>
+          취소
+        </button>
+        <button
+          type="submit"
+          form={accountFormId}
+          disabled={saving}
+          className={mode.type === 'SUSPEND' ? dangerButton : primaryButton}
+        >
+          {saving ? '처리 중…' : ACCOUNT_TASK_SUBMIT[mode.type]}
+        </button>
+      </>
     ) : (
       <RegisterFooter flow={flow} formId={rateFormId} onCancel={() => switchMode('view')} onSubmit={() => void submitRate()} />
     );
@@ -131,7 +144,7 @@ export default function AgencyDetailDrawer({
           '파트너'
         )
       }
-      description="기본 정보, 현재 수수료율, 변경 이력을 한곳에서 보고 고칩니다."
+      description="기본 정보, 로그인 계정, 수수료율과 변경 이력을 한곳에서 보고 고칩니다."
       footer={footer}
     >
       <div ref={bodyRef} className="flex flex-col gap-5">
@@ -177,9 +190,25 @@ export default function AgencyDetailDrawer({
               }}
             />
           </>
+        ) : typeof mode === 'object' ? (
+          <>
+            <ModeHeading>{ACCOUNT_TASK_TITLE[mode.type]}</ModeHeading>
+            <AccountTaskForm
+              formId={accountFormId}
+              agencyId={agencyId}
+              task={mode}
+              onSubmittingChange={setSaving}
+              onDone={async (message) => {
+                switchMode('view');
+                setNotice(message);
+                await revalidate({ type: 'AGENCY_ACCOUNT', agencyId });
+              }}
+            />
+          </>
         ) : (
           <AgencyView
             agency={agency}
+            accounts={<AgencyAccounts agency={agency} onTask={switchMode} onLogoutStart={() => setNotice('')} />}
             rates={rates}
             ratesError={rates.error}
             onRetryRates={() => void rates.mutate()}
@@ -191,22 +220,17 @@ export default function AgencyDetailDrawer({
   );
 }
 
-function ModeHeading({ children }: { children: string }) {
-  return (
-    <h3 tabIndex={-1} data-mode-heading className="text-base font-bold text-brand-black focus:outline-none">
-      {children}
-    </h3>
-  );
-}
-
 function AgencyView({
   agency,
+  accounts,
   rates,
   ratesError,
   onRetryRates,
   onRegister,
 }: {
   agency: SalesAgency;
+  /** 로그인 계정 영역. */
+  accounts: ReactNode;
   rates: VersionListView<SalesAgencyRate> & { data?: SalesAgencyRate[]; isLoading: boolean; today: string };
   ratesError: unknown;
   onRetryRates: () => void;
@@ -227,6 +251,8 @@ function AgencyView({
           <span className="tabular-nums">{formatDateTime(agency.updatedAt)}</span>
         </InfoItem>
       </dl>
+
+      {accounts}
 
       <section aria-labelledby="agency-current-rate" className="rounded-lg border border-brand-gray-200 p-4">
         <h3 id="agency-current-rate" className="text-sm font-bold text-brand-black">
