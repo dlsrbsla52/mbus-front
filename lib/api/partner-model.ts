@@ -1,5 +1,5 @@
 import type { MemberStatus } from './member';
-import { notImplemented } from '../not-implemented';
+import { optionalFields, requireBoolean, requireFields, requireListOf, requireNumber, requireText } from './response-values';
 
 export const BOOKING_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'COMPLETED'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
@@ -235,54 +235,174 @@ export interface PartnerAccountCreateInput {
   memberName: string;
 }
 
-// ── 응답 변환 (규칙은 3.0)
+// ── 응답 변환 (규칙은 `response-values.ts`)
+
+function toPartnerStopBooking(raw: unknown): PartnerStopBooking {
+  const fields = requireFields(raw, '우리 부킹');
+  return {
+    bookingId: requireText(fields, 'bookingId'),
+    status: requireText(fields, 'status'),
+    holdExpiresAt: requireText(fields, 'holdExpiresAt'),
+  };
+}
+
+function toPartnerBookingCreateResult(raw: unknown): PartnerBookingCreateResult {
+  const fields = requireFields(raw, '정류장별 신청 결과');
+  return {
+    stopId: requireText(fields, 'stopId'),
+    success: requireBoolean(fields, 'success'),
+    ...optionalFields(fields, requireText, 'bookingId', 'holdExpiresAt', 'errorCode', 'message'),
+  };
+}
+
+function toPartnerBookingHistory(raw: unknown): PartnerBookingHistory {
+  const fields = requireFields(raw, '부킹 이력');
+  return {
+    action: requireText(fields, 'action'),
+    actorType: requireText(fields, 'actorType'),
+    createdAt: requireText(fields, 'createdAt'),
+    ...optionalFields(fields, requireText, 'reason', 'holdExpiresAt'),
+  };
+}
+
+function toAdminPartnerBookingHistory(raw: unknown): AdminPartnerBookingHistory {
+  const fields = requireFields(raw, '부킹 이력');
+  return {
+    ...toPartnerBookingHistory(raw),
+    toStatus: requireText(fields, 'toStatus'),
+    ...optionalFields(fields, requireText<BookingStatus>, 'fromStatus'),
+    ...optionalFields(fields, requireText, 'actorId', 'actorName'),
+  };
+}
+
+function toBookingProcessResult(raw: unknown): BookingProcessResult {
+  const fields = requireFields(raw, '부킹별 처리 결과');
+  return {
+    bookingId: requireText(fields, 'bookingId'),
+    success: requireBoolean(fields, 'success'),
+    ...optionalFields(fields, requireText, 'errorCode', 'message'),
+  };
+}
 
 /** `bookingLimit`·`bookingCount`는 0도 받는다. 숫자가 아니면 던진다. */
 export function toPartnerMe(raw: unknown): PartnerMe {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '내 정보');
+  return {
+    memberId: requireText(fields, 'memberId'),
+    loginId: requireText(fields, 'loginId'),
+    memberName: requireText(fields, 'memberName'),
+    agencyId: requireText(fields, 'agencyId'),
+    agencyName: requireText(fields, 'agencyName'),
+    bookingLimit: requireNumber(fields, 'bookingLimit'),
+    bookingCount: requireNumber(fields, 'bookingCount'),
+  };
 }
 
 /** `ourBooking`이 있으면 그 안의 세 칸도 필수다. `OURS`인데 `ourBooking`이 없어도 던지지 않는다. */
 export function toPartnerStop(raw: unknown): PartnerStop {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '정류장');
+  return {
+    stopId: requireText(fields, 'stopId'),
+    standardStopId: requireText(fields, 'standardStopId'),
+    stopName: requireText(fields, 'stopName'),
+    state: requireText(fields, 'state'),
+    ...optionalFields(fields, requireText, 'arsNo'),
+    ...optionalFields(fields, (stop, key) => toPartnerStopBooking(stop[key]), 'ourBooking'),
+  };
 }
 
 /** 네 칸만 남긴다. 서버가 회사 이름이나 부킹 ID를 잘못 보내도 결과에 없어야 한다. `ours`가 boolean이 아니면 던진다. */
 export function toBookingBoardStop(raw: unknown): BookingBoardStop {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '정류장');
+  return {
+    stopId: requireText(fields, 'stopId'),
+    stopName: requireText(fields, 'stopName'),
+    ours: requireBoolean(fields, 'ours'),
+    ...optionalFields(fields, requireText, 'arsNo'),
+  };
 }
 
 /** `bookingGroupId`는 없을 수 있다(모두 구역 밖이거나 등급 없음). `results` 순서는 그대로 둔다. */
 export function toPartnerBookingCreateResponse(raw: unknown): PartnerBookingCreateResponse {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '신청 결과');
+  return {
+    successCount: requireNumber(fields, 'successCount'),
+    failureCount: requireNumber(fields, 'failureCount'),
+    results: requireListOf(fields.results, '신청 결과', toPartnerBookingCreateResult),
+    ...optionalFields(fields, requireText, 'bookingGroupId'),
+  };
 }
 
 /** 관리자용 칸(회사, 구역 판정, 좌표)이 섞여 와도 버린다. */
 export function toPartnerBooking(raw: unknown): PartnerBooking {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '부킹');
+  return {
+    bookingId: requireText(fields, 'bookingId'),
+    bookingGroupId: requireText(fields, 'bookingGroupId'),
+    stopId: requireText(fields, 'stopId'),
+    stopName: requireText(fields, 'stopName'),
+    status: requireText(fields, 'status'),
+    desiredStartDate: requireText(fields, 'desiredStartDate'),
+    requesterName: requireText(fields, 'requesterName'),
+    createdAt: requireText(fields, 'createdAt'),
+    ...optionalFields(fields, requireText, 'arsNo', 'advertiserName', 'memo', 'holdExpiresAt', 'decisionReason'),
+  };
 }
 
 /** `booking`과 `history`가 모두 있어야 한다. 이력 순서는 그대로 둔다. `actorId`·`actorName`이 와도 버린다. */
 export function toPartnerBookingDetail(raw: unknown): PartnerBookingDetail {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '부킹 상세');
+  return {
+    booking: toPartnerBooking(fields.booking),
+    history: requireListOf(fields.history, '부킹 이력', toPartnerBookingHistory),
+  };
 }
 
 /** `PartnerBooking`의 규칙에 관리자 칸을 더한다. `zoneJudgement`는 필수, 좌표와 등급은 선택이다. */
 export function toAdminPartnerBooking(raw: unknown): AdminPartnerBooking {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '부킹');
+  return {
+    ...toPartnerBooking(raw),
+    agencyId: requireText(fields, 'agencyId'),
+    agencyName: requireText(fields, 'agencyName'),
+    requesterId: requireText(fields, 'requesterId'),
+    standardStopId: requireText(fields, 'standardStopId'),
+    zoneJudgement: requireText(fields, 'zoneJudgement'),
+    ...optionalFields(fields, requireText, 'xCrd', 'yCrd'),
+    ...optionalFields(fields, requireText<SalesGrade>, 'salesGrade'),
+  };
 }
 
 /** 신청 이력에는 `fromStatus`가 없고, 자동 만료에는 `actorId`·`actorName`이 없다. 둘 다 정상이다. */
 export function toAdminPartnerBookingDetail(raw: unknown): AdminPartnerBookingDetail {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '부킹 상세');
+  return {
+    booking: toAdminPartnerBooking(fields.booking),
+    history: requireListOf(fields.history, '부킹 이력', toAdminPartnerBookingHistory),
+  };
 }
 
 /** `results`가 없으면 던진다. 건별 `errorCode`·`message`는 선택이다. */
 export function toBookingProcessResponse(raw: unknown): BookingProcessResponse {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '처리 결과');
+  return {
+    successCount: requireNumber(fields, 'successCount'),
+    failureCount: requireNumber(fields, 'failureCount'),
+    results: requireListOf(fields.results, '처리 결과', toBookingProcessResult),
+  };
 }
 
 /** `passwordChangeRequired`가 없으면 던진다. 비밀번호 같은 다른 칸이 와도 버린다. */
 export function toPartnerAccount(raw: unknown): PartnerAccount {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '파트너 계정');
+  return {
+    memberId: requireText(fields, 'memberId'),
+    loginId: requireText(fields, 'loginId'),
+    memberName: requireText(fields, 'memberName'),
+    email: requireText(fields, 'email'),
+    phoneNumber: requireText(fields, 'phoneNumber'),
+    status: requireText(fields, 'status'),
+    passwordChangeRequired: requireBoolean(fields, 'passwordChangeRequired'),
+    createdAt: requireText(fields, 'createdAt'),
+  };
 }
