@@ -9,13 +9,15 @@ import type { ApiResponse, BackendPage, PageResult } from './types';
  * - ADMIN_USER: 일반 관리자
  * - ADMIN_MASTER: 마스터 관리자 (역할/권한 관리 가능)
  * - ADMIN_DEVELOPER: 개발자 관리자
+ * - PARTNER: 파트너 회사 직원(관리자 사이트로 로그인하지만 관리자가 아니다)
  */
 export type MemberType =
   | 'MEMBER'
   | 'BUSINESS'
   | 'ADMIN_USER'
   | 'ADMIN_MASTER'
-  | 'ADMIN_DEVELOPER';
+  | 'ADMIN_DEVELOPER'
+  | 'PARTNER';
 
 export type MemberStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'WITHDRAWN';
 export type Permission = 'READ' | 'WRITE' | 'MANAGE';
@@ -26,6 +28,7 @@ export const MEMBER_TYPE_LABEL: Record<MemberType, string> = {
   ADMIN_USER: '관리자',
   ADMIN_MASTER: '마스터 관리자',
   ADMIN_DEVELOPER: '개발자 관리자',
+  PARTNER: '파트너',
 };
 
 export const PERMISSION_LABEL: Record<Permission, string> = {

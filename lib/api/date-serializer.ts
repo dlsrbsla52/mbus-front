@@ -1,3 +1,5 @@
+import { notImplemented } from '../not-implemented';
+
 const KST_OFFSET = '+09:00';
 
 /**
@@ -50,4 +52,9 @@ export function addDaysToLocalDate(value: string, days: number): string {
  */
 export function fromApiOffsetDateTime(value: string): Date {
   return new Date(value);
+}
+
+/** 일시를 한국 시간 `YYYY-MM-DD HH:mm`으로 보여 준다. 브라우저 시간대와 상관없다. 없거나 날짜가 아니면 `—`. */
+export function formatKstDateTime(value: string | null | undefined): string {
+  return notImplemented(value);
 }

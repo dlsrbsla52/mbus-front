@@ -110,7 +110,7 @@ export const SALES_PRICING_NAV = {
 } satisfies ManagerNavItem;
 
 export const SALES_AGENCY_NAV = {
-  label: "대행사",
+  label: "파트너",
   href: "/manager/sales/agency",
   icon: "Building2",
   requirePermission: "MANAGE",
@@ -165,6 +165,45 @@ export function salesRegisterHref(target: SalesRegisterTarget): string {
 export const salesAgencyHref = (agencyId: string): string =>
   `${SALES_AGENCY_NAV.href}?${SALES_AGENCY_PARAM}=${encodeURIComponent(agencyId)}`;
 
+/** 파트너 메뉴. 파트너 화면은 `/manager/partner/` 아래에 둔다(주소로 관리자 쿠키를 고른다). */
+export const PARTNER_NAV: ManagerNavItem[] = [
+  { label: "정류장 찾기", href: "/manager/partner/stops", icon: "MapPin", requireMemberType: ["PARTNER"] },
+  { label: "부킹 현황판", href: "/manager/partner/board", icon: "ClipboardList", requireMemberType: ["PARTNER"] },
+  { label: "내 부킹", href: "/manager/partner/bookings", icon: "CalendarClock", requireMemberType: ["PARTNER"] },
+];
+
+export const RESERVATION_NAV = {
+  label: "예약 관리",
+  href: "/manager/reservation",
+  icon: "CalendarClock",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+export const PARTNER_BOOKING_NAV = {
+  label: "부킹 관리",
+  href: "/manager/partner-booking",
+  icon: "ClipboardCheck",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+export const SALES_ZONE_NAV = {
+  label: "판매 구역",
+  href: "/manager/sales/zone",
+  icon: "Map",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+export const STOP_GRADE_NAV = {
+  label: "정류장 등급",
+  href: "/manager/stop-grade",
+  icon: "Medal",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
 export const MANAGER_NAV: ManagerNavGroup[] = [
   {
     title: "운영",
@@ -188,19 +227,21 @@ export const MANAGER_NAV: ManagerNavGroup[] = [
         icon: "CircleDollarSign",
         requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
       },
+      STOP_GRADE_NAV,
     ],
   },
   {
     title: "예약·계약",
     items: [
-      { label: "예약 관리", href: "/manager/reservation", icon: "CalendarClock" },
+      PARTNER_BOOKING_NAV,
+      RESERVATION_NAV,
       CONTRACT_MANAGE_NAV,
       CONTRACT_CREATE_NAV,
     ],
   },
   {
     title: "판매 정책",
-    items: [SALES_OVERVIEW_NAV, SALES_PRICING_NAV, COMMISSION_RATE_NAV, SALES_AGENCY_NAV, SELLER_TYPE_NAV],
+    items: [SALES_OVERVIEW_NAV, SALES_PRICING_NAV, COMMISSION_RATE_NAV, SALES_AGENCY_NAV, SALES_ZONE_NAV, SELLER_TYPE_NAV],
   },
   {
     title: "회원·알림",

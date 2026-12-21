@@ -1,5 +1,6 @@
-import type { ManagerNavItem } from '../../constants/navigation';
+import type { ManagerNavGroup, ManagerNavItem } from '../../constants/navigation';
 import type { Member } from '../api/member';
+import { notImplemented } from '../not-implemented';
 
 /** 메뉴 항목의 접근 조건. 화면 가드와 사이드바가 같은 조건(`*_NAV` 상수)을 쓴다. */
 export type NavAccessRule = Pick<ManagerNavItem, 'requirePermission' | 'requireMemberType'>;
@@ -18,4 +19,12 @@ export function canAccessNavItem(item: NavAccessRule, user: NavAccessUser): bool
     return false;
   }
   return true;
+}
+
+/**
+ * 관리자 사이드바에 보일 메뉴. 들어갈 수 있는 항목만 남기고 빈 묶음은 뺀다. 순서는 그대로다.
+ * `PARTNER`면 조건이 없는 메뉴까지 모두 빼고 `[]`를 돌려준다. 로그인 전(`null`)이면 조건이 없는 항목만 남는다.
+ */
+export function visibleNavGroups(groups: readonly ManagerNavGroup[], user: NavAccessUser): ManagerNavGroup[] {
+  return notImplemented(groups, user);
 }

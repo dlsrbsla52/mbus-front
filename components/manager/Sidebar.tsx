@@ -2,55 +2,10 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  BarChart3,
-  BellRing,
-  Building2,
-  CalendarClock,
-  CircleDollarSign,
-  CircleHelp,
-  CirclePercent,
-  FileSignature,
-  Images,
-  KeyRound,
-  LayoutDashboard,
-  LayoutGrid,
-  MapPin,
-  Megaphone,
-  MessageSquareText,
-  Percent,
-  ShieldCheck,
-  Tags,
-  UserCog,
-  Users,
-  type LucideIcon,
-} from 'lucide-react';
+import { NAV_ICONS } from '@/components/common/nav-icons';
 import { MANAGER_NAV } from '@/constants/navigation';
 import { canAccessNavItem } from '@/lib/auth/nav-access';
 import { useAuthStore } from '@/store/useAuthStore';
-
-const ICONS: Record<string, LucideIcon> = {
-  LayoutDashboard,
-  LayoutGrid,
-  BarChart3,
-  MapPin,
-  CircleDollarSign,
-  CalendarClock,
-  FileSignature,
-  Users,
-  BellRing,
-  ShieldCheck,
-  CirclePercent,
-  KeyRound,
-  Images,
-  Megaphone,
-  CircleHelp,
-  MessageSquareText,
-  Tags,
-  Building2,
-  UserCog,
-  Percent,
-};
 
 interface SidebarProps {
   onNavigate?: () => void;
@@ -82,7 +37,7 @@ export default function Sidebar({ onNavigate }: SidebarProps) {
               </p>
               <ul className="flex flex-col gap-0.5">
                 {items.map((item) => {
-                  const Icon = ICONS[item.icon];
+                  const Icon = NAV_ICONS[item.icon];
                   const active =
                     item.exact || item.href === '/manager'
                       ? pathname === item.href

@@ -7,7 +7,8 @@ export type StopType =
   | 'ROADSIDE_TIMED'
   | 'CENTER_LANE'
   | 'GENERAL_LANE'
-  | 'HANGANG_DOCK';
+  | 'HANGANG_DOCK'
+  | 'UNCLASSIFIED';
 
 export const STOP_TYPE_LABEL: Record<StopType, string> = {
   VILLAGE_BUS: '마을버스',
@@ -16,6 +17,7 @@ export const STOP_TYPE_LABEL: Record<StopType, string> = {
   CENTER_LANE: '중앙차로',
   GENERAL_LANE: '일반차로',
   HANGANG_DOCK: '한강선착장',
+  UNCLASSIFIED: '미분류',
 };
 
 export const STOP_TYPE_OPTIONS = Object.entries(STOP_TYPE_LABEL) as [StopType, string][];
@@ -65,6 +67,11 @@ export interface StopListParams {
   keyword?: string;
   /** 정류소 유형 필터. 생략하면 전체 유형. keyword 와 AND 로 결합된다. */
   stopsType?: StopType;
+}
+
+/** 회원용 정류장 목록 조건. 관리자 목록 API에는 `bookableOnly`가 없어 타입을 나눈다. */
+export interface PublicStopListParams extends StopListParams {
+  bookableOnly?: boolean;
 }
 
 /**
