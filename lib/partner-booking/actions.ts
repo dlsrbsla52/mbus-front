@@ -1,5 +1,5 @@
 import type { AdminPartnerBooking, BookingProcessResponse, BookingStatus } from '../api/partner-model';
-import { notImplemented } from '../not-implemented';
+import { bookingErrorMessage } from '../partner/messages';
 
 export const MAX_PROCESS_BOOKINGS = 100;
 export const BOOKING_REASON_MAX_LENGTH = 500;
@@ -16,9 +16,22 @@ export const BOOKING_ADMIN_ACTION_LABEL: Record<BookingAdminAction, string> = {
 /** 고른 부킹. 키는 `bookingId`. 페이지를 넘겨도 남도록 값을 함께 둔다. */
 export type BookingSelection = ReadonlyMap<string, AdminPartnerBooking>;
 
+const ACTIONS_BY_STATUS: Partial<Record<BookingStatus, readonly BookingAdminAction[]>> = {
+  PENDING: ['APPROVE', 'REJECT'],
+  APPROVED: ['CANCEL_APPROVAL', 'EXTEND'],
+};
+
+/** 상태가 맞지 않을 때의 안내. 같은 상태를 받는 두 동작은 문구가 같아 화면에서 한 번만 보인다. */
+const STATUS_RULE: Record<BookingAdminAction, string> = {
+  APPROVE: '승인과 반려는 승인 대기 상태에서만 할 수 있습니다.',
+  REJECT: '승인과 반려는 승인 대기 상태에서만 할 수 있습니다.',
+  CANCEL_APPROVAL: '확정 취소와 기한 연장은 부킹 확정 상태에서만 할 수 있습니다.',
+  EXTEND: '확정 취소와 기한 연장은 부킹 확정 상태에서만 할 수 있습니다.',
+};
+
 /** 한 건에 할 수 있는 동작. `PENDING`은 승인·반려, `APPROVED`는 확정 취소·연장, 나머지와 모르는 상태는 `[]`. 순서는 적은 그대로다. */
 export function availableActions(status: BookingStatus): BookingAdminAction[] {
-  return notImplemented(status);
+  return [...(ACTIONS_BY_STATUS[status] ?? [])];
 }
 
 /**
@@ -26,12 +39,16 @@ export function availableActions(status: BookingStatus): BookingAdminAction[] {
  * 하나도 안 골랐거나, 100건을 넘거나(100건은 된다), 동작에 맞지 않는 상태가 한 건이라도 섞였으면 이유를 준다.
  */
 export function actionBlockedReason(action: BookingAdminAction, bookings: readonly AdminPartnerBooking[]): string | null {
-  return notImplemented(action, bookings);
+  if (bookings.length === 0) return '처리할 부킹을 고르세요.';
+  if (bookings.length > MAX_PROCESS_BOOKINGS) return `한 번에 ${MAX_PROCESS_BOOKINGS}건까지 처리할 수 있습니다.`;
+  return bookings.every((booking) => availableActions(booking.status).includes(action)) ? null : STATUS_RULE[action];
 }
 
 /** 고른 것이면 빼고, 아니면 더한다. */
 export function toggleBooking(selection: BookingSelection, booking: AdminPartnerBooking): BookingSelection {
-  return notImplemented(selection, booking);
+  const next = new Map(selection);
+  if (!next.delete(booking.bookingId)) next.set(booking.bookingId, booking);
+  return next;
 }
 
 /** 묶음 번호로 다시 조회한 부킹 가운데 `status`가 같은 것만 더한다. 이미 고른 것은 새 값으로 바꾸고 자리는 그대로 둔다. */
@@ -40,12 +57,20 @@ export function addGroupToSelection(
   group: readonly AdminPartnerBooking[],
   status: BookingStatus,
 ): BookingSelection {
-  return notImplemented(selection, group, status);
+  const next = new Map(selection);
+  for (const booking of group) {
+    if (booking.status === status || next.has(booking.bookingId)) next.set(booking.bookingId, booking);
+  }
+  return next;
 }
 
 /** 사유 오류. 문제가 없으면 `null`. 반려와 확정 취소는 공백을 뺀 1~500자, 승인은 비워도 되고 500자까지, 연장은 항상 `null`. */
 export function validateReason(action: BookingAdminAction, reason: string): string | null {
-  return notImplemented(action, reason);
+  if (action === 'EXTEND') return null;
+  const length = reason.trim().length;
+  if (length === 0 && action !== 'APPROVE') return '사유를 입력하세요.';
+  if (length > BOOKING_REASON_MAX_LENGTH) return `사유는 ${BOOKING_REASON_MAX_LENGTH}자까지 쓸 수 있습니다.`;
+  return null;
 }
 
 export interface FailedBooking {
@@ -56,5 +81,12 @@ export interface FailedBooking {
 
 /** 실패한 건만, 응답 순서대로. 문구는 `bookingErrorMessage`. 보낸 목록에 없는 ID면 이름 자리에 `bookingId`를 쓴다. */
 export function failedBookings(bookings: readonly AdminPartnerBooking[], response: BookingProcessResponse): FailedBooking[] {
-  return notImplemented(bookings, response);
+  const stopNames = new Map(bookings.map((booking) => [booking.bookingId, booking.stopName]));
+  return response.results
+    .filter((result) => !result.success)
+    .map(({ bookingId, errorCode, message }) => ({
+      bookingId,
+      stopName: stopNames.get(bookingId) ?? bookingId,
+      message: bookingErrorMessage(errorCode, message, '처리하지 못했습니다.'),
+    }));
 }

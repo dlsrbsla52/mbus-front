@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   dangerButton as baseDangerButton,
   errorText,
@@ -102,6 +102,27 @@ export function InfoItem({ label, children }: { label: string; children: ReactNo
       <dd className="mt-1 text-sm text-brand-black">{children}</dd>
     </div>
   );
+}
+
+/** 드로어 안에서 보기·폼을 바꿀 때 새 내용의 제목. `useModeHeadingFocus` 가 여기로 포커스를 옮긴다. */
+export function ModeHeading({ children }: { children: string }) {
+  return (
+    <h3 tabIndex={-1} data-mode-heading className="text-base font-bold text-brand-black focus:outline-none">
+      {children}
+    </h3>
+  );
+}
+
+/** 모드를 바꾼 버튼은 실행 줄에서 사라지므로 새 모드의 제목으로 포커스를 옮긴다. 드로어 본문에 붙일 ref 를 돌려준다. */
+export function useModeHeadingFocus(mode: unknown) {
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const previousMode = useRef(mode);
+  useEffect(() => {
+    if (previousMode.current === mode) return;
+    previousMode.current = mode;
+    bodyRef.current?.querySelector<HTMLElement>('[data-mode-heading]')?.focus();
+  }, [mode]);
+  return bodyRef;
 }
 
 /** 화면 안 영역 제목과 설명, 오른쪽 동작. */

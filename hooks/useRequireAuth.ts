@@ -3,22 +3,23 @@
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/useAuthStore';
-import type { MemberType, Permission } from '@/lib/api/member';
+import { decideAccess, type AccessRule } from '@/lib/auth/access';
 import { authSiteOfPath, isSamePath, loginPathFor, passwordPathFor } from '@/lib/auth/site';
 
-export interface RequireAuthOptions {
-  requirePermission?: Permission;
-  requireMemberType?: MemberType | MemberType[];
-  requireEmailVerified?: boolean;
-}
-
-export function useRequireAuth(options: RequireAuthOptions = {}) {
+/**
+ * 화면에 들어올 수 있는지 확인하고, 아니면 갈 곳으로 보낸다. 어디로 보낼지는 `decideAccess`가 정한다.
+ * `isReady`는 들어올 수 있을 때만 참이다. 그 전에 내용을 그리면 이동하기 전에 그 화면의 API가 먼저 나간다.
+ */
+export function useRequireAuth(rule: AccessRule = {}) {
   const router = useRouter();
   const pathname = usePathname();
   const sessionSite = useAuthStore((s) => s.sessionSite);
   const user = useAuthStore((s) => s.user);
   const isBootstrapped = useAuthStore((s) => s.isBootstrapped);
   const userFetchError = useAuthStore((s) => s.userFetchError);
+
+  const decision = user ? decideAccess(pathname ?? '/', rule, user) : null;
+  const redirectTo = decision?.kind === 'redirect' ? decision.to : null;
 
   useEffect(() => {
     if (!isBootstrapped) return;
@@ -34,42 +35,12 @@ export function useRequireAuth(options: RequireAuthOptions = {}) {
       router.replace(keepNext ? `${loginPath}?next=${encodeURIComponent(pathname ?? '/')}` : loginPath);
       return;
     }
-    if (!user) return;
-
-    if (options.requireEmailVerified && !user.emailVerified) {
-      router.replace('/verify-email');
-      return;
-    }
-    if (
-      options.requirePermission &&
-      !user.permissions.includes(options.requirePermission)
-    ) {
-      router.replace('/403');
-      return;
-    }
-    if (options.requireMemberType) {
-      const allowed = Array.isArray(options.requireMemberType)
-        ? options.requireMemberType
-        : [options.requireMemberType];
-      if (!allowed.includes(user.memberType)) {
-        router.replace('/403');
-      }
-    }
-  }, [
-    sessionSite,
-    user,
-    isBootstrapped,
-    userFetchError,
-    options.requireEmailVerified,
-    options.requirePermission,
-    options.requireMemberType,
-    pathname,
-    router,
-  ]);
+    if (redirectTo) router.replace(redirectTo);
+  }, [sessionSite, user, isBootstrapped, userFetchError, redirectTo, pathname, router]);
 
   return {
     user,
-    isReady: isBootstrapped && !!user,
+    isReady: isBootstrapped && decision?.kind === 'allow',
     isBootstrapping: !isBootstrapped,
   };
 }

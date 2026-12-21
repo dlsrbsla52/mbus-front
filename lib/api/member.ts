@@ -177,7 +177,7 @@ const deriveMember = (raw: MemberResponseRaw): Member => ({
 
 const derivePermissions = (memberType: MemberType): Permission[] => {
   if (ADMIN_TYPES.has(memberType)) return ['READ', 'WRITE', 'MANAGE'];
-  if (memberType === 'BUSINESS') return ['READ', 'WRITE'];
+  if (memberType === 'BUSINESS' || memberType === 'PARTNER') return ['READ', 'WRITE'];
   return ['READ'];
 };
 

@@ -3,11 +3,12 @@
 import { SWRConfig } from 'swr';
 import { useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import { useRequireAuth, type RequireAuthOptions } from '@/hooks/useRequireAuth';
+import { useRequireAuth } from '@/hooks/useRequireAuth';
 import { useAuthStore } from '@/store/useAuthStore';
 import { MemberService } from '@/lib/api/member';
 import { AuthService } from '@/lib/api/auth';
 import { describeApiError, isLoginRequired } from '@/lib/api/result-codes';
+import type { AccessRule } from '@/lib/auth/access';
 import { authSiteOfPath, currentAuthSite, loginPathFor } from '@/lib/auth/site';
 
 // Give each signed-in account its own request cache.
@@ -18,17 +19,18 @@ const sessionQueries = {
   shouldRetryOnError: false,
 };
 
-interface ProtectedShellProps extends RequireAuthOptions {
+interface ProtectedShellProps extends AccessRule {
   children: React.ReactNode;
   fallback?: React.ReactNode;
 }
 
+/** 로그인과 접근 조건을 확인하고, 들어올 수 있을 때만 내용을 그린다. */
 export default function ProtectedShell({
   children,
   fallback,
-  ...options
+  ...rule
 }: ProtectedShellProps) {
-  const { isReady, isBootstrapping } = useRequireAuth(options);
+  const { isReady, isBootstrapping } = useRequireAuth(rule);
   const user = useAuthStore((s) => s.user);
   const userFetchError = useAuthStore((s) => s.userFetchError);
 

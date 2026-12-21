@@ -76,7 +76,7 @@ export const AdminCommissionRateService = {
   /** `GET /api/v1/admin/commission/agency/{agencyId}/rate` — 대행사 요율 판 목록. */
   listAgencyRates: (agencyId: string): Promise<SalesAgencyRate[]> =>
     unwrap<SalesAgencyRateRaw[]>(api.get(agencyRatePath(agencyId))).then((list) =>
-      requireList(list, '대행사 수수료율').map(toSalesAgencyRate),
+      requireList(list, '파트너 수수료율').map(toSalesAgencyRate),
     ),
 
   /** `POST /api/v1/admin/commission/agency/{agencyId}/rate` — 대행사 요율 새 판 등록. */

@@ -398,8 +398,8 @@ export function pricingPolicyFormDefaults(base?: PricingPolicy | null): PricingP
 const agencyName = z
   .string()
   .trim()
-  .min(1, '대행사 이름을 입력하세요.')
-  .max(AGENCY_NAME_MAX_LENGTH, `대행사 이름은 ${AGENCY_NAME_MAX_LENGTH}자 이하로 입력하세요.`);
+  .min(1, '파트너 이름을 입력하세요.')
+  .max(AGENCY_NAME_MAX_LENGTH, `파트너 이름은 ${AGENCY_NAME_MAX_LENGTH}자 이하로 입력하세요.`);
 
 export const salesAgencyCreateSchema = z.object({ name: agencyName });
 
