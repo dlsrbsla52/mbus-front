@@ -1,4 +1,4 @@
-import { notImplemented } from '../not-implemented';
+import { optionalFields, requireFields, requireListOf, requireText } from './response-values';
 
 export const ZONE_TYPES = ['PARTNER', 'STAFF', 'COMMON'] as const;
 export type ZoneType = (typeof ZONE_TYPES)[number];
@@ -37,7 +37,25 @@ export interface SalesZoneDistrictsInput {
   effectiveFrom: string;
 }
 
-/** 규칙은 3.0. `districts`는 필수이고 빈 목록은 정상이다. `effectiveTo`가 없으면 계속 적용된다는 뜻이다. */
+function toSalesZoneDistrict(raw: unknown): SalesZoneDistrict {
+  const fields = requireFields(raw, '구역 지역');
+  return {
+    id: requireText(fields, 'id'),
+    regionCode: requireText(fields, 'regionCode'),
+    regionName: requireText(fields, 'regionName'),
+    effectiveFrom: requireText(fields, 'effectiveFrom'),
+    ...optionalFields(fields, requireText, 'effectiveTo'),
+  };
+}
+
+/** 규칙은 `response-values.ts`. `districts`는 필수이고 빈 목록은 정상이다. `effectiveTo`가 없으면 계속 적용된다는 뜻이다. */
 export function toSalesZone(raw: unknown): SalesZone {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '판매 구역');
+  return {
+    id: requireText(fields, 'id'),
+    name: requireText(fields, 'name'),
+    zoneType: requireText(fields, 'zoneType'),
+    districts: requireListOf(fields.districts, '구역 지역', toSalesZoneDistrict),
+    ...optionalFields(fields, requireText, 'agencyId', 'agencyName'),
+  };
 }
