@@ -1,5 +1,4 @@
 import type { ExistingSaleRow, GradeTableRow, RouteFileStopRow } from '../api/grade-model';
-import { notImplemented } from '../not-implemented';
 
 export const GRADE_COLUMNS = ['정류장ID', '정류장코드', '정류장명', '등급'] as const;
 export const ROUTE_STOP_COLUMNS = ['node_id', 'ars', 'name', 'x', 'y'] as const;
@@ -7,7 +6,50 @@ export const SALE_COLUMNS = ['정류장코드', '정류장명', '지역 구분',
 
 /** 파일을 글자로 바꾼다. UTF-8로 읽고, 깨지면 CP949(`euc-kr`)로 다시 읽는다. 맨 앞의 BOM은 뺀다. 빈 파일은 `''`. */
 export function decodeText(bytes: Uint8Array): string {
-  return notImplemented(bytes);
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('euc-kr').decode(bytes);
+  }
+}
+
+/** `delimiter`로 나눈 줄. 쉼표로 나누다가 따옴표 밖에서 탭을 만나면 탭으로 나눈 글자이므로 `null`이다. */
+function splitCells(text: string, delimiter: ',' | '\t'): string[][] | null {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let quoted = false;
+
+  const endCell = () => {
+    row.push(cell.trim());
+    cell = '';
+  };
+  // 빈 줄은 버리므로 `\r\n`을 줄바꿈 두 번으로 세어도 결과가 같다.
+  const endRow = () => {
+    endCell();
+    if (row.some((value) => value !== '')) rows.push(row);
+    row = [];
+  };
+
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (quoted) {
+      if (char !== '"') cell += char;
+      else if (text[i + 1] === '"') {
+        cell += '"';
+        i += 1;
+      } else quoted = false;
+    } else if (char === '"' && cell.trim() === '') {
+      // 칸 가운데의 따옴표는 글자다. 칸을 여는 따옴표만 묶음으로 본다.
+      quoted = true;
+      cell = '';
+    } else if (char === delimiter) endCell();
+    else if (char === '\t') return null;
+    else if (char === '\n' || char === '\r') endRow();
+    else cell += char;
+  }
+  endRow();
+  return rows;
 }
 
 /**
@@ -16,12 +58,37 @@ export function decodeText(bytes: Uint8Array): string {
  * 칸의 앞뒤 공백은 뺀다. 모든 칸이 빈 줄은 버린다. 닫히지 않은 따옴표는 끝까지 한 칸이다.
  */
 export function parseCells(text: string): string[][] {
-  return notImplemented(text);
+  return splitCells(text, ',') ?? splitCells(text, '\t') ?? [];
 }
 
 export type ParseFailure = { ok: false; missingColumns: string[] };
 
 export type ParseResult<T> = { ok: true; rows: T[] } | ParseFailure;
+
+const normalizeTitle = (title: string): string => title.replace(/\s+/g, '').toLowerCase();
+
+/** 제목 줄을 찾아 자료 줄을 `columns` 순서의 칸으로 돌려준다. 규칙은 `parseGradeRows`에 적은 것과 같다. */
+function readRecords(text: string, columns: readonly string[]): ParseResult<string[]> {
+  const titles = columns.map(normalizeTitle);
+  const rows: string[][] = [];
+  let positions: number[] | null = null;
+  let missingColumns = [...columns];
+
+  for (const line of parseCells(text)) {
+    const cells = line.map(normalizeTitle);
+    const found = titles.map((title) => cells.indexOf(title));
+    const missing = columns.filter((_, i) => found[i] < 0);
+    if (missing.length === 0) {
+      positions = found;
+    } else if (positions) {
+      const record = positions.map((position) => line[position] ?? '');
+      if (record.some((value) => value !== '')) rows.push(record);
+    } else if (missing.length < missingColumns.length) {
+      missingColumns = missing;
+    }
+  }
+  return positions ? { ok: true, rows } : { ok: false, missingColumns };
+}
 
 /**
  * 등급표. 아래 규칙은 세 함수가 같다.
@@ -32,12 +99,26 @@ export type ParseResult<T> = { ok: true; rows: T[] } | ParseFailure;
  * 값은 고치지 않는다(4자리 코드에 0을 채우지 않고, 모르는 등급도 그대로 둔다). `lineNo`는 남은 자료 줄의 순번이고 1부터다.
  */
 export function parseGradeRows(text: string): ParseResult<GradeTableRow> {
-  return notImplemented(text);
+  const records = readRecords(text, GRADE_COLUMNS);
+  if (!records.ok) return records;
+  return {
+    ok: true,
+    rows: records.rows.map(([stopId, arsNo, stopName, grade], i) => ({ lineNo: i + 1, stopId, arsNo, stopName, grade })),
+  };
 }
 
 /** 노선정류소. 같은 `node_id`는 처음 나온 것만 남긴다. `node_id`가 빈 줄은 합치지 않고 그대로 둔다(서버가 거절한다). `ars`가 비면 `arsNo` 칸을 만들지 않는다. */
 export function parseRouteStopRows(text: string): ParseResult<RouteFileStopRow> {
-  return notImplemented(text);
+  const records = readRecords(text, ROUTE_STOP_COLUMNS);
+  if (!records.ok) return records;
+  const seen = new Set<string>();
+  const rows: RouteFileStopRow[] = [];
+  for (const [stopId, arsNo, stopName, xCrd, yCrd] of records.rows) {
+    if (stopId !== '' && seen.has(stopId)) continue;
+    seen.add(stopId);
+    rows.push({ stopId, ...(arsNo === '' ? {} : { arsNo }), stopName, xCrd, yCrd });
+  }
+  return { ok: true, rows };
 }
 
 export type SaleParseResult =
@@ -50,10 +131,22 @@ export type SaleParseResult =
  * 종료일 글자는 그대로 보낸다. `confirmed` 칸은 만들지 않는다.
  */
 export function parseSaleRows(text: string, excludedRegions: readonly string[]): SaleParseResult {
-  return notImplemented(text, excludedRegions);
+  const records = readRecords(text, SALE_COLUMNS);
+  if (!records.ok) return records;
+  const excluded = new Set(excludedRegions.map((region) => region.trim()));
+  const rows: ExistingSaleRow[] = [];
+  let excludedCount = 0;
+  let noEndDateCount = 0;
+  for (const [arsNo, stopName, region, endDate] of records.rows) {
+    if (excluded.has(region)) excludedCount += 1;
+    else if (endDate === '') noEndDateCount += 1;
+    else rows.push({ arsNo, stopName, endDate });
+  }
+  return { ok: true, rows, noEndDateCount, excludedCount };
 }
 
 /** "제외할 지역 구분" 칸의 글자를 목록으로 바꾼다. 쉼표나 줄바꿈으로 나누고, 공백을 빼고, 빈 값과 겹치는 값은 버린다. 비었으면 `[]`. */
 export function parseExcludedRegions(input: string): string[] {
-  return notImplemented(input);
+  const regions = input.split(/[,\r\n]/).map((region) => region.trim());
+  return [...new Set(regions.filter((region) => region !== ''))];
 }

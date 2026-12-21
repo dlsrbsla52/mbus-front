@@ -1,11 +1,13 @@
 import type { RouteFileImportResponse } from '../api/grade-model';
-import { notImplemented } from '../not-implemented';
 
 export const UPLOAD_CHUNK_SIZE = 1000;
 
 /** 순서대로 나눈다. 2,500줄이면 1,000·1,000·500이고 1,000줄이면 하나, 빈 목록이면 `[]`. `size`가 1보다 작으면 던진다. */
 export function chunkRows<T>(rows: readonly T[], size: number = UPLOAD_CHUNK_SIZE): T[][] {
-  return notImplemented(rows, size);
+  if (size < 1) throw new Error(`묶음 크기는 1 이상이어야 합니다: ${size}`);
+  const chunks: T[][] = [];
+  for (let start = 0; start < rows.length; start += size) chunks.push(rows.slice(start, start + size));
+  return chunks;
 }
 
 export interface SendChunksOptions {
@@ -25,15 +27,29 @@ export interface SendChunksResult<R> {
 }
 
 /** 묶음을 하나씩 차례로 보낸다(동시에 보내지 않는다). 하나가 실패하면 멈추고 그 묶음을 `nextIndex`로 준다. 이 함수는 던지지 않는다. */
-export function sendChunks<T, R>(
+export async function sendChunks<T, R>(
   chunks: readonly T[][],
   send: (rows: T[]) => Promise<R>,
-  options: SendChunksOptions = {},
+  { startAt = 0, onProgress }: SendChunksOptions = {},
 ): Promise<SendChunksResult<R>> {
-  return notImplemented(chunks, send, options);
+  const results: R[] = [];
+  for (let index = startAt; index < chunks.length; index += 1) {
+    try {
+      results.push(await send(chunks[index]));
+    } catch (error) {
+      return { results, nextIndex: index, error };
+    }
+    onProgress?.(index + 1, chunks.length);
+  }
+  return { results, nextIndex: chunks.length, error: null };
 }
 
 /** 노선정류소 응답을 합친다. 개수는 더하고 거절 목록은 순서대로 잇는다. 빈 목록이면 모두 0과 `[]`. */
 export function mergeRouteImports(responses: readonly RouteFileImportResponse[]): RouteFileImportResponse {
-  return notImplemented(responses);
+  return {
+    insertedCount: responses.reduce((sum, response) => sum + response.insertedCount, 0),
+    existingCount: responses.reduce((sum, response) => sum + response.existingCount, 0),
+    rejectedCount: responses.reduce((sum, response) => sum + response.rejectedCount, 0),
+    rejected: responses.flatMap((response) => response.rejected),
+  };
 }
