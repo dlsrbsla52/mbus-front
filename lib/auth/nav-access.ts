@@ -1,6 +1,5 @@
 import type { ManagerNavGroup, ManagerNavItem } from '../../constants/navigation';
 import type { Member } from '../api/member';
-import { notImplemented } from '../not-implemented';
 
 /** 메뉴 항목의 접근 조건. 화면 가드와 사이드바가 같은 조건(`*_NAV` 상수)을 쓴다. */
 export type NavAccessRule = Pick<ManagerNavItem, 'requirePermission' | 'requireMemberType'>;
@@ -26,5 +25,8 @@ export function canAccessNavItem(item: NavAccessRule, user: NavAccessUser): bool
  * `PARTNER`면 조건이 없는 메뉴까지 모두 빼고 `[]`를 돌려준다. 로그인 전(`null`)이면 조건이 없는 항목만 남는다.
  */
 export function visibleNavGroups(groups: readonly ManagerNavGroup[], user: NavAccessUser): ManagerNavGroup[] {
-  return notImplemented(groups, user);
+  if (user?.memberType === 'PARTNER') return [];
+  return groups
+    .map((group) => ({ ...group, items: group.items.filter((item) => canAccessNavItem(item, user)) }))
+    .filter((group) => group.items.length > 0);
 }
