@@ -73,11 +73,11 @@ export default function CommissionRateManager() {
         />
         <PremiumDistrictSection onRegister={canEdit ? () => open(['premiumDistricts']) : undefined} />
         <p className="text-sm text-brand-gray-600">
-          대행사 판매분의 수수료율은 대행사마다 하나이고,{' '}
+          파트너 판매분의 수수료율은 파트너마다 하나이고,{' '}
           <Link href={SALES_AGENCY_NAV.href} className="font-semibold text-brand-blue hover:underline">
-            대행사
+            파트너
           </Link>{' '}
-          화면의 대행사 상세에서 현재 수수료율·이력과 함께 관리합니다.
+          화면의 파트너 상세에서 현재 수수료율·이력과 함께 관리합니다.
         </p>
       </div>
 

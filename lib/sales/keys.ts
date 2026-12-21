@@ -26,6 +26,10 @@ export const salesKeys = {
   /** 여러 대행사의 요율 판을 한 번에(대행사 목록의 현재 요율, 개요의 요율 현황). ID 순서와 상관없이 같은 키다. */
   agencyRateBatch: (agencyIds: readonly string[]) =>
     [SALES_KEY_ROOT, 'agency-rate-batch', [...agencyIds].sort().join(',')] as const,
+  /** 대행사 하나의 로그인 계정 목록. */
+  agencyAccounts: (agencyId: string) => [SALES_KEY_ROOT, 'agency-accounts', agencyId] as const,
+  /** 조회 날짜(YYYY-MM-DD)의 판매 구역 목록. */
+  zones: (date: string) => [SALES_KEY_ROOT, 'zones', date] as const,
   /** 관리자 회원 하나의 판매자 유형 기간. */
   sellerTypePeriods: (memberId: string) => [SALES_KEY_ROOT, 'seller-type-periods', memberId] as const,
   /** 판매자 목록(기준일 유형·다음 기간·취소할 수 있는 기간). 조건이 모두 키에 들어간다. */
@@ -63,6 +67,10 @@ export type SalesChange =
   | { type: 'AGENCY'; agencyId?: string }
   /** 대행사 요율 판 등록. */
   | { type: 'AGENCY_RATE'; agencyId: string }
+  /** 대행사 로그인 계정 만들기·정지·해제·임시 비밀번호 발급. */
+  | { type: 'AGENCY_ACCOUNT'; agencyId: string }
+  /** 판매 구역 만들기·이름 바꾸기, 지역 넣기·빼기. */
+  | { type: 'SALES_ZONE' }
   /** 요율 판 묶음 등록(인센티브형·급여형 요율표와 할증 자치구 중 켠 것). */
   | { type: 'COMMISSION_POLICY' }
   /** 판매자 유형 기간 등록·취소. */
@@ -72,6 +80,7 @@ const ALL_AGENCIES: SalesKeyPrefix = [SALES_KEY_ROOT, 'agency'];
 const ALL_EFFECTIVE_COMMISSION: SalesKeyPrefix = [SALES_KEY_ROOT, 'effective-commission'];
 const ALL_AGENCY_RATE_BATCHES: SalesKeyPrefix = [SALES_KEY_ROOT, 'agency-rate-batch'];
 const ALL_SELLER_LISTS: SalesKeyPrefix = [SALES_KEY_ROOT, 'sellers'];
+const ALL_ZONE_LISTS: SalesKeyPrefix = [SALES_KEY_ROOT, 'zones'];
 
 /** 변경 하나 뒤에 다시 불러올 키(앞부분). 변경한 목록과, 그 값을 보여 주는 대행사 상세·기준일 적용 값까지 고른다. */
 export function salesRevalidationTargets(change: SalesChange): SalesKeyPrefix[] {
@@ -88,6 +97,11 @@ export function salesRevalidationTargets(change: SalesChange): SalesKeyPrefix[] 
         salesKeys.agencies(),
         ALL_AGENCY_RATE_BATCHES,
       ];
+    case 'AGENCY_ACCOUNT':
+      return [salesKeys.agencyAccounts(change.agencyId)];
+    case 'SALES_ZONE':
+      // 구역 목록은 조회 날짜마다 키가 달라 모든 날짜를 다시 부른다.
+      return [ALL_ZONE_LISTS];
     case 'COMMISSION_POLICY':
       // 묶음은 어느 영역을 켰든 요율표·할증 자치구 목록과 모든 날짜의 기준일 적용 값을 다시 부른다.
       return [salesKeys.rateTables(), salesKeys.premiumDistricts(), ALL_EFFECTIVE_COMMISSION];

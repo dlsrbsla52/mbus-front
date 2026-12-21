@@ -190,7 +190,7 @@ export const premiumDistrictFields = (
 
 /** 대행사 요율 판의 비교 값. */
 export const agencyRateFields = (version: { rate: number }): CompareField[] => [
-  { key: 'rate', group: '대행사 수수료율', label: '고정 수수료율', value: formatRate(version.rate) },
+  { key: 'rate', group: '파트너 수수료율', label: '고정 수수료율', value: formatRate(version.rate) },
 ];
 
 const districtKey = (district: PremiumDistrict) => `${district.sidoCode}\u0000${district.sigunguCode}`;
