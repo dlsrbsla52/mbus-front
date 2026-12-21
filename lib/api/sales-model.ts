@@ -333,7 +333,7 @@ export const SALES_AGENCY_STATUS_LABEL: Record<SalesAgencyStatus, string> = {
   INACTIVE: '거래 중지',
 };
 
-/** 대행사(파트너사). 로그인 계정이 없는 조직 데이터다. 이름은 관리자가 입력한다. */
+/** 대행사(파트너사). 회사 데이터이고, 직원의 로그인 계정은 `partner-model.ts` 의 `PartnerAccount` 다. 이름은 관리자가 입력한다. */
 export interface SalesAgency {
   id: string;
   name: string;
