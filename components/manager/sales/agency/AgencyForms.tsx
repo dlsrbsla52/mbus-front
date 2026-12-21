@@ -50,7 +50,7 @@ export function AgencyCreateDrawer({
     try {
       await onCreated(await AdminSalesAgencyService.create(values));
     } catch (e) {
-      setServerError(errorText(e, '대행사를 등록하지 못했습니다.'));
+      setServerError(errorText(e, '파트너를 등록하지 못했습니다.'));
     }
   };
 
@@ -60,8 +60,8 @@ export function AgencyCreateDrawer({
       onClose={onClose}
       size="md"
       busy={isSubmitting}
-      title="대행사 등록"
-      description="계약을 대신 판매하는 파트너사입니다. 등록한 뒤 상세에서 수수료율을 등록합니다."
+      title="파트너 등록"
+      description="계약을 대신 판매하는 회사입니다. 등록한 뒤 상세에서 수수료율을 등록합니다."
       footer={
         <>
           <button type="button" onClick={onClose} disabled={isSubmitting} className={secondaryButton}>
@@ -75,7 +75,7 @@ export function AgencyCreateDrawer({
     >
       <form id={formId} onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
         <FormError message={serverError} />
-        <FormField label="대행사 이름" htmlFor={`${formId}-name`} required error={errors.name?.message}>
+        <FormField label="파트너 이름" htmlFor={`${formId}-name`} required error={errors.name?.message}>
           <TextInput
             id={`${formId}-name`}
             maxLength={AGENCY_NAME_MAX_LENGTH}
@@ -117,7 +117,7 @@ export function AgencyInfoForm({
     try {
       await onSaved(await AdminSalesAgencyService.update(agency.id, values));
     } catch (e) {
-      setServerError(errorText(e, '대행사를 수정하지 못했습니다.'));
+      setServerError(errorText(e, '파트너를 수정하지 못했습니다.'));
     } finally {
       onSubmittingChange?.(false);
     }
@@ -126,7 +126,7 @@ export function AgencyInfoForm({
   return (
     <form id={formId} onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4" noValidate>
       <FormError message={serverError} />
-      <FormField label="대행사 이름" htmlFor={`${formId}-name`} required error={errors.name?.message}>
+      <FormField label="파트너 이름" htmlFor={`${formId}-name`} required error={errors.name?.message}>
         <TextInput
           id={`${formId}-name`}
           maxLength={AGENCY_NAME_MAX_LENGTH}
@@ -140,7 +140,7 @@ export function AgencyInfoForm({
         htmlFor={`${formId}-status`}
         required
         error={errors.status?.message}
-        hint="거래를 멈춘 대행사는 새 계약의 판매 채널로 선택하지 않습니다. 기존 계약과 수수료율 이력은 남습니다."
+        hint="거래를 멈춘 파트너는 새 계약의 판매 채널로 선택하지 않습니다. 기존 계약과 수수료율 이력은 남습니다."
       >
         <Select id={`${formId}-status`} invalid={!!errors.status} {...register('status')}>
           {SALES_AGENCY_STATUSES.map((status) => (
@@ -183,7 +183,7 @@ export function AgencyRateForm({
           unit="%"
           decimal
           error={errors.rate?.message}
-          hint="대행사 판매분에는 개수·금액·지역과 상관없이 이 수수료율 하나를 씁니다."
+          hint="파트너 판매분에는 개수·금액·지역과 상관없이 이 수수료율 하나를 씁니다."
           {...register('rate')}
         />
         <EffectiveFromField

@@ -38,7 +38,7 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
 export const AdminSalesAgencyService = {
   /** `GET /api/v1/admin/sales/agency` — 대행사 목록(거래 중지 포함). */
   list: (): Promise<SalesAgency[]> =>
-    unwrap<SalesAgencyRaw[]>(api.get(AGENCY_PATH)).then((list) => requireList(list, '대행사').map(toSalesAgency)),
+    unwrap<SalesAgencyRaw[]>(api.get(AGENCY_PATH)).then((list) => requireList(list, '파트너').map(toSalesAgency)),
 
   /** `GET /api/v1/admin/sales/agency/{agencyId}` — 대행사 하나. */
   detail: (agencyId: string): Promise<SalesAgency> =>

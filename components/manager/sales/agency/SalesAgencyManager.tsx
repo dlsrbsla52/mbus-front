@@ -62,7 +62,7 @@ export default function SalesAgencyManager() {
       className={`inline-flex items-center gap-1.5 ${primaryButton}`}
     >
       <Plus className="h-4 w-4" aria-hidden="true" />
-      대행사 등록
+      파트너 등록
     </button>
   );
 
@@ -84,7 +84,7 @@ export default function SalesAgencyManager() {
   const columns: DataTableColumn<AgencyRateStatus>[] = [
     {
       key: 'name',
-      header: '대행사 이름',
+      header: '파트너 이름',
       cell: ({ agency }) => (
         <button
           type="button"
@@ -146,8 +146,8 @@ export default function SalesAgencyManager() {
   return (
     <>
       <PageHeader
-        title="대행사"
-        description="계약을 대신 판매하는 파트너사와 대행사별 고정 수수료율을 관리합니다. 대행사를 선택하면 기본 정보·수수료율·변경 이력을 한 창에서 봅니다."
+        title="파트너"
+        description="계약을 대신 판매하는 파트너와 파트너별 고정 수수료율을 관리합니다. 파트너를 선택하면 기본 정보·수수료율·변경 이력을 한 창에서 봅니다."
         actions={createButton}
       />
 
@@ -155,18 +155,18 @@ export default function SalesAgencyManager() {
         <SuccessMessage message={notice} />
         {ratesLoaded && summary.activeWithoutRate.length > 0 && (
           <Notice tone="warning">
-            거래 중인 대행사 {summary.activeCount}곳 중 {summary.activeWithoutRate.length}곳에 오늘 적용되는 수수료율이 없습니다
-            ({summary.activeWithoutRate.map((status) => status.agency.name).join(', ')}). 이 대행사들의 판매분 수수료 정산이
+            거래 중인 파트너 {summary.activeCount}곳 중 {summary.activeWithoutRate.length}곳에 오늘 적용되는 수수료율이 없습니다
+            ({summary.activeWithoutRate.map((status) => status.agency.name).join(', ')}). 이 파트너들의 판매분 수수료 정산이
             보류됩니다.
           </Notice>
         )}
         {ratesError && agencies.data && (
-          <QueryError error={ratesError} fallback="대행사 수수료율을 불러오지 못했습니다." onRetry={() => void mutate()} />
+          <QueryError error={ratesError} fallback="파트너 수수료율을 불러오지 못했습니다." onRetry={() => void mutate()} />
         )}
         <QueryState
           error={agencies.error}
           hasData={agencies.data != null}
-          fallback="대행사 목록을 불러오지 못했습니다."
+          fallback="파트너 목록을 불러오지 못했습니다."
           onRetry={() => void agencies.mutate()}
         >
           <DataTable
@@ -174,7 +174,7 @@ export default function SalesAgencyManager() {
             rows={statuses}
             rowKey={(status) => status.agency.id}
             loading={agencies.isLoading}
-            empty={<EmptyState title="등록된 대행사가 없습니다." description="대행사를 등록한 뒤 수수료율을 등록하세요." action={createButton} />}
+            empty={<EmptyState title="등록된 파트너가 없습니다." description="파트너를 등록한 뒤 수수료율을 등록하세요." action={createButton} />}
           />
         </QueryState>
       </div>
@@ -184,7 +184,7 @@ export default function SalesAgencyManager() {
           onClose={() => setCreating(false)}
           onCreated={async (agency) => {
             setCreating(false);
-            setNotice(`대행사를 등록했습니다: ${agency.name}.${canEditRates ? ' 이어서 수수료율을 등록하세요.' : ''}`);
+            setNotice(`파트너를 등록했습니다: ${agency.name}.${canEditRates ? ' 이어서 수수료율을 등록하세요.' : ''}`);
             await revalidate({ type: 'AGENCY' });
             setSelectedId(agency.id);
           }}

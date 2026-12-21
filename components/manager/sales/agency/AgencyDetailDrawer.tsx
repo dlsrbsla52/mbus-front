@@ -77,7 +77,7 @@ export default function AgencyDetailDrawer({
     const draft = flow.draft;
     const ok = await flow.submit(
       (input) => AdminCommissionRateService.createAgencyRate(agencyId, input).then(() => undefined),
-      { fallback: '대행사 수수료율을 등록하지 못했습니다.' },
+      { fallback: '파트너 수수료율을 등록하지 못했습니다.' },
     );
     if (!ok || !draft) return;
     switchMode('view');
@@ -128,7 +128,7 @@ export default function AgencyDetailDrawer({
             <AgencyStatusBadge status={agency.status} />
           </span>
         ) : (
-          '대행사'
+          '파트너'
         )
       }
       description="기본 정보, 현재 수수료율, 변경 이력을 한곳에서 보고 고칩니다."
@@ -138,9 +138,9 @@ export default function AgencyDetailDrawer({
         <SuccessMessage message={notice} />
         {!agency ? (
           detail.error ? (
-            <QueryError error={detail.error} fallback="대행사를 불러오지 못했습니다." onRetry={() => void detail.mutate()} />
+            <QueryError error={detail.error} fallback="파트너를 불러오지 못했습니다." onRetry={() => void detail.mutate()} />
           ) : (
-            <SkeletonBlock lines={5} label="대행사 불러오는 중" />
+            <SkeletonBlock lines={5} label="파트너 불러오는 중" />
           )
         ) : mode === 'edit' ? (
           <>
@@ -151,7 +151,7 @@ export default function AgencyDetailDrawer({
               onSubmittingChange={setSaving}
               onSaved={async (updated) => {
                 switchMode('view');
-                setNotice(`대행사 정보를 수정했습니다: ${updated.name}`);
+                setNotice(`파트너 정보를 수정했습니다: ${updated.name}`);
                 await revalidate({ type: 'AGENCY', agencyId });
               }}
             />
@@ -243,7 +243,7 @@ function AgencyView({
           </p>
         ) : (
           <div className="mt-2">
-            <Notice tone="warning">오늘 적용되는 수수료율이 없어 이 대행사 판매분의 수수료 정산이 보류됩니다.</Notice>
+            <Notice tone="warning">오늘 적용되는 수수료율이 없어 이 파트너 판매분의 수수료 정산이 보류됩니다.</Notice>
           </div>
         )}
         {next && (
@@ -258,7 +258,7 @@ function AgencyView({
         <h3 id="agency-rate-history" className="text-sm font-bold text-brand-black">
           변경 이력
         </h3>
-        <QueryState error={ratesError} hasData={rates.data != null} fallback="대행사 수수료율을 불러오지 못했습니다." onRetry={onRetryRates}>
+        <QueryState error={ratesError} hasData={rates.data != null} fallback="파트너 수수료율을 불러오지 못했습니다." onRetry={onRetryRates}>
           <VersionTimeline<SalesAgencyRate>
             label={`${agency.name} 수수료율 변경 이력`}
             versions={rates.versions}
@@ -269,7 +269,7 @@ function AgencyView({
             empty={
               <EmptyState
                 title="등록된 수수료율이 없습니다."
-                description="수수료율이 없으면 이 대행사 판매분의 수수료 정산이 보류됩니다."
+                description="수수료율이 없으면 이 파트너 판매분의 수수료 정산이 보류됩니다."
                 action={
                   onRegister && (
                     <button type="button" onClick={onRegister} className={primaryButton}>
