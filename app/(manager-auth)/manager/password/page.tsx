@@ -8,9 +8,9 @@ import { loginPathFor } from '@/lib/auth/site';
 import { useAuthStore } from '@/store/useAuthStore';
 
 /**
- * 새 관리자의 비밀번호 변경.
+ * 새 관리자와 파트너의 비밀번호 변경.
  *
- * 최고 관리자가 만든 계정은 비밀번호를 바꾸기 전까지 다른 API가 모두 거절된다(A0034).
+ * 최고 관리자가 만든 계정과 임시 비밀번호를 받은 계정은 비밀번호를 바꾸기 전까지 다른 API가 모두 거절된다(A0034).
  * 메뉴가 있는 `ManagerShell` 안에서는 누를 수 있는 것이 없으므로 로그인 화면처럼 별도 route group 에 둔다.
  */
 export default function AdminPasswordPage() {
@@ -51,7 +51,7 @@ function Header() {
         </button>
       </div>
       <div className="mt-4 rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm text-brand-gray-800">
-        <p className="font-bold">처음 로그인하면 비밀번호를 바꿔야 합니다.</p>
+        <p className="font-bold">관리자에게 받은 비밀번호는 바꿔야 합니다.</p>
         <p className="mt-1">
           바꾸기 전에는 다른 기능을 쓸 수 없습니다. 바꾸면 로그아웃되니 새 비밀번호로 다시 로그인해 주세요.
         </p>

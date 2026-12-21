@@ -1,5 +1,4 @@
 import type { PartnerMe } from '../api/partner-model';
-import { notImplemented } from '../not-implemented';
 
 export interface BookingUsage {
   count: number;
@@ -12,5 +11,6 @@ export interface BookingUsage {
 
 /** 한도와 사용 수로 남은 수를 구한다. 한도가 0이면 `full`이다. */
 export function bookingUsage(me: Pick<PartnerMe, 'bookingLimit' | 'bookingCount'>): BookingUsage {
-  return notImplemented(me);
+  const remaining = Math.max(me.bookingLimit - me.bookingCount, 0);
+  return { count: me.bookingCount, limit: me.bookingLimit, remaining, full: remaining === 0 };
 }
