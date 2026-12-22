@@ -215,6 +215,8 @@ export function ContractTargetCreateDrawer({
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // 승인 드로어의 폼 안에서 겹쳐 열면 React 이벤트가 포털을 넘어 바깥 폼까지 올라간다.
+    event.stopPropagation();
     const invalid = validateContractTargetForm(values);
     setChecked(true);
     setErrors(invalid);

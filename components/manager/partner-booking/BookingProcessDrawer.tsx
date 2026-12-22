@@ -4,7 +4,6 @@ import { useId, useState, type FormEvent } from 'react';
 import Drawer from '@/components/common/Drawer';
 import FormField, { TextInput, Textarea } from '@/components/common/FormField';
 import { AdminPartnerBookingService } from '@/lib/api/admin/partner-booking';
-import { formatKstDateTime } from '@/lib/api/date-serializer';
 import type { AdminPartnerBooking, BookingProcessResponse } from '@/lib/api/partner-model';
 import { extractApiError, resultCodeOf } from '@/lib/api/result-codes';
 import { stopNumberLabel } from '@/lib/api/stop-model';
@@ -14,40 +13,29 @@ import {
   validateReason,
   type BookingAdminAction,
 } from '@/lib/partner-booking/actions';
-import {
-  holdExpiresAtFromInput,
-  latestHoldExpiresAt,
-  minExtendInput,
-  validateExtendAt,
-} from '@/lib/partner-booking/extend';
+import { minExtendInput } from '@/lib/partner-booking/extend';
+import { toHoldChangeRequest, validateHoldChange, type HoldChangeFormValues } from '@/lib/partner-booking/hold';
+import { NO_EXPIRY_LABEL, holdExpiryText } from '@/lib/partner/hold-expiry';
 import { FormError, dangerButton, primaryButton, secondaryButton } from '../sales/shared';
 import { ZoneJudgementView } from './shared';
 
-const EFFECT: Record<BookingAdminAction, string> = {
-  APPROVE: '승인하면 부킹이 확정됩니다.',
+/** 이 드로어가 하는 동작. 승인과 승인 정보 수정은 `ApprovalDrawer`가 한다. */
+export type ProcessAction = Exclude<BookingAdminAction, 'APPROVE'>;
+
+const EFFECT: Record<ProcessAction, string> = {
   REJECT: '반려하면 정류장이 풀려 다시 부킹할 수 있게 됩니다.',
-  CANCEL_APPROVAL: '확정을 취소하면 정류장이 풀려 다시 부킹할 수 있게 됩니다.',
-  EXTEND: '고른 부킹의 만료 일시가 모두 같은 일시로 바뀝니다.',
+  CANCEL_APPROVAL:
+    '가부킹을 취소하면 정류장이 풀려 다시 부킹할 수 있게 됩니다. 기간이나 계약 대상만 잘못 넣었다면 취소하지 말고 승인 정보를 수정하세요.',
+  EXTEND: '고른 부킹의 만료 일시가 모두 같은 값으로 바뀝니다. 앞당기거나 미루거나 만료 없음으로 바꿀 수 있고, 상태는 그대로입니다.',
 };
 
-/** 사유 칸의 값 또는 연장할 일시(`datetime-local` 값)로 고른 부킹을 처리한다. */
-function processBookings(action: BookingAdminAction, bookingIds: string[], value: string): Promise<BookingProcessResponse> {
-  const reason = value.trim();
-  switch (action) {
-    case 'APPROVE':
-      return AdminPartnerBookingService.approve({ bookingIds, reason });
-    case 'REJECT':
-      return AdminPartnerBookingService.reject({ bookingIds, reason });
-    case 'CANCEL_APPROVAL':
-      return AdminPartnerBookingService.cancelApproval({ bookingIds, reason });
-    case 'EXTEND':
-      return AdminPartnerBookingService.extend({ bookingIds, holdExpiresAt: holdExpiresAtFromInput(value) ?? '' });
-  }
-}
+/** 고른 부킹의 지금 만료. 만료 없음이면 이름표만 보인다. */
+const holdText = (booking: AdminPartnerBooking) =>
+  booking.holdExpiresAt ? `${holdExpiryText(booking)} 만료` : holdExpiryText(booking);
 
 /**
- * 고른 부킹을 한 번에 처리하는 드로어. 다른 페이지에서 고른 것까지 대상을 모두 보여 주고, 승인·반려·확정 취소는 사유를,
- * 기한 연장은 새 만료 일시를 받는다.
+ * 고른 부킹을 한 번에 처리하는 드로어(건별 결과). 다른 페이지에서 고른 것까지 대상을 모두 보여 주고, 반려·가부킹 취소는
+ * 사유를, 기한 변경은 새 만료 일시나 만료 없음을 받는다.
  */
 export default function BookingProcessDrawer({
   action,
@@ -56,7 +44,7 @@ export default function BookingProcessDrawer({
   onProcessed,
   onFailed,
 }: {
-  action: BookingAdminAction;
+  action: ProcessAction;
   bookings: AdminPartnerBooking[];
   onClose: () => void;
   onProcessed: (response: BookingProcessResponse) => void;
@@ -64,36 +52,52 @@ export default function BookingProcessDrawer({
   onFailed: () => void;
 }) {
   const formId = useId();
-  const [value, setValue] = useState('');
+  const [reason, setReason] = useState('');
+  const [hold, setHold] = useState<HoldChangeFormValues>({ noExpiry: false, holdExpiresAt: '' });
   const [error, setError] = useState<string | null>(null);
+  const [checked, setChecked] = useState(false);
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [minExtend] = useState(() => minExtendInput(bookings, new Date()));
-  const extending = action === 'EXTEND';
-  const releasing = action === 'REJECT' || action === 'CANCEL_APPROVAL';
+  const [minHold] = useState(() => minExtendInput(bookings, new Date()));
+  const changingHold = action === 'EXTEND';
   const label = BOOKING_ADMIN_ACTION_LABEL[action];
 
-  const validate = (next: string) =>
-    extending ? validateExtendAt(bookings, holdExpiresAtFromInput(next) ?? '', new Date()) : validateReason(action, next);
+  const validate = (nextReason: string, nextHold: HoldChangeFormValues) =>
+    changingHold ? validateHoldChange(nextHold, new Date()) : validateReason(action, nextReason);
 
-  const change = (next: string) => {
-    setValue(next);
-    if (error) setError(validate(next));
+  const changeReason = (next: string) => {
+    setReason(next);
+    if (checked) setError(validate(next, hold));
+  };
+  const changeHold = (next: HoldChangeFormValues) => {
+    setHold(next);
+    if (checked) setError(validate(reason, next));
+  };
+
+  const send = (bookingIds: string[]): Promise<BookingProcessResponse> => {
+    switch (action) {
+      case 'REJECT':
+        return AdminPartnerBookingService.reject({ bookingIds, reason });
+      case 'CANCEL_APPROVAL':
+        return AdminPartnerBookingService.cancelApproval({ bookingIds, reason });
+      case 'EXTEND':
+        return AdminPartnerBookingService.changeHold(toHoldChangeRequest(bookings, hold));
+    }
   };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const field = event.currentTarget.elements.namedItem('value');
-    const invalid = validate(value);
+    const invalid = validate(reason, hold);
+    setChecked(true);
     setError(invalid);
     if (invalid) {
-      if (field instanceof HTMLElement) field.focus();
+      document.getElementById(`${formId}-value`)?.focus();
       return;
     }
     setServerError('');
     setSubmitting(true);
     try {
-      onProcessed(await processBookings(action, bookings.map((booking) => booking.bookingId), value));
+      onProcessed(await send(bookings.map((booking) => booking.bookingId)));
     } catch (e) {
       setServerError(
         resultCodeOf(e)
@@ -117,7 +121,7 @@ export default function BookingProcessDrawer({
           <button type="button" onClick={onClose} disabled={submitting} className={secondaryButton}>
             닫기
           </button>
-          <button type="submit" form={formId} disabled={submitting} className={releasing ? dangerButton : primaryButton}>
+          <button type="submit" form={formId} disabled={submitting} className={changingHold ? primaryButton : dangerButton}>
             {submitting ? '처리 중…' : `${bookings.length}건 ${label}`}
           </button>
         </>
@@ -125,41 +129,49 @@ export default function BookingProcessDrawer({
     >
       <form id={formId} onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
         <FormError message={serverError} />
-        {extending ? (
-          <FormField
-            label="새 만료 일시"
-            htmlFor={`${formId}-value`}
-            required
-            error={error}
-            hint={`지금 만료 일시(여러 건이면 가장 늦은 것) ${formatKstDateTime(latestHoldExpiresAt(bookings))}보다 뒤로 고르세요.`}
-          >
-            <TextInput
-              id={`${formId}-value`}
-              name="value"
-              type="datetime-local"
-              value={value}
-              min={minExtend}
-              max="9999-12-31T23:59"
-              className="tabular-nums"
-              onChange={(event) => change(event.target.value)}
-            />
-          </FormField>
+        {changingHold ? (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-1 text-sm font-semibold text-brand-black">새 만료</legend>
+            <label className="flex items-start gap-2 text-sm text-brand-black">
+              <input
+                type="checkbox"
+                checked={hold.noExpiry}
+                onChange={(event) => changeHold({ ...hold, noExpiry: event.target.checked })}
+                className="mt-0.5 h-4 w-4 accent-brand-black focus:outline-none focus:ring-2 focus:ring-brand-blue"
+              />
+              <span>
+                {NO_EXPIRY_LABEL}
+                <span className="block text-xs text-brand-gray-500">가부킹 취소나 계약 전환 전까지 정류장을 잡아 둡니다.</span>
+              </span>
+            </label>
+            <FormField
+              label="새 만료 일시"
+              htmlFor={`${formId}-value`}
+              required={!hold.noExpiry}
+              error={hold.noExpiry ? null : error}
+              hint={hold.noExpiry ? '만료 없음을 끄면 고를 수 있습니다.' : '지금보다 뒤면 지금 만료 일시보다 앞당겨도 됩니다(한국 시간).'}
+            >
+              <TextInput
+                id={`${formId}-value`}
+                type="datetime-local"
+                value={hold.holdExpiresAt}
+                min={minHold}
+                max="9999-12-31T23:59"
+                disabled={hold.noExpiry}
+                className="tabular-nums disabled:bg-brand-gray-50 disabled:text-brand-gray-400"
+                onChange={(event) => changeHold({ ...hold, holdExpiresAt: event.target.value })}
+              />
+            </FormField>
+          </fieldset>
         ) : (
           <FormField
             label="사유(파트너에게 보입니다)"
             htmlFor={`${formId}-value`}
-            required={releasing}
+            required
             error={error}
-            hint={`${bookings.length > 1 ? '고른 부킹에 같은 사유가 들어갑니다. ' : ''}${value.trim().length}/${BOOKING_REASON_MAX_LENGTH}자`}
+            hint={`${bookings.length > 1 ? '고른 부킹에 같은 사유가 들어갑니다. ' : ''}${reason.trim().length}/${BOOKING_REASON_MAX_LENGTH}자`}
           >
-            <Textarea
-              id={`${formId}-value`}
-              name="value"
-              rows={4}
-              value={value}
-              placeholder={releasing ? undefined : '비워도 됩니다.'}
-              onChange={(event) => change(event.target.value)}
-            />
+            <Textarea id={`${formId}-value`} rows={4} value={reason} onChange={(event) => changeReason(event.target.value)} />
           </FormField>
         )}
       </form>
@@ -180,10 +192,8 @@ export default function BookingProcessDrawer({
                 </p>
                 <p className="text-xs text-brand-gray-500">{booking.agencyName}</p>
               </div>
-              {extending ? (
-                <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-brand-gray-600">
-                  {formatKstDateTime(booking.holdExpiresAt)} 만료
-                </span>
+              {changingHold ? (
+                <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-brand-gray-600">{holdText(booking)}</span>
               ) : (
                 <ZoneJudgementView booking={booking} />
               )}

@@ -4,7 +4,7 @@ import { useCallback } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { AdminPartnerBookingService } from '@/lib/api/admin/partner-booking';
 import type { AdminPartnerBookingListParams } from '@/lib/api/partner-model';
-import { isPartnerBookingKey, partnerBookingKeys } from '@/lib/partner-booking/keys';
+import { partnerBookingKeys, partnerBookingRevalidationFilter, type PartnerBookingChange } from '@/lib/partner-booking/keys';
 
 /** 부킹 관리 목록. 조건이 모두 키에 들어가고, 조건을 바꾸는 동안 앞 목록을 그대로 보여 준다. */
 export const usePartnerBookings = (params: AdminPartnerBookingListParams) =>
@@ -14,10 +14,16 @@ export const usePartnerBookings = (params: AdminPartnerBookingListParams) =>
 export const usePartnerBooking = (bookingId: string) =>
   useSWR(partnerBookingKeys.detail(bookingId), () => AdminPartnerBookingService.detail(bookingId));
 
-/** 부킹을 처리한 뒤 목록과 상세를 모두 다시 읽는 함수. */
+/** 기본 유지 기간. 신청과 승인 때 만료 일시를 정한다. */
+export const useBookingSetting = () => useSWR(partnerBookingKeys.setting(), () => AdminPartnerBookingService.setting());
+
+/** 저장에 성공한 뒤 바꾼 일(`PartnerBookingChange`)에 맞는 키를 다시 읽는 함수. 부킹을 처리했으면 목록과 상세를 다시 읽는다. */
 export function useRevalidatePartnerBookings() {
   const { mutate } = useSWRConfig();
-  return useCallback(async (): Promise<void> => {
-    await mutate(isPartnerBookingKey);
-  }, [mutate]);
+  return useCallback(
+    async (change: PartnerBookingChange = { type: 'BOOKINGS' }): Promise<void> => {
+      await mutate(partnerBookingRevalidationFilter(change));
+    },
+    [mutate],
+  );
 }

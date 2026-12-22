@@ -11,7 +11,7 @@ import Pagination from '@/components/common/Pagination';
 import StopNumber from '@/components/common/StopNumber';
 import { QueryState, primaryButton, rowActionButton, secondaryButton } from '@/components/manager/sales/shared';
 import { usePartnerStops, useRevalidatePartner } from '@/hooks/partner/usePartner';
-import { formatKstDateTime, kstToday } from '@/lib/api/date-serializer';
+import { kstToday } from '@/lib/api/date-serializer';
 import { BOOKING_STATUS_LABEL, type PartnerStop, type PartnerStopListParams } from '@/lib/api/partner-model';
 import { stopOptionLabel } from '@/lib/api/stop-model';
 import { validateBookingForm } from '@/lib/partner/booking-form';
@@ -23,6 +23,7 @@ import {
   toggleStop,
   type StopSelection,
 } from '@/lib/partner/selection';
+import { holdExpiryText } from '@/lib/partner/hold-expiry';
 import { stopsOfDate } from '@/lib/partner/stop-list';
 import BookingRequestDrawer from './BookingRequestDrawer';
 import { PARTNER_PAGE_SIZES, StopStateBadge } from './shared';
@@ -99,8 +100,8 @@ export default function StopFinder() {
           <StopStateBadge state={stop.state} />
           {stop.ourBooking && (
             <p className="whitespace-nowrap text-xs tabular-nums text-brand-gray-600">
-              {BOOKING_STATUS_LABEL[stop.ourBooking.status] ?? stop.ourBooking.status} ·{' '}
-              {formatKstDateTime(stop.ourBooking.holdExpiresAt)} 만료
+              {BOOKING_STATUS_LABEL[stop.ourBooking.status] ?? stop.ourBooking.status} · {holdExpiryText(stop.ourBooking)}
+              {stop.ourBooking.holdExpiresAt && ' 만료'}
             </p>
           )}
         </div>

@@ -29,14 +29,15 @@ const ACTIONS_BY_STATUS: Partial<Record<BookingStatus, readonly BookingAdminActi
 const STATUS_RULE: Record<BookingAdminAction, string> = {
   APPROVE: '승인과 반려는 가부킹 신청 상태에서만 할 수 있습니다.',
   REJECT: '승인과 반려는 가부킹 신청 상태에서만 할 수 있습니다.',
-  CANCEL_APPROVAL: '가부킹 취소는 가부킹 완료 상태에서만 할 수 있습니다.',
+  CANCEL_APPROVAL: '가부킹 취소와 승인 정보 수정은 가부킹 완료 상태에서만 할 수 있습니다.',
   EXTEND: '기한 변경은 가부킹 신청이나 가부킹 완료 상태에서만 할 수 있습니다.',
 };
 
 /** 승인과 승인 정보 수정은 같은 회사의 부킹끼리만 한 그룹으로 묶는다. */
-export const AGENCY_MIXED_REASON = '같은 회사 부킹끼리만 함께 승인할 수 있습니다.';
+const AGENCY_MIXED_REASON = '같은 회사 부킹끼리만 함께 승인할 수 있습니다.';
 const APPROVAL_UPDATE_AGENCY_MIXED_REASON = '같은 회사 부킹끼리만 함께 승인 정보를 수정할 수 있습니다.';
-const APPROVAL_UPDATE_STATUS_RULE = '승인 정보 수정은 가부킹 완료 상태에서만 할 수 있습니다.';
+/** 가부킹 취소와 같은 상태를 받아 문구를 같게 둔다(화면에서 한 번만 보인다). */
+const APPROVAL_UPDATE_STATUS_RULE = STATUS_RULE.CANCEL_APPROVAL;
 
 const countReason = (bookings: readonly unknown[]): string | null => {
   if (bookings.length === 0) return '처리할 부킹을 고르세요.';

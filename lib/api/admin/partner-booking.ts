@@ -46,8 +46,9 @@ const approvalBody = ({ reason, ...input }: BookingApprovalInput): BookingApprov
 });
 
 /**
- * 파트너 부킹 관리. 처리는 한 번에 1~100건이고, 일부가 실패해도 200이며 건별 결과가 온다.
- * 승인·반려·확정 취소의 사유는 파트너에게 보인다. `ADMIN_MASTER`·`ADMIN_DEVELOPER` + `MANAGE` 전용.
+ * 파트너 부킹 관리. 처리는 한 번에 1~100건이다. 반려·가부킹 취소·기한 변경은 일부가 실패해도 200이며 건별 결과가 오고,
+ * 승인과 승인 정보 수정은 전부 되거나 하나도 되지 않는다. 승인·반려·가부킹 취소의 사유는 파트너에게 보인다.
+ * `ADMIN_MASTER`·`ADMIN_DEVELOPER` + `MANAGE` 전용.
  */
 export const AdminPartnerBookingService = {
   /** `GET /api/v1/admin/reservation/partner-bookings` — 신청일(`createdFrom`·`createdTo`)은 양 끝을 포함한다. */
@@ -74,24 +75,13 @@ export const AdminPartnerBookingService = {
   detail: (bookingId: string): Promise<AdminPartnerBookingDetail> =>
     unwrap<unknown>(api.get(`${BASE_PATH}/${encodeURIComponent(bookingId)}`)).then(toAdminPartnerBookingDetail),
 
-  /** `POST .../approve` — 승인. 사유가 비었으면 `reason`을 보내지 않는다. FE-7에서 화면을 `approveAll`로 옮기면 지운다. */
-  approve: ({ bookingIds, reason }: { bookingIds: string[]; reason?: string }): Promise<BookingProcessResponse> =>
-    postAction('approve', { bookingIds, reason: reason?.trim() || undefined }),
-
   /** `POST .../reject` — 반려. */
   reject: ({ bookingIds, reason }: { bookingIds: string[]; reason: string }): Promise<BookingProcessResponse> =>
     postAction('reject', { bookingIds, reason: reason.trim() }),
 
-  /** `POST .../cancel-approval` — 확정 취소. */
+  /** `POST .../cancel-approval` — 가부킹 취소. */
   cancelApproval: ({ bookingIds, reason }: { bookingIds: string[]; reason: string }): Promise<BookingProcessResponse> =>
     postAction('cancel-approval', { bookingIds, reason: reason.trim() }),
-
-  /**
-   * `POST .../extend` — 기한 연장. `holdExpiresAt`은 `lib/partner-booking/extend.ts`의 `holdExpiresAtFromInput`이 만든 값이다.
-   * 서버에서 `hold`가 이 경로를 대신한다. FE-7에서 화면을 `changeHold`로 옮기면 지운다.
-   */
-  extend: ({ bookingIds, holdExpiresAt }: { bookingIds: string[]; holdExpiresAt: string }): Promise<BookingProcessResponse> =>
-    postAction('extend', { bookingIds, holdExpiresAt }),
 
   // ── 가부킹 완료(승인 그룹)·기한 변경·설정. 날짜는 `toApiLocalDate`를 거쳐 보낸다.
 

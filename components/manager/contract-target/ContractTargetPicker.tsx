@@ -76,6 +76,10 @@ export default function ContractTargetPicker({
             placeholder="이름·사업자등록번호·주소"
             className="min-w-0 flex-1"
             onChange={(event) => setKeyword(event.target.value)}
+            // 승인 폼 안에 있어 Enter가 승인 확인을 보내지 않게 한다. 검색은 적는 대로 된다.
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') event.preventDefault();
+            }}
           />
           <button
             type="button"

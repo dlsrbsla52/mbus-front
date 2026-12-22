@@ -1,23 +1,65 @@
 'use client';
 
+import { useState, type ReactNode } from 'react';
 import Drawer from '@/components/common/Drawer';
 import SkeletonBlock from '@/components/common/Skeleton';
 import StopNumber from '@/components/common/StopNumber';
 import { usePartnerBooking } from '@/hooks/manager/partner-booking/usePartnerBookings';
-import { formatKstDateTime } from '@/lib/api/date-serializer';
+import { AdminPartnerBookingService } from '@/lib/api/admin/partner-booking';
+import { formatKstDateTime, kstToday } from '@/lib/api/date-serializer';
 import {
   ACTOR_TYPE_LABEL,
   BOOKING_ACTION_LABEL,
   BOOKING_STATUS_LABEL,
+  type AdminBookingApproval,
   type AdminPartnerBooking,
   type AdminPartnerBookingHistory,
 } from '@/lib/api/partner-model';
-import { InfoItem, QueryState, secondaryButton } from '../sales/shared';
-import { BookingStatusBadge, ZoneJudgementView } from './shared';
+import { MAX_PROCESS_BOOKINGS, availableActions } from '@/lib/partner-booking/actions';
+import { NO_EXPIRY_LABEL, holdExpiryText } from '@/lib/partner/hold-expiry';
+import { FormError, InfoItem, QueryState, errorText, primaryButton, secondaryButton } from '../sales/shared';
+import { ApprovalEndedBadge, BookingStatusBadge, ZoneJudgementView, approvalPeriodText, isApprovalEnded } from './shared';
 
-/** 부킹 하나의 전체 값과 이력(누가, 언제, 무엇을, 사유). */
-export default function BookingDetailDrawer({ bookingId, onClose }: { bookingId: string; onClose: () => void }) {
+/**
+ * 부킹 하나의 전체 값과 이력(누가, 언제, 무엇을, 사유). 가부킹 완료면 기간과 계약 대상을 보이고 "승인 정보 수정"(같은 그룹의
+ * 가부킹 완료를 모두 고른 채 연다)을, 가부킹 신청·완료면 "기한 변경"을 연다. 열리는 드로어는 이 드로어 위에 겹친다.
+ */
+export default function BookingDetailDrawer({
+  bookingId,
+  notice,
+  onClose,
+  onEditApproval,
+  onChangeHold,
+}: {
+  bookingId: string;
+  /** 이 드로어에서 연 처리의 결과. */
+  notice: ReactNode;
+  onClose: () => void;
+  onEditApproval: (group: AdminPartnerBooking[]) => void;
+  onChangeHold: (booking: AdminPartnerBooking) => void;
+}) {
   const { data, error, mutate } = usePartnerBooking(bookingId);
+  const [today] = useState(() => kstToday());
+  const [groupLoading, setGroupLoading] = useState(false);
+  const [groupError, setGroupError] = useState('');
+  const booking = data?.booking;
+
+  const editApproval = async (approval: AdminBookingApproval) => {
+    setGroupError('');
+    setGroupLoading(true);
+    try {
+      const group = await AdminPartnerBookingService.list({
+        approvalGroupId: approval.groupId,
+        status: 'APPROVED',
+        size: MAX_PROCESS_BOOKINGS,
+      });
+      onEditApproval(group.content.length > 0 ? group.content : booking ? [booking] : []);
+    } catch (e) {
+      setGroupError(errorText(e, '같은 그룹의 부킹을 불러오지 못했습니다.'));
+    } finally {
+      setGroupLoading(false);
+    }
+  };
 
   return (
     <Drawer
@@ -34,14 +76,34 @@ export default function BookingDetailDrawer({ bookingId, onClose }: { bookingId:
         )
       }
       footer={
-        <button type="button" onClick={onClose} className={secondaryButton}>
-          닫기
-        </button>
+        <>
+          <button type="button" onClick={onClose} className={secondaryButton}>
+            닫기
+          </button>
+          {booking && availableActions(booking.status).includes('EXTEND') && (
+            <button type="button" onClick={() => onChangeHold(booking)} className={secondaryButton}>
+              기한 변경
+            </button>
+          )}
+          {booking?.status === 'APPROVED' && booking.approval && (
+            <button
+              type="button"
+              disabled={groupLoading}
+              onClick={() => booking.approval && void editApproval(booking.approval)}
+              className={primaryButton}
+            >
+              {groupLoading ? '불러오는 중…' : '승인 정보 수정'}
+            </button>
+          )}
+        </>
       }
     >
       <QueryState error={error} hasData={data != null} fallback="부킹을 불러오지 못했습니다." onRetry={() => void mutate()}>
         {data ? (
           <div className="flex flex-col gap-6">
+            {notice}
+            <FormError message={groupError} />
+            {data.booking.approval && <ApprovalFacts booking={data.booking} approval={data.booking.approval} today={today} />}
             <BookingFacts booking={data.booking} />
             <BookingHistory history={data.history} />
           </div>
@@ -50,6 +112,41 @@ export default function BookingDetailDrawer({ bookingId, onClose }: { bookingId:
         )}
       </QueryState>
     </Drawer>
+  );
+}
+
+/** 가부킹 완료 때 넣은 기간과 계약 대상. 같은 그룹은 한 번에 승인했거나 함께 고친 부킹이다. */
+function ApprovalFacts({
+  booking,
+  approval,
+  today,
+}: {
+  booking: AdminPartnerBooking;
+  approval: AdminBookingApproval;
+  today: string;
+}) {
+  return (
+    <section aria-labelledby="booking-approval" className="flex flex-col gap-3 rounded-md border border-brand-gray-200 px-4 py-3">
+      <h3 id="booking-approval" className="text-sm font-bold text-brand-black">
+        가부킹 완료 정보
+      </h3>
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <InfoItem label="계약 기간">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="tabular-nums">{approvalPeriodText(approval)}</span>
+            {booking.status === 'APPROVED' && isApprovalEnded(approval, today) && <ApprovalEndedBadge />}
+          </span>
+        </InfoItem>
+        <InfoItem label="계약 대상">
+          <span className="break-words">{approval.contractTargetName}</span>
+        </InfoItem>
+        <div className="sm:col-span-2">
+          <InfoItem label="승인 그룹">
+            <span className="break-all font-mono text-xs">{approval.groupId}</span>
+          </InfoItem>
+        </div>
+      </dl>
+    </section>
   );
 }
 
@@ -66,7 +163,7 @@ function BookingFacts({ booking }: { booking: AdminPartnerBooking }) {
         <span className="tabular-nums">{formatKstDateTime(booking.createdAt)}</span>
       </InfoItem>
       <InfoItem label="만료 일시">
-        <span className="tabular-nums">{formatKstDateTime(booking.holdExpiresAt)}</span>
+        <span className="tabular-nums">{holdExpiryText(booking)}</span>
       </InfoItem>
       <InfoItem label="희망 시작일">
         <span className="tabular-nums">{booking.desiredStartDate}</span>
@@ -118,8 +215,10 @@ function BookingHistory({ history }: { history: AdminPartnerBookingHistory[] }) 
                 {' · '}
                 {entry.fromStatus && `${BOOKING_STATUS_LABEL[entry.fromStatus] ?? entry.fromStatus} → `}
                 {BOOKING_STATUS_LABEL[entry.toStatus] ?? entry.toStatus}
-                {entry.holdExpiresAt && (
+                {entry.holdExpiresAt ? (
                   <span className="tabular-nums"> · 만료 일시 {formatKstDateTime(entry.holdExpiresAt)}</span>
+                ) : (
+                  entry.action === 'HOLD_CHANGED' && ` · ${NO_EXPIRY_LABEL}`
                 )}
               </p>
               {entry.reason && <p className="whitespace-pre-line break-words text-brand-gray-700">{entry.reason}</p>}

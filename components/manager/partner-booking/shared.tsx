@@ -5,6 +5,7 @@ import {
   BOOKING_STATUS_LABEL,
   ZONE_JUDGEMENT_LABEL,
   type AdminPartnerBooking,
+  type BookingApproval,
   type BookingStatus,
   type ZoneJudgement,
 } from '@/lib/api/partner-model';
@@ -57,6 +58,38 @@ export function ZoneJudgementView({ booking }: { booking: AdminPartnerBooking })
         </a>
       )}
       {unknown && !mapUrl && <span className="text-xs text-brand-gray-500">좌표 없음</span>}
+    </span>
+  );
+}
+
+/** 승인한 종료일이 지났다(종료일 당일은 아직 지나지 않았다). 목록의 "종료일 지남" 거르기와 같은 뜻이다. */
+export const isApprovalEnded = (approval: Pick<BookingApproval, 'contractEndDate'>, today: string): boolean =>
+  approval.contractEndDate < today;
+
+/** 승인 기간. 날짜는 양 끝 포함이다. */
+export const approvalPeriodText = (approval: Pick<BookingApproval, 'contractStartDate' | 'contractEndDate'>): string =>
+  `${approval.contractStartDate} ~ ${approval.contractEndDate}`;
+
+export function ApprovalEndedBadge() {
+  return <span className={`${BADGE} bg-warning-soft text-warning-strong`}>종료일 지남</span>;
+}
+
+/** 가부킹 완료의 기간과 계약 대상 이름(목록 칸). 종료일이 지났으면 표시를 붙인다. */
+export function ApprovalSummary({
+  approval,
+  status,
+  today,
+}: {
+  approval: BookingApproval | undefined;
+  status: BookingStatus;
+  today: string;
+}) {
+  if (!approval) return <span className="text-brand-gray-400">—</span>;
+  return (
+    <span className="flex min-w-36 flex-col items-start gap-0.5">
+      <span className="whitespace-nowrap text-xs tabular-nums text-brand-gray-700">{approvalPeriodText(approval)}</span>
+      <span className="break-words text-sm text-brand-black">{approval.contractTargetName}</span>
+      {status === 'APPROVED' && isApprovalEnded(approval, today) && <ApprovalEndedBadge />}
     </span>
   );
 }
