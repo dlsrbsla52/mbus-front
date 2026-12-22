@@ -64,6 +64,20 @@ const OUTCOME_COLUMN: DataTableColumn<ExistingSaleResult> = {
 
 const saleKey = (sale: ExistingSaleResult): string => String(sale.index);
 
+/** 확인 결과의 한 줄과 그 배열 자리. 이름 확인 표시는 서버가 준 `index`가 아니라 이 자리로 저장한다. */
+type PreviewLine = ExistingSaleResult & { position: number };
+
+const lineKey = (line: PreviewLine): string => String(line.position);
+
+/** 나눠 받은 응답을 합친다. 결과 순번이 보낸 자리와 어긋나 합치지 못하면 `null`. */
+function mergeOrNull(responses: readonly ExistingSaleResponse[]): ExistingSaleResponse | null {
+  try {
+    return mergeSaleResponses(responses);
+  } catch {
+    return null;
+  }
+}
+
 /** 부킹이 이미 잡혀 있는 판매분. 판매분은 들어가고 부킹은 관리자가 따로 취소한다. */
 function ActiveBookings({ results }: { results: readonly ExistingSaleResult[] }) {
   const sales = salesWithActiveBooking(results);
@@ -102,6 +116,7 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [excludedText, setExcludedText] = useState('');
   const [preview, setPreview] = useState<{ rows: ExistingSaleRow[]; results: ExistingSaleResult[] } | null>(null);
+  /** 이름이 다른 줄 가운데 같은 정류장으로 확인한 것. 확인 결과(`preview.results`)의 배열 자리다. */
   const [confirmed, setConfirmed] = useState<ReadonlySet<number>>(new Set());
   const [created, setCreated] = useState<ExistingSaleResponse | null>(null);
   const [asking, setAsking] = useState(false);
@@ -125,24 +140,33 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
 
   const finishPreview = (responses: ExistingSaleResponse[] | null) => {
     if (!responses) return;
-    const { results } = mergeSaleResponses(responses);
-    if (results.length !== rows.length) {
+    const merged = mergeOrNull(responses);
+    if (!merged) {
+      setActionError('확인 결과의 줄 순서가 보낸 줄과 맞지 않습니다. 다시 확인해 주세요.');
+      return;
+    }
+    if (merged.results.length !== rows.length) {
       setActionError('보낸 줄 수와 확인된 줄 수가 다릅니다. 다시 확인해 주세요.');
       return;
     }
-    setPreview({ rows, results });
+    setPreview({ rows, results: merged.results });
   };
 
   const finishCreate = (responses: ExistingSaleResponse[] | null) => {
     if (!responses) return;
+    const merged = mergeOrNull(responses);
     discardResults();
+    if (!merged) {
+      setActionError('넣기는 끝났지만 결과의 줄 순서가 보낸 줄과 맞지 않아 줄별 결과를 보여 줄 수 없습니다. 다시 확인해 넣은 줄을 살펴 주세요.');
+      return;
+    }
     setSheet(null);
-    setCreated(mergeSaleResponses(responses));
+    setCreated(merged);
   };
 
-  const toggle = (index: number) => {
+  const toggle = (position: number) => {
     const next = new Set(confirmed);
-    if (!next.delete(index)) next.add(index);
+    if (!next.delete(position)) next.add(position);
     setConfirmed(next);
   };
 
@@ -281,16 +305,18 @@ function PreviewResult({
 }: {
   results: readonly ExistingSaleResult[];
   createCount: number;
+  /** 같은 정류장으로 확인한 줄의 `results` 배열 자리. */
   confirmed: ReadonlySet<number>;
-  onToggle: (index: number) => void;
+  onToggle: (position: number) => void;
   disabled: boolean;
 }) {
   const counts = countByOutcome(results);
-  const ready = results.filter((sale) => sale.outcome === 'READY');
-  const nameDifferent = results.filter((sale) => sale.outcome === 'NAME_DIFFERENT');
-  const skipped = results.filter((sale) => sale.outcome !== 'READY' && sale.outcome !== 'NAME_DIFFERENT');
+  const lines: PreviewLine[] = results.map((sale, position) => ({ ...sale, position }));
+  const ready = lines.filter((sale) => sale.outcome === 'READY');
+  const nameDifferent = lines.filter((sale) => sale.outcome === 'NAME_DIFFERENT');
+  const skipped = lines.filter((sale) => sale.outcome !== 'READY' && sale.outcome !== 'NAME_DIFFERENT');
 
-  const nameColumns: DataTableColumn<ExistingSaleResult>[] = [
+  const nameColumns: DataTableColumn<PreviewLine>[] = [
     {
       key: 'confirm',
       header: '같은 정류장',
@@ -299,8 +325,8 @@ function PreviewResult({
       cell: (sale) => (
         <input
           type="checkbox"
-          checked={confirmed.has(sale.index)}
-          onChange={() => onToggle(sale.index)}
+          checked={confirmed.has(sale.position)}
+          onChange={() => onToggle(sale.position)}
           disabled={disabled}
           aria-label={`${sale.stopName}, ${sale.matchedStopName ?? '이름 없음'}: 같은 정류장으로 확인`}
           className="h-4 w-4 accent-brand-blue"
@@ -338,7 +364,7 @@ function PreviewResult({
         description="코드는 같고 이름이 다릅니다. 두 이름이 같은 정류장이면 표시해 주세요. 표시한 줄만 넣습니다."
         columns={nameColumns}
         rows={nameDifferent}
-        rowKey={saleKey}
+        rowKey={lineKey}
         defaultOpen
       />
       <RowsDetails
@@ -347,7 +373,7 @@ function PreviewResult({
         unit="줄"
         columns={[CODE_COLUMN, NAME_COLUMN, END_DATE_COLUMN, OUTCOME_COLUMN]}
         rows={skipped}
-        rowKey={saleKey}
+        rowKey={lineKey}
         defaultOpen
       />
       <RowsDetails
@@ -356,7 +382,7 @@ function PreviewResult({
         unit="줄"
         columns={[CODE_COLUMN, NAME_COLUMN, END_DATE_COLUMN]}
         rows={ready}
-        rowKey={saleKey}
+        rowKey={lineKey}
       />
       <ActiveBookings results={results} />
     </section>
