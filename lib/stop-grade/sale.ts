@@ -9,13 +9,19 @@ import {
 /**
  * 나눠 보낸 응답을 합친다. 개수는 더하고, `index`는 묶음마다 0부터 오므로 `묶음 순번 × chunkSize`를 더해 전체 순번으로 바꾼다.
  * 빈 목록이면 0과 `[]`. 보낼 때 쓴 `chunkSize`와 같은 값을 넣어야 한다.
+ * 결과의 `index`가 그 묶음 안 자리(0부터)와 다르면 던진다. 줄과 결과가 어긋난 채 확인 표시가 다른 줄에 붙지 않게 한다.
  */
 export function mergeSaleResponses(responses: readonly ExistingSaleResponse[], chunkSize: number = 1000): ExistingSaleResponse {
   return {
     readyCount: responses.reduce((sum, response) => sum + response.readyCount, 0),
     createdCount: responses.reduce((sum, response) => sum + response.createdCount, 0),
     results: responses.flatMap((response, chunk) =>
-      response.results.map((result) => ({ ...result, index: chunk * chunkSize + result.index })),
+      response.results.map((result, position) => {
+        if (result.index !== position) {
+          throw new Error(`${chunk + 1}번째 묶음의 ${position + 1}번째 결과 순번(${result.index})이 보낸 자리와 다릅니다.`);
+        }
+        return { ...result, index: chunk * chunkSize + position };
+      }),
     ),
   };
 }
@@ -23,6 +29,7 @@ export function mergeSaleResponses(responses: readonly ExistingSaleResponse[], c
 /**
  * 실제로 넣을 줄. 미리보기가 `READY`인 줄은 그대로, `NAME_DIFFERENT`는 `confirmedIndexes`에 있는 것만 `confirmed: true`를 달아 넣는다.
  * 나머지 결과의 줄은 확인했더라도 뺀다. 순서는 그대로다. `rows`와 `results`의 길이가 다르면 던진다.
+ * `confirmedIndexes`는 결과의 `index`가 아니라 `results`의 배열 자리다.
  */
 export function saleRowsToCreate(
   rows: readonly ExistingSaleRow[],
@@ -53,4 +60,25 @@ export function countByOutcome(results: readonly ExistingSaleResult[]): Record<E
 /** 부킹이 잡혀 있는 줄만. 화면이 따로 표시한다. */
 export function salesWithActiveBooking(results: readonly ExistingSaleResult[]): ExistingSaleResult[] {
   return results.filter((result) => result.hasActiveBooking);
+}
+
+/** 확인 결과를 두고 판매분 넣기에서 할 수 있는 동작. `CREATE`는 넣기, `RECHECK`는 확인부터 다시 받기다. */
+export type SaleCreateAction = 'CREATE' | 'RECHECK';
+
+export interface SaleCreateState {
+  /** 넣기 진행. `useChunkUpload`의 `status.phase`와 같다. */
+  phase: 'idle' | 'sending' | 'stopped';
+  /** 지금 확인 결과로 넣기가 한 번이라도 멈췄으면 `true`. 확인을 다시 받기 전까지 남는다. */
+  interrupted: boolean;
+}
+
+/**
+ * 확인 결과가 있을 때 판매분 넣기에서 다음에 할 수 있는 동작. 보내는 중이면 `[]`이다.
+ * 넣기가 한 번이라도 멈췄으면(지금 멈춰 있거나 `interrupted`) 이어서 넣지 않고 확인부터 다시 받는다: `['RECHECK']`.
+ * 그 밖에는 `['CREATE']`.
+ */
+export function saleCreateActions({ phase, interrupted }: SaleCreateState): SaleCreateAction[] {
+  if (phase === 'sending') return [];
+  if (phase === 'stopped' || interrupted) return ['RECHECK'];
+  return ['CREATE'];
 }

@@ -13,8 +13,10 @@ export function decodeText(bytes: Uint8Array): string {
   }
 }
 
+type Delimiter = ',' | '\t';
+
 /** `delimiter`로 나눈 줄. 쉼표로 나누다가 따옴표 밖에서 탭을 만나면 탭으로 나눈 글자이므로 `null`이다. */
-function splitCells(text: string, delimiter: ',' | '\t'): string[][] | null {
+function splitCells(text: string, delimiter: Delimiter): string[][] | null {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = '';
@@ -58,23 +60,60 @@ function splitCells(text: string, delimiter: ',' | '\t'): string[][] | null {
  * 칸의 앞뒤 공백은 뺀다. 모든 칸이 빈 줄은 버린다. 닫히지 않은 따옴표는 끝까지 한 칸이다.
  */
 export function parseCells(text: string): string[][] {
-  return splitCells(text, ',') ?? splitCells(text, '\t') ?? [];
+  return readCells(text).lines;
 }
 
-export type ParseFailure = { ok: false; missingColumns: string[] };
+/** `parseCells`와 같이 나누고, 어느 구분자로 나눴는지도 준다. */
+function readCells(text: string): { delimiter: Delimiter; lines: string[][] } {
+  const commaLines = splitCells(text, ',');
+  if (commaLines) return { delimiter: ',', lines: commaLines };
+  return { delimiter: '\t', lines: splitCells(text, '\t') ?? [] };
+}
+
+/**
+ * 칸 맨 앞의 따옴표가 다음 줄까지 이어져 다른 줄을 삼킨 칸. 삼킨 줄의 구분자가 칸에 들어간다.
+ * 탭으로 나눈 자료는 탭이 든 칸, 쉼표로 나눈 자료는 줄바꿈과 쉼표가 함께 든 칸이다. 줄바꿈만 든 칸은 그대로 읽는다(서버가 정리한다).
+ */
+function swallowsLines(cell: string, delimiter: Delimiter): boolean {
+  if (delimiter === '\t') return cell.includes('\t');
+  return cell.includes(',') && /[\r\n]/.test(cell);
+}
+
+/** 제목 줄을 찾지 못했다. */
+export type MissingColumnsFailure = { ok: false; missingColumns: string[] };
+
+/** 칸이 깨진 자료 줄. `lineNo`는 등급표 줄의 `lineNo`와 같이 센 자료 줄 순번이다. */
+export interface InvalidLine {
+  lineNo: number;
+}
+
+/** 따옴표가 다른 줄을 삼킨 줄이 있다. 한 줄이라도 있으면 보낼 줄을 만들지 않는다. */
+export type InvalidLinesFailure = { ok: false; invalidLines: InvalidLine[] };
+
+export type ParseFailure = MissingColumnsFailure | InvalidLinesFailure;
 
 export type ParseResult<T> = { ok: true; rows: T[] } | ParseFailure;
 
 const normalizeTitle = (title: string): string => title.replace(/\s+/g, '').toLowerCase();
 
-/** 제목 줄을 찾아 자료 줄을 `columns` 순서의 칸으로 돌려준다. 규칙은 `parseGradeRows`에 적은 것과 같다. */
+/**
+ * 제목 줄을 찾아 자료 줄을 `columns` 순서의 칸으로 돌려준다. 규칙은 `parseGradeRows`에 적은 것과 같다.
+ * 제목 줄을 찾은 뒤 따옴표가 다른 줄을 삼킨 칸(`swallowsLines`)이 있는 줄은 내용과 상관없이 자료 줄로 세고 오류로 돌려준다.
+ * 필요하지 않은 칸이 깨졌어도, 필요한 칸이 모두 비었거나 제목과 같아도 그렇다. 삼킨 줄이 조용히 사라지지 않게 한다.
+ */
 function readRecords(text: string, columns: readonly string[]): ParseResult<string[]> {
   const titles = columns.map(normalizeTitle);
+  const { delimiter, lines } = readCells(text);
   const rows: string[][] = [];
+  const invalidLines: InvalidLine[] = [];
   let positions: number[] | null = null;
   let missingColumns = [...columns];
 
-  for (const line of parseCells(text)) {
+  for (const line of lines) {
+    if (positions && line.some((cell) => swallowsLines(cell, delimiter))) {
+      invalidLines.push({ lineNo: rows.length + invalidLines.length + 1 });
+      continue;
+    }
     const cells = line.map(normalizeTitle);
     const found = titles.map((title) => cells.indexOf(title));
     const missing = columns.filter((_, i) => found[i] < 0);
@@ -87,7 +126,9 @@ function readRecords(text: string, columns: readonly string[]): ParseResult<stri
       missingColumns = missing;
     }
   }
-  return positions ? { ok: true, rows } : { ok: false, missingColumns };
+  if (!positions) return { ok: false, missingColumns };
+  if (invalidLines.length > 0) return { ok: false, invalidLines };
+  return { ok: true, rows };
 }
 
 /**
@@ -96,6 +137,8 @@ function readRecords(text: string, columns: readonly string[]): ParseResult<stri
  * - 제목 줄이 다시 나오면 자료로 세지 않고, 그 뒤는 새 제목 줄의 칸 순서로 읽는다.
  * - 제목 줄이 없으면 실패다. 가장 많이 맞은 줄에서 빠진 제목을 준다. 하나도 안 맞거나 빈 글자면 전부를 준다. 제목은 위 상수의 글자 그대로다.
  * - 필요한 칸이 모두 빈 줄은 버린다. 칸이 모자란 줄은 `''`로 채운다. 제목만 있으면 `rows`는 `[]`이고 성공이다.
+ * - 따옴표가 다른 줄을 삼킨 줄(탭으로 나눈 자료는 칸에 탭, 쉼표로 나눈 자료는 칸에 줄바꿈과 쉼표가 함께 있는 줄)이 있으면 실패다.
+ *   `invalidLines`에 모든 그런 줄의 `lineNo`를 주고 `rows`는 만들지 않는다. 제목 줄이 없으면 그 실패가 먼저다.
  * 값은 고치지 않는다(4자리 코드에 0을 채우지 않고, 모르는 등급도 그대로 둔다). `lineNo`는 남은 자료 줄의 순번이고 1부터다.
  */
 export function parseGradeRows(text: string): ParseResult<GradeTableRow> {

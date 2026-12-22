@@ -6,7 +6,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog';
 import DataTable, { type DataTableColumn } from '@/components/common/DataTable';
 import EmptyState from '@/components/common/EmptyState';
 import FormField, { TextInput } from '@/components/common/FormField';
-import { useChunkUpload } from '@/hooks/manager/stop-grade/useChunkUpload';
+import { type UploadOutcome, useChunkUpload } from '@/hooks/manager/stop-grade/useChunkUpload';
 import { useGradeTables, useRevalidateStopGrade } from '@/hooks/manager/stop-grade/useStopGrade';
 import { AdminStopGradeService } from '@/lib/api/admin/stop-grade';
 import { formatKstDateTime, isValidLocalDate, kstToday } from '@/lib/api/date-serializer';
@@ -83,8 +83,8 @@ export default function GradeTablePanel({ onNext }: { onNext: () => void }) {
     setActionError('');
   };
 
-  const finish = async (table: GradeTable, responses: GradeTableRowsResponse[] | null) => {
-    if (responses) {
+  const finish = async (table: GradeTable, { done }: UploadOutcome<GradeTableRowsResponse>) => {
+    if (done) {
       setSheet(null);
       setTarget(null);
       setMemo('');
