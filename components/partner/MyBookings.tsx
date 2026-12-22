@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { Search } from 'lucide-react';
 import ConfirmDialog from '@/components/common/ConfirmDialog';
@@ -29,6 +29,7 @@ import {
   type PartnerBookingListParams,
 } from '@/lib/api/partner-model';
 import { extractApiError, resultCodeOf } from '@/lib/api/result-codes';
+import { stopNumberLabel } from '@/lib/api/stop-model';
 import { PARTNER_HOME } from '@/lib/auth/access';
 import { canCancelBooking } from '@/lib/partner/booking-form';
 import { requestFailureMessage } from '@/lib/partner/request-failure';
@@ -48,7 +49,7 @@ export default function MyBookings() {
   const [cancelTarget, setCancelTarget] = useState<PartnerBooking | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ key: number; message: string } | null>(null);
   const filterId = useId();
   const filtered = !!(query.status || query.keyword);
 
@@ -57,7 +58,7 @@ export default function MyBookings() {
   if (query.page > lastPage) setQuery({ ...query, page: lastPage });
 
   const openCancel = (booking: PartnerBooking) => {
-    setNotice('');
+    setNotice(null);
     setCancelError('');
     setCancelTarget(booking);
   };
@@ -68,7 +69,7 @@ export default function MyBookings() {
       await PartnerService.cancel(booking.bookingId);
       setCancelTarget(null);
       setDetailId(null);
-      setNotice(`부킹 신청을 취소했습니다: ${booking.stopName}`);
+      setNotice((current) => ({ key: (current?.key ?? 0) + 1, message: `부킹 신청을 취소했습니다: ${booking.stopName}` }));
     } catch (e) {
       setCancelError(
         requestFailureMessage(resultCodeOf(e), extractApiError(e, ''), {
@@ -121,7 +122,7 @@ export default function MyBookings() {
           <button
             type="button"
             onClick={() => setDetailId(booking.bookingId)}
-            aria-label={`${booking.stopName} 부킹 자세히 보기`}
+            aria-label={`${bookingLabel(booking)} 부킹 자세히 보기`}
             className={`${rowActionButton} text-brand-gray-700 hover:bg-brand-gray-100`}
           >
             자세히
@@ -130,7 +131,7 @@ export default function MyBookings() {
             <button
               type="button"
               onClick={() => openCancel(booking)}
-              aria-label={`${booking.stopName} 부킹 신청 취소`}
+              aria-label={`${bookingLabel(booking)} 부킹 신청 취소`}
               className={`${rowActionButton} text-danger hover:bg-danger-soft`}
             >
               신청 취소
@@ -156,7 +157,7 @@ export default function MyBookings() {
           onReset={() => setQuery((current) => ({ ...INITIAL_QUERY, size: current.size }))}
         />
 
-        <SuccessMessage message={notice} />
+        {notice && <CancelNotice key={notice.key} message={notice.message} />}
 
         <QueryState error={error} hasData={data != null} fallback="부킹 목록을 불러오지 못했습니다." onRetry={() => void mutate()}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -238,6 +239,23 @@ export default function MyBookings() {
         onCancel={() => setCancelTarget(null)}
       />
     </>
+  );
+}
+
+/** 동작 버튼의 이름. 이름이 같은 정류장(길 건너편 등)을 구분하려고 정류장 번호를 붙인다. */
+const bookingLabel = (booking: PartnerBooking): string =>
+  `${booking.stopName} (${stopNumberLabel({ arsNo: booking.arsNo ?? null })})`;
+
+/** 취소 결과. 누른 "신청 취소"는 목록을 다시 읽으며 사라지므로 이 문구로 포커스를 옮긴다. */
+function CancelNotice({ message }: { message: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return (
+    <div ref={ref} tabIndex={-1} className="focus:outline-none">
+      <SuccessMessage message={message} />
+    </div>
   );
 }
 

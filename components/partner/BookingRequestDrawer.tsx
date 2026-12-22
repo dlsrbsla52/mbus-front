@@ -33,6 +33,9 @@ import type { SelectedStop, StopSelection } from '@/lib/partner/selection';
 
 type TextValues = Pick<BookingFormValues, 'advertiserName' | 'memo'>;
 
+/** 오류가 있으면 화면 순서로 먼저 나오는 칸에 포커스를 둔다. */
+const FIELD_ORDER: (keyof BookingFormValues)[] = ['startDate', 'advertiserName', 'memo'];
+
 /**
  * 고른 정류장을 한 번에 신청하는 드로어. 희망 시작일은 검색한 날짜를 그대로 쓰고 고치지 못한다.
  * 신청하면 정류장별 성공·실패 이유를 보여 주고, 처리 중(`R0014`)이라 실패한 곳은 같은 신청서로 다시 신청할 수 있다.
@@ -58,7 +61,8 @@ export default function BookingRequestDrawer({
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState<BookingResultRow[] | null>(null);
-  const bodyRef = useModeHeadingFocus(results === null ? 'form' : 'result');
+  // 결과를 새로 받을 때마다(다시 신청 포함) 결과 제목으로 포커스를 옮긴다. 다시 신청이 모두 성공하면 누른 버튼이 사라진다.
+  const bodyRef = useModeHeadingFocus(results);
   const stops = [...selection.values()];
 
   const change = (field: keyof TextValues, value: string) => {
@@ -72,6 +76,10 @@ export default function BookingRequestDrawer({
     const invalid = validateBookingForm(formValues, kstToday());
     setErrors(invalid);
     if (Object.keys(invalid).length > 0) {
+      if (results === null) {
+        const field = FIELD_ORDER.find((name) => invalid[name]);
+        if (field) document.getElementById(`${formId}-${field}`)?.focus();
+      }
       setResults(null);
       return;
     }
