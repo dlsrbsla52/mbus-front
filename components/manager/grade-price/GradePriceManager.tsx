@@ -96,7 +96,11 @@ export default function GradePriceManager() {
   };
 
   const columns: DataTableColumn<GradePrice>[] = [
-    { key: 'grade', header: '등급', cell: (price) => <span className="font-semibold text-brand-black">{price.grade}</span> },
+    {
+      key: 'grade',
+      header: <span className="whitespace-nowrap">등급</span>,
+      cell: (price) => <span className="font-semibold text-brand-black">{price.grade}</span>,
+    },
     {
       key: 'effectiveFrom',
       header: <span className="whitespace-nowrap">적용 시작일</span>,
