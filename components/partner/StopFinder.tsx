@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { Search } from 'lucide-react';
 import DataTable, { type DataTableColumn } from '@/components/common/DataTable';
 import EmptyState from '@/components/common/EmptyState';
@@ -13,6 +13,7 @@ import { QueryState, primaryButton, rowActionButton, secondaryButton } from '@/c
 import { usePartnerStops, useRevalidatePartner } from '@/hooks/partner/usePartner';
 import { formatKstDateTime, kstToday } from '@/lib/api/date-serializer';
 import { BOOKING_STATUS_LABEL, type PartnerStop, type PartnerStopListParams } from '@/lib/api/partner-model';
+import { stopOptionLabel } from '@/lib/api/stop-model';
 import { validateBookingForm } from '@/lib/partner/booking-form';
 import {
   MAX_BOOKING_STOPS,
@@ -22,6 +23,7 @@ import {
   toggleStop,
   type StopSelection,
 } from '@/lib/partner/selection';
+import { stopsOfDate } from '@/lib/partner/stop-list';
 import BookingRequestDrawer from './BookingRequestDrawer';
 import { PARTNER_PAGE_SIZES, StopStateBadge } from './shared';
 
@@ -34,12 +36,28 @@ type StopQuery = PartnerStopListParams & { page: number; size: number };
 export default function StopFinder() {
   const [today] = useState(kstToday);
   const [query, setQuery] = useState<StopQuery>({ startDate: today, page: 0, size: DEFAULT_PAGE_SIZE });
-  const { data, error, isLoading, isValidating, mutate } = usePartnerStops(query);
+  const { data: loaded, error, isValidating, mutate } = usePartnerStops(query);
+  const data = stopsOfDate(loaded, query.startDate);
   const revalidate = useRevalidatePartner();
   const [selection, setSelection] = useState<StopSelection>(new Map());
   const [requesting, setRequesting] = useState(false);
+  const summaryRef = useRef<HTMLParagraphElement>(null);
+  const focusSummaryOnClose = useRef(false);
   const filterId = useId();
   const filtered = !!query.keyword || query.startDate !== today;
+
+  // 모두 신청해 고른 정류장이 없어지면 "신청서 쓰기"가 꺼져 드로어가 포커스를 돌려줄 곳이 없다. 고른 정류장 수로 옮긴다.
+  // 드로어가 닫히며 포커스를 돌려준 뒤에 실행되도록 이펙트에서 옮긴다.
+  useEffect(() => {
+    if (requesting || !focusSummaryOnClose.current) return;
+    focusSummaryOnClose.current = false;
+    summaryRef.current?.focus();
+  }, [requesting]);
+
+  const closeRequest = () => {
+    focusSummaryOnClose.current = selection.size === 0;
+    setRequesting(false);
+  };
 
   const search = (startDate: string, keyword: string | undefined) => {
     setSelection((current) => selectionAfterDateChange(current, query.startDate, startDate));
@@ -58,7 +76,7 @@ export default function StopFinder() {
           checked={selection.has(stop.stopId)}
           disabled={!canSelectStop(selection, stop)}
           onChange={() => setSelection((current) => toggleStop(current, stop))}
-          aria-label={`${stop.stopName} 고르기`}
+          aria-label={`${stopOptionLabel({ stopId: stop.standardStopId, arsNo: stop.arsNo ?? null, name: stop.stopName })} 고르기`}
           className="h-4 w-4 accent-brand-black focus:outline-none focus:ring-2 focus:ring-brand-blue"
         />
       ),
@@ -111,7 +129,11 @@ export default function StopFinder() {
           count={selection.size}
           startDate={query.startDate}
           onRequest={() => setRequesting(true)}
-          onClear={() => setSelection(new Map())}
+          summaryRef={summaryRef}
+          onClear={() => {
+            setSelection(new Map());
+            summaryRef.current?.focus();
+          }}
         />
 
         <QueryState error={error} hasData={data != null} fallback="정류장 목록을 불러오지 못했습니다." onRetry={() => void mutate()}>
@@ -130,7 +152,7 @@ export default function StopFinder() {
             columns={columns}
             rows={data?.content ?? []}
             rowKey={(stop) => stop.stopId}
-            loading={!data && isLoading}
+            loading={!data && isValidating}
             empty={
               query.keyword ? (
                 <EmptyState
@@ -161,7 +183,7 @@ export default function StopFinder() {
         <BookingRequestDrawer
           selection={selection}
           startDate={query.startDate}
-          onClose={() => setRequesting(false)}
+          onClose={closeRequest}
           onBooked={(response) => {
             setSelection((current) => selectionAfterBooking(current, response));
             void revalidate();
@@ -197,7 +219,11 @@ function StopFilter({
     const startDate = String(form.get('startDate') ?? '');
     const invalid = validateBookingForm({ startDate, advertiserName: '', memo: '' }, kstToday()).startDate;
     setDateError(invalid);
-    if (invalid) return;
+    if (invalid) {
+      const field = event.currentTarget.elements.namedItem('startDate');
+      if (field instanceof HTMLElement) field.focus();
+      return;
+    }
     onSearch(startDate, String(form.get('keyword') ?? '').trim() || undefined);
   };
 
@@ -263,11 +289,14 @@ function StopFilter({
 function SelectionBar({
   count,
   startDate,
+  summaryRef,
   onRequest,
   onClear,
 }: {
   count: number;
   startDate: string;
+  /** 누른 버튼이 꺼지거나 사라졌을 때 포커스를 받는 고른 정류장 수. */
+  summaryRef: RefObject<HTMLParagraphElement | null>;
   onRequest: () => void;
   onClear: () => void;
 }) {
@@ -277,7 +306,12 @@ function SelectionBar({
       className="flex flex-col gap-2 rounded-lg border border-brand-gray-200 bg-white px-4 py-3"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <p className="mr-2 text-sm font-semibold text-brand-black" aria-live="polite">
+        <p
+          ref={summaryRef}
+          tabIndex={-1}
+          className="mr-2 text-sm font-semibold text-brand-black focus:outline-none"
+          aria-live="polite"
+        >
           고른 정류장 <span className="tabular-nums">{count}</span> / {MAX_BOOKING_STOPS}곳
         </p>
         <button type="button" disabled={count === 0} onClick={onRequest} className={primaryButton}>

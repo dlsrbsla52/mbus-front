@@ -28,10 +28,13 @@ import {
   type BookingFormValues,
   type BookingResultRow,
 } from '@/lib/partner/booking-form';
-import { bookingErrorMessage } from '@/lib/partner/messages';
+import { requestFailureMessage } from '@/lib/partner/request-failure';
 import type { SelectedStop, StopSelection } from '@/lib/partner/selection';
 
 type TextValues = Pick<BookingFormValues, 'advertiserName' | 'memo'>;
+
+/** 오류가 있으면 화면 순서로 먼저 나오는 칸에 포커스를 둔다. */
+const FIELD_ORDER: (keyof BookingFormValues)[] = ['startDate', 'advertiserName', 'memo'];
 
 /**
  * 고른 정류장을 한 번에 신청하는 드로어. 희망 시작일은 검색한 날짜를 그대로 쓰고 고치지 못한다.
@@ -58,7 +61,8 @@ export default function BookingRequestDrawer({
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState<BookingResultRow[] | null>(null);
-  const bodyRef = useModeHeadingFocus(results === null ? 'form' : 'result');
+  // 결과를 새로 받을 때마다(다시 신청 포함) 결과 제목으로 포커스를 옮긴다. 다시 신청이 모두 성공하면 누른 버튼이 사라진다.
+  const bodyRef = useModeHeadingFocus(results);
   const stops = [...selection.values()];
 
   const change = (field: keyof TextValues, value: string) => {
@@ -72,6 +76,10 @@ export default function BookingRequestDrawer({
     const invalid = validateBookingForm(formValues, kstToday());
     setErrors(invalid);
     if (Object.keys(invalid).length > 0) {
+      if (results === null) {
+        const field = FIELD_ORDER.find((name) => invalid[name]);
+        if (field) document.getElementById(`${formId}-${field}`)?.focus();
+      }
       setResults(null);
       return;
     }
@@ -82,11 +90,11 @@ export default function BookingRequestDrawer({
       setResults(bookingResultRows(selection, response));
       onBooked(response);
     } catch (e) {
-      const code = resultCodeOf(e);
       setServerError(
-        code
-          ? bookingErrorMessage(code, extractApiError(e, ''), '부킹을 신청하지 못했습니다.')
-          : '신청 결과를 확인하지 못했습니다. 내 부킹에서 신청됐는지 확인한 뒤 다시 신청하세요.',
+        requestFailureMessage(resultCodeOf(e), extractApiError(e, ''), {
+          fallback: '부킹을 신청하지 못했습니다.',
+          unknownResult: '신청 결과를 확인하지 못했습니다. 내 부킹에서 신청됐는지 확인한 뒤 다시 신청하세요.',
+        }),
       );
       onFailed();
     } finally {
