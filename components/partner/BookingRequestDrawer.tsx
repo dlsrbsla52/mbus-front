@@ -117,7 +117,7 @@ export default function BookingRequestDrawer({
       title="부킹 신청"
       description={
         results === null
-          ? `희망 시작일 ${startDate}부터 고른 정류장 ${selection.size}곳을 신청합니다. 신청하면 승인 대기 상태로 정류장이 잡힙니다.`
+          ? `희망 시작일 ${startDate}부터 고른 정류장 ${selection.size}곳을 신청합니다. 신청하면 가부킹 신청 상태로 정류장이 잡힙니다.`
           : `희망 시작일 ${startDate}로 신청한 결과입니다.`
       }
       footer={
@@ -229,7 +229,7 @@ function BookingResults({ rows, retryCount }: { rows: BookingResultRow[]; retryC
     <>
       <ModeHeading>신청 결과</ModeHeading>
       <SuccessMessage
-        message={successCount > 0 ? `${successCount}곳을 신청했습니다. 승인 대기 상태로 내 부킹에 나옵니다.` : ''}
+        message={successCount > 0 ? `${successCount}곳을 신청했습니다. 가부킹 신청 상태로 내 부킹에 나옵니다.` : ''}
       />
       {failureCount > 0 && (
         <Notice tone="danger">

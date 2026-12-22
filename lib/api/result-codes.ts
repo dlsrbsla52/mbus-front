@@ -90,6 +90,11 @@ export const RESULT_CODES = {
   STOP_NOT_BOOKABLE: 'R0015',
   STOP_ALREADY_BOOKED: 'R0016',
   BOOKING_NOT_FOUND: 'R0017',
+  // 승인·미리 확인·승인 정보 수정의 요청 전체를 거절한다(건별 결과가 아니다).
+  // 계약 대상이 없다(404), 사용 중지된 계약 대상이다(409), 회사가 다른 부킹이 섞였다(400).
+  CONTRACT_TARGET_NOT_FOUND: 'R0018',
+  CONTRACT_TARGET_INACTIVE: 'R0019',
+  BOOKING_AGENCY_MIXED: 'R0021',
 
   // 정류장 등급표.
   GRADE_TABLE_NOT_FOUND: 'S0023',

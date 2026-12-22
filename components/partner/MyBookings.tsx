@@ -10,7 +10,7 @@ import FormField, { Select, TextInput } from '@/components/common/FormField';
 import PageHeader from '@/components/common/PageHeader';
 import PageSizeSelect, { DEFAULT_PAGE_SIZE } from '@/components/common/PageSizeSelect';
 import Pagination from '@/components/common/Pagination';
-import { BookingStatusBadge } from '@/components/manager/partner-booking/shared';
+import { ApprovalSummary, BookingStatusBadge } from '@/components/manager/partner-booking/shared';
 import {
   QueryState,
   SuccessMessage,
@@ -20,7 +20,7 @@ import {
 } from '@/components/manager/sales/shared';
 import { usePartnerBookings, useRevalidatePartner } from '@/hooks/partner/usePartner';
 import { PartnerService } from '@/lib/api/partner';
-import { formatKstDateTime } from '@/lib/api/date-serializer';
+import { formatKstDateTime, kstToday } from '@/lib/api/date-serializer';
 import {
   BOOKING_STATUSES,
   BOOKING_STATUS_LABEL,
@@ -32,6 +32,7 @@ import { extractApiError, resultCodeOf } from '@/lib/api/result-codes';
 import { stopNumberLabel } from '@/lib/api/stop-model';
 import { PARTNER_HOME } from '@/lib/auth/access';
 import { canCancelBooking } from '@/lib/partner/booking-form';
+import { holdExpiryText } from '@/lib/partner/hold-expiry';
 import { requestFailureMessage } from '@/lib/partner/request-failure';
 import PartnerBookingDetailDrawer from './PartnerBookingDetailDrawer';
 import { PARTNER_PAGE_SIZES, StopNameCell } from './shared';
@@ -40,9 +41,13 @@ type BookingQuery = PartnerBookingListParams & { page: number; size: number };
 
 const INITIAL_QUERY: BookingQuery = { page: 0, size: DEFAULT_PAGE_SIZE };
 
-/** 우리 회사 부킹: 상태로 거르고 정류장으로 찾는다. 만료 일시와 처리 사유를 보여 주고, 승인 대기는 신청을 취소할 수 있다. */
+/**
+ * 우리 회사 부킹: 상태로 거르고 정류장으로 찾는다. 만료 일시(없으면 만료 없음)와 처리 사유, 가부킹 완료면 기간과 계약 대상
+ * 이름을 보여 주고, 가부킹 신청은 신청을 취소할 수 있다.
+ */
 export default function MyBookings() {
   const [query, setQuery] = useState(INITIAL_QUERY);
+  const [today] = useState(() => kstToday());
   const { data, error, isLoading, isValidating, mutate } = usePartnerBookings(query);
   const revalidate = useRevalidatePartner();
   const [detailId, setDetailId] = useState<string | null>(null);
@@ -87,7 +92,12 @@ export default function MyBookings() {
     { key: 'stop', header: '정류장', cell: (booking) => <StopNameCell stopName={booking.stopName} arsNo={booking.arsNo} /> },
     { key: 'status', header: '상태', cell: (booking) => <BookingStatusBadge status={booking.status} /> },
     { key: 'desiredStartDate', header: '희망 시작일', cell: (booking) => <DateText value={booking.desiredStartDate} /> },
-    { key: 'holdExpiresAt', header: '만료 일시', cell: (booking) => <DateText value={formatKstDateTime(booking.holdExpiresAt)} /> },
+    {
+      key: 'approval',
+      header: '기간·계약 대상',
+      cell: (booking) => <ApprovalSummary approval={booking.approval} status={booking.status} today={today} />,
+    },
+    { key: 'holdExpiresAt', header: '만료 일시', cell: (booking) => <DateText value={holdExpiryText(booking)} /> },
     {
       key: 'requester',
       header: '신청',
@@ -146,7 +156,7 @@ export default function MyBookings() {
     <>
       <PageHeader
         title="내 부킹"
-        description="우리 회사가 신청한 부킹입니다. 동료가 신청한 부킹도 함께 나옵니다. 승인 대기인 부킹만 신청을 취소할 수 있습니다."
+        description="우리 회사가 신청한 부킹입니다. 동료가 신청한 부킹도 함께 나옵니다. 가부킹 신청인 부킹만 신청을 취소할 수 있습니다."
       />
 
       <div className="flex flex-col gap-4">

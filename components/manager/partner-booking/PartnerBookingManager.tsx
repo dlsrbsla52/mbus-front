@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import DataTable, { type DataTableColumn } from '@/components/common/DataTable';
 import EmptyState from '@/components/common/EmptyState';
@@ -9,10 +9,14 @@ import PageHeader from '@/components/common/PageHeader';
 import PageSizeSelect, { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/components/common/PageSizeSelect';
 import Pagination from '@/components/common/Pagination';
 import StopNumber from '@/components/common/StopNumber';
-import { usePartnerBookings, useRevalidatePartnerBookings } from '@/hooks/manager/partner-booking/usePartnerBookings';
+import {
+  useBookingSetting,
+  usePartnerBookings,
+  useRevalidatePartnerBookings,
+} from '@/hooks/manager/partner-booking/usePartnerBookings';
 import { useSalesAgencies } from '@/hooks/manager/sales/useSalesPolicy';
 import { AdminPartnerBookingService } from '@/lib/api/admin/partner-booking';
-import { formatKstDateTime } from '@/lib/api/date-serializer';
+import { formatKstDateTime, kstToday } from '@/lib/api/date-serializer';
 import {
   BOOKING_STATUSES,
   BOOKING_STATUS_LABEL,
@@ -27,6 +31,7 @@ import {
   BOOKING_ADMIN_ACTION_LABEL,
   actionBlockedReason,
   addGroupToSelection,
+  approvalUpdateBlockedReason,
   availableActions,
   failedBookings,
   toggleBooking,
@@ -34,6 +39,9 @@ import {
   type BookingSelection,
   type FailedBooking,
 } from '@/lib/partner-booking/actions';
+import type { ApprovalMode } from '@/lib/partner-booking/approval';
+import { holdDaysText } from '@/lib/partner-booking/setting';
+import { holdExpiryText } from '@/lib/partner/hold-expiry';
 import {
   FormError,
   QueryError,
@@ -46,9 +54,11 @@ import {
   secondaryButton,
 } from '../sales/shared';
 import { Notice } from '../sales/version/VersionCompare';
+import ApprovalDrawer, { APPROVAL_MODE_LABEL, type ApprovalDone } from './ApprovalDrawer';
 import BookingDetailDrawer from './BookingDetailDrawer';
-import BookingProcessDrawer from './BookingProcessDrawer';
-import { BookingStatusBadge, ZoneJudgementView } from './shared';
+import BookingProcessDrawer, { type ProcessAction } from './BookingProcessDrawer';
+import HoldSettingDrawer from './HoldSettingDrawer';
+import { ApprovalSummary, BookingStatusBadge, ZoneJudgementView, approvalPeriodText } from './shared';
 
 type BookingQuery = AdminPartnerBookingListParams & { page: number; size: number };
 
@@ -57,36 +67,66 @@ const INITIAL_QUERY: BookingQuery = { status: 'PENDING', page: 0, size: DEFAULT_
 const MAX_PAGE_SIZE = 100;
 const SIZE_OPTIONS = PAGE_SIZE_OPTIONS.filter((size) => size <= MAX_PAGE_SIZE);
 
-const ACTIONS = Object.keys(BOOKING_ADMIN_ACTION_LABEL) as BookingAdminAction[];
-const ACTION_BUTTON: Record<BookingAdminAction, string> = {
+/** 고른 부킹에 하는 동작. 승인 정보 수정은 상세에서도 연다. */
+type SelectionAction = BookingAdminAction | 'UPDATE_APPROVAL';
+
+const SELECTION_ACTIONS: SelectionAction[] = ['APPROVE', 'UPDATE_APPROVAL', 'REJECT', 'CANCEL_APPROVAL', 'EXTEND'];
+const SELECTION_ACTION_LABEL: Record<SelectionAction, string> = {
+  ...BOOKING_ADMIN_ACTION_LABEL,
+  UPDATE_APPROVAL: APPROVAL_MODE_LABEL.UPDATE,
+};
+const ACTION_BUTTON: Record<SelectionAction, string> = {
   APPROVE: primaryButton,
+  UPDATE_APPROVAL: secondaryButton,
   REJECT: dangerButton,
   CANCEL_APPROVAL: dangerButton,
   EXTEND: secondaryButton,
 };
 
-/** 처리하는 동작과 대상. 드로어를 연 뒤에 묶음 조회가 끝나도 대상이 바뀌지 않게 연 때의 선택을 둔다. */
-interface Processing {
-  action: BookingAdminAction;
-  bookings: BookingSelection;
-}
+const selectionBlockedReason = (action: SelectionAction, bookings: AdminPartnerBooking[]) =>
+  action === 'UPDATE_APPROVAL' ? approvalUpdateBlockedReason(bookings) : actionBlockedReason(action, bookings);
 
-interface ProcessResult extends Processing {
-  successCount: number;
+/** 처리를 연 곳. 상세에서 열었으면 결과를 상세 드로어 안에 보인다(목록으로 포커스를 빼앗지 않는다). */
+type Origin = 'list' | 'detail';
+
+/**
+ * 처리하는 동작과 대상. 드로어를 연 뒤에 묶음 조회가 끝나도 대상이 바뀌지 않게 연 때의 부킹을 둔다.
+ * 승인과 승인 정보 수정은 `ApprovalDrawer`, 나머지는 `BookingProcessDrawer`(건별 결과)가 한다.
+ */
+type Processing =
+  | { kind: 'process'; action: ProcessAction; bookings: BookingSelection; origin: Origin }
+  | { kind: 'approval'; mode: ApprovalMode; bookings: AdminPartnerBooking[]; origin: Origin };
+
+interface ProcessResult {
+  label: string;
+  bookings: BookingSelection;
+  successMessage: string;
   failed: FailedBooking[];
 }
 
+const toSelection = (bookings: readonly AdminPartnerBooking[]): BookingSelection =>
+  new Map(bookings.map((booking) => [booking.bookingId, booking]));
+
+const withoutBookings = (selection: BookingSelection, bookingIds: readonly string[]): BookingSelection => {
+  const next = new Map(selection);
+  for (const bookingId of bookingIds) next.delete(bookingId);
+  return next;
+};
+
 /**
- * 최고 관리자의 부킹 관리: 상태·파트너·신청일·정류장으로 거르고, 여러 건이나 같은 묶음을 골라 승인·반려·확정 취소·기한
- * 연장한다. 고른 부킹은 페이지와 조건을 바꿔도 남고, 무엇을 할 수 있는지는 `lib/partner-booking/actions.ts` 가 정한다.
+ * 최고 관리자의 부킹 관리: 상태·파트너·신청일·정류장·종료일 지남으로 거르고, 여러 건이나 같은 묶음·같은 승인 그룹을 골라
+ * 승인·승인 정보 수정·반려·가부킹 취소·기한 변경을 한다. 고른 부킹은 페이지와 조건을 바꿔도 남고, 무엇을 할 수 있는지는
+ * `lib/partner-booking/actions.ts` 가 정한다. 맨 위에서 기본 유지 기간을 바꾼다.
  */
 export default function PartnerBookingManager() {
   const [query, setQuery] = useState(INITIAL_QUERY);
   const { data, error, isLoading, isValidating, mutate } = usePartnerBookings(query);
   const revalidate = useRevalidatePartnerBookings();
+  const [today] = useState(() => kstToday());
   const [selection, setSelection] = useState<BookingSelection>(new Map());
   const [processing, setProcessing] = useState<Processing | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [detailResult, setDetailResult] = useState<ProcessResult | null>(null);
   const [groupLoading, setGroupLoading] = useState(false);
   const [groupError, setGroupError] = useState('');
   const [result, setResult] = useState<ProcessResult | null>(null);
@@ -98,33 +138,70 @@ export default function PartnerBookingManager() {
 
   const selected = [...selection.values()];
   const filtered =
-    query.status !== INITIAL_QUERY.status || !!(query.agencyId || query.keyword || query.createdFrom || query.createdTo);
+    query.status !== INITIAL_QUERY.status ||
+    !!(query.agencyId || query.keyword || query.createdFrom || query.createdTo || query.endedOnly);
 
-  const startProcessing = (action: BookingAdminAction) => {
-    setResult(null);
+  const open = (next: Processing) => {
+    if (next.origin === 'list') setResult(null);
+    else setDetailResult(null);
     setGroupError('');
-    setProcessing({ action, bookings: selection });
+    setProcessing(next);
   };
 
-  const onProcessed = (target: Processing, response: BookingProcessResponse) => {
-    setResult({
-      ...target,
-      successCount: response.successCount,
+  const startAction = (action: SelectionAction) => {
+    if (action === 'APPROVE' || action === 'UPDATE_APPROVAL') {
+      open({ kind: 'approval', mode: action === 'APPROVE' ? 'APPROVE' : 'UPDATE', bookings: selected, origin: 'list' });
+    } else {
+      open({ kind: 'process', action, bookings: selection, origin: 'list' });
+    }
+  };
+
+  const showResult = (origin: Origin, next: ProcessResult) => {
+    if (origin === 'list') setResult(next);
+    else setDetailResult(next);
+  };
+
+  const onProcessed = (target: Extract<Processing, { kind: 'process' }>, response: BookingProcessResponse) => {
+    const label = BOOKING_ADMIN_ACTION_LABEL[target.action];
+    showResult(target.origin, {
+      label,
+      bookings: target.bookings,
+      successMessage: response.successCount > 0 ? `${label}: ${response.successCount}건을 처리했습니다.` : '',
       failed: failedBookings([...target.bookings.values()], response),
     });
     setProcessing(null);
-    setSelection(new Map());
+    if (target.origin === 'list') setSelection(new Map());
     void revalidate();
   };
 
-  const selectGroup = async ({ bookingGroupId, status }: AdminPartnerBooking) => {
+  const onApproved = (origin: Origin, done: ApprovalDone) => {
+    const period = approvalPeriodText(done.values);
+    showResult(origin, {
+      label: APPROVAL_MODE_LABEL[done.mode],
+      bookings: toSelection(done.bookings),
+      successMessage:
+        done.mode === 'APPROVE'
+          ? `가부킹 ${done.bookings.length}건을 승인했습니다. 계약 기간 ${period}, 계약 대상 ${done.targetName}`
+          : `가부킹 ${done.bookings.length}건의 승인 정보를 바꿨습니다. 계약 기간 ${period}, 계약 대상 ${done.targetName}`,
+      failed: [],
+    });
+    setProcessing(null);
+    setSelection((current) => withoutBookings(current, done.bookings.map((booking) => booking.bookingId)));
+    void revalidate();
+  };
+
+  const selectGroup = async (
+    params: Pick<AdminPartnerBookingListParams, 'bookingGroupId' | 'approvalGroupId' | 'status'>,
+    status: BookingStatus,
+    what: string,
+  ) => {
     setGroupError('');
     setGroupLoading(true);
     try {
-      const group = await AdminPartnerBookingService.list({ bookingGroupId, size: MAX_PAGE_SIZE });
+      const group = await AdminPartnerBookingService.list({ ...params, size: MAX_PAGE_SIZE });
       setSelection((current) => addGroupToSelection(current, group.content, status));
     } catch (e) {
-      setGroupError(errorText(e, '같은 묶음을 불러오지 못했습니다.'));
+      setGroupError(errorText(e, `${what}을 불러오지 못했습니다.`));
     } finally {
       setGroupLoading(false);
     }
@@ -171,7 +248,7 @@ export default function PartnerBookingManager() {
     { key: 'status', header: '상태', cell: (booking) => <BookingStatusBadge status={booking.status} /> },
     {
       key: 'zone',
-      header: '구역 판정',
+      header: <span className="whitespace-nowrap">구역 판정</span>,
       cell: (booking) => <ZoneJudgementView booking={booking} />,
     },
     {
@@ -191,7 +268,16 @@ export default function PartnerBookingManager() {
       cell: (booking) => <span className="line-clamp-2 min-w-20 break-words">{booking.advertiserName ?? '—'}</span>,
     },
     { key: 'desiredStartDate', header: '희망 시작일', cell: (booking) => <DateText value={booking.desiredStartDate} /> },
-    { key: 'holdExpiresAt', header: '만료 일시', cell: (booking) => <DateText value={formatKstDateTime(booking.holdExpiresAt)} /> },
+    {
+      key: 'approval',
+      header: '기간·계약 대상',
+      cell: (booking) => <ApprovalSummary approval={booking.approval} status={booking.status} today={today} />,
+    },
+    {
+      key: 'holdExpiresAt',
+      header: <span className="whitespace-nowrap">만료 일시</span>,
+      cell: (booking) => <DateText value={holdExpiryText(booking)} />,
+    },
     {
       key: 'actions',
       header: '동작',
@@ -202,12 +288,26 @@ export default function PartnerBookingManager() {
           {availableActions(booking.status).length > 0 && (
             <button
               type="button"
-              onClick={() => void selectGroup(booking)}
+              onClick={() => void selectGroup({ bookingGroupId: booking.bookingGroupId }, booking.status, '같은 묶음')}
               disabled={groupLoading}
               aria-label={`${booking.stopName} 부킹과 같은 묶음 고르기`}
               className={`${rowActionButton} text-brand-blue hover:bg-brand-blue-soft`}
             >
               묶음 고르기
+            </button>
+          )}
+          {booking.status === 'APPROVED' && booking.approval && (
+            <button
+              type="button"
+              onClick={() =>
+                booking.approval &&
+                void selectGroup({ approvalGroupId: booking.approval.groupId, status: 'APPROVED' }, 'APPROVED', '같은 그룹')
+              }
+              disabled={groupLoading}
+              aria-label={`${booking.stopName} 부킹과 같은 승인 그룹 고르기`}
+              className={`${rowActionButton} text-brand-blue hover:bg-brand-blue-soft`}
+            >
+              같은 그룹 고르기
             </button>
           )}
           <button
@@ -227,10 +327,11 @@ export default function PartnerBookingManager() {
     <>
       <PageHeader
         title="부킹 관리"
-        description="파트너가 신청한 부킹을 승인하거나 반려하고, 확정된 부킹의 취소와 기한 연장을 처리합니다."
+        description="파트너의 가부킹 신청을 기간·계약 대상과 함께 승인하거나 반려하고, 가부킹 완료의 승인 정보 수정·가부킹 취소와 기한 변경을 처리합니다."
       />
 
       <div className="flex flex-col gap-4">
+        <HoldSettingBar />
         <BookingFilter
           id={filterId}
           filtered={filtered}
@@ -241,7 +342,7 @@ export default function PartnerBookingManager() {
         {result && <ProcessResultMessage result={result} />}
         <FormError message={groupError} />
 
-        <SelectionBar selected={selected} onAction={startProcessing} onClear={() => setSelection(new Map())} />
+        <SelectionBar selected={selected} onAction={startAction} onClear={() => setSelection(new Map())} />
 
         <QueryState error={error} hasData={data != null} fallback="부킹 목록을 불러오지 못했습니다." onRetry={() => void mutate()}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -272,7 +373,7 @@ export default function PartnerBookingManager() {
                   }
                 />
               ) : (
-                <EmptyState title="승인을 기다리는 부킹이 없습니다." description="다른 상태의 부킹은 상태를 바꿔 찾아보세요." />
+                <EmptyState title="가부킹 신청이 없습니다." description="다른 상태의 부킹은 상태를 바꿔 찾아보세요." />
               )
             }
           />
@@ -286,7 +387,22 @@ export default function PartnerBookingManager() {
         </QueryState>
       </div>
 
-      {processing && (
+      {detailId && (
+        <BookingDetailDrawer
+          bookingId={detailId}
+          notice={detailResult && <ProcessResultMessage result={detailResult} />}
+          onClose={() => {
+            setDetailId(null);
+            setDetailResult(null);
+          }}
+          onEditApproval={(group) => open({ kind: 'approval', mode: 'UPDATE', bookings: group, origin: 'detail' })}
+          onChangeHold={(booking) =>
+            open({ kind: 'process', action: 'EXTEND', bookings: toSelection([booking]), origin: 'detail' })
+          }
+        />
+      )}
+      {/* 상세에서 열면 상세 드로어 위에 겹친다(나중에 열린 것이 위다). */}
+      {processing?.kind === 'process' && (
         <BookingProcessDrawer
           action={processing.action}
           bookings={[...processing.bookings.values()]}
@@ -295,7 +411,16 @@ export default function PartnerBookingManager() {
           onFailed={() => void revalidate()}
         />
       )}
-      {detailId && <BookingDetailDrawer bookingId={detailId} onClose={() => setDetailId(null)} />}
+      {processing?.kind === 'approval' && (
+        <ApprovalDrawer
+          mode={processing.mode}
+          bookings={processing.bookings}
+          onClose={() => setProcessing(null)}
+          onDone={(done) => onApproved(processing.origin, done)}
+          onRemove={(bookingIds) => setSelection((current) => withoutBookings(current, bookingIds))}
+          onFailed={() => void revalidate()}
+        />
+      )}
     </>
   );
 }
@@ -304,9 +429,12 @@ function DateText({ value }: { value: string }) {
   return <span className="whitespace-nowrap text-xs tabular-nums text-brand-gray-700">{value}</span>;
 }
 
-type BookingConditions = Omit<AdminPartnerBookingListParams, 'page' | 'size' | 'bookingGroupId'>;
+type BookingConditions = Omit<AdminPartnerBookingListParams, 'page' | 'size' | 'bookingGroupId' | 'approvalGroupId'>;
 
-/** 검색 조건. 상태와 파트너는 고르면 바로, 신청일과 검색어는 "검색"을 누르면 함께 적용한다. */
+/**
+ * 검색 조건. 상태·파트너·종료일 지남은 고르면 바로, 신청일과 검색어는 "검색"을 누르면 함께 적용한다.
+ * 종료일 지남은 가부킹 완료만 해당해 켜면 상태를 가부킹 완료로 바꾼다.
+ */
 function BookingFilter({
   id,
   filtered,
@@ -338,7 +466,15 @@ function BookingFilter({
       keyword: text('keyword'),
       createdFrom,
       createdTo,
+      endedOnly: form.get('endedOnly') === 'on' || undefined,
     });
+  };
+
+  const onEndedOnlyChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const form = event.target.form;
+    const status = form?.elements.namedItem('status');
+    if (event.target.checked && status instanceof HTMLSelectElement) status.value = 'APPROVED';
+    form?.requestSubmit();
   };
 
   return (
@@ -404,6 +540,15 @@ function BookingFilter({
             <TextInput id={`${id}-keyword`} name="keyword" type="search" maxLength={100} placeholder="정류장 이름·번호" />
           </FormField>
         </div>
+        <label className="flex items-center gap-2 self-end py-2 text-sm text-brand-black">
+          <input
+            type="checkbox"
+            name="endedOnly"
+            onChange={onEndedOnlyChange}
+            className="h-4 w-4 accent-brand-black focus:outline-none focus:ring-2 focus:ring-brand-blue"
+          />
+          <span className="whitespace-nowrap">종료일 지남만</span>
+        </label>
         <div className="flex flex-wrap items-center gap-3 self-end">
           <button type="submit" className={`inline-flex items-center gap-1 ${secondaryButton}`}>
             <Search className="h-4 w-4" aria-hidden="true" />
@@ -423,18 +568,21 @@ function BookingFilter({
   );
 }
 
-/** 고른 건수와 네 동작. 할 수 없는 동작은 끄고 이유를 아래에 보여 준다. */
+/**
+ * 고른 건수와 다섯 동작. 할 수 없는 동작은 끄고 이유를 아래에 보여 준다. 회사가 섞이면 승인과 승인 정보 수정만 꺼진다
+ * (반려·가부킹 취소·기한 변경은 회사가 섞여도 된다).
+ */
 function SelectionBar({
   selected,
   onAction,
   onClear,
 }: {
   selected: AdminPartnerBooking[];
-  onAction: (action: BookingAdminAction) => void;
+  onAction: (action: SelectionAction) => void;
   onClear: () => void;
 }) {
   const reasonsId = useId();
-  const blocked = ACTIONS.map((action) => ({ action, reason: actionBlockedReason(action, selected) }));
+  const blocked = SELECTION_ACTIONS.map((action) => ({ action, reason: selectionBlockedReason(action, selected) }));
   const reasons = [...new Set(blocked.flatMap(({ reason }) => reason ?? []))];
 
   return (
@@ -455,7 +603,7 @@ function SelectionBar({
             onClick={() => onAction(action)}
             className={ACTION_BUTTON[action]}
           >
-            {BOOKING_ADMIN_ACTION_LABEL[action]}
+            {SELECTION_ACTION_LABEL[action]}
           </button>
         ))}
         {selected.length > 0 && (
@@ -476,9 +624,9 @@ function SelectionBar({
 }
 
 /** 처리 결과. 드로어가 닫히면 누른 버튼이 꺼져 포커스를 돌려받지 못하므로 결과로 포커스를 옮긴다. */
-function ProcessResultMessage({ result }: { result: ProcessResult }) {
+function ProcessResultMessage({ result }: { result: ProcessResult }): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
-  const label = BOOKING_ADMIN_ACTION_LABEL[result.action];
+  const { label } = result;
 
   useEffect(() => {
     ref.current?.focus();
@@ -486,7 +634,7 @@ function ProcessResultMessage({ result }: { result: ProcessResult }) {
 
   return (
     <div ref={ref} tabIndex={-1} className="flex flex-col gap-2 focus:outline-none">
-      <SuccessMessage message={result.successCount > 0 ? `${label}: ${result.successCount}건을 처리했습니다.` : ''} />
+      <SuccessMessage message={result.successMessage} />
       {result.failed.length > 0 && (
         <Notice tone="danger">
           <p className="font-semibold">
@@ -506,5 +654,54 @@ function ProcessResultMessage({ result }: { result: ProcessResult }) {
         </Notice>
       )}
     </div>
+  );
+}
+
+/** 기본 유지 기간과 바꾸기. 바꿔도 이미 있는 부킹은 그대로다. */
+function HoldSettingBar() {
+  const { data, error, mutate } = useBookingSetting();
+  const revalidate = useRevalidatePartnerBookings();
+  const [editing, setEditing] = useState(false);
+  const [notice, setNotice] = useState('');
+
+  return (
+    <section
+      aria-label="기본 유지 기간"
+      className="flex flex-col gap-2 rounded-lg border border-brand-gray-200 bg-white px-4 py-3"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm text-brand-black">
+          <span className="font-semibold">기본 유지 기간</span>{' '}
+          <span className="tabular-nums">{data ? holdDaysText(data) : error ? '—' : '불러오는 중…'}</span>
+          <span className="ml-2 text-xs text-brand-gray-500">
+            새로 신청하거나 승인한 부킹의 만료 일시를 정합니다. 바꿔도 이미 있는 부킹은 그대로입니다.
+          </span>
+        </p>
+        <button
+          type="button"
+          disabled={!data}
+          onClick={() => {
+            setNotice('');
+            setEditing(true);
+          }}
+          className={secondaryButton}
+        >
+          기본 유지 기간 변경
+        </button>
+      </div>
+      {error && <QueryError error={error} fallback="기본 유지 기간을 불러오지 못했습니다." onRetry={() => void mutate()} />}
+      <SuccessMessage message={notice} />
+      {editing && data && (
+        <HoldSettingDrawer
+          setting={data}
+          onClose={() => setEditing(false)}
+          onSaved={async (saved) => {
+            setEditing(false);
+            setNotice(`기본 유지 기간을 바꿨습니다: ${holdDaysText(saved)}`);
+            await revalidate({ type: 'SETTING' });
+          }}
+        />
+      )}
+    </section>
   );
 }

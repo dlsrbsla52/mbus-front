@@ -4,32 +4,54 @@ import { bookingErrorMessage } from '../partner/messages';
 export const MAX_PROCESS_BOOKINGS = 100;
 export const BOOKING_REASON_MAX_LENGTH = 500;
 
+/**
+ * 목록에서 고른 부킹에 하는 동작. `CANCEL_APPROVAL`은 가부킹 취소, `EXTEND`는 기한 변경이다(값은 화면과 맞추려고 그대로 둔다).
+ * 가부킹 완료의 기간·계약 대상 고치기(승인 정보 수정)는 부킹 상세에서 열고, 할 수 있는지는 `approvalUpdateBlockedReason`이 정한다.
+ */
 export type BookingAdminAction = 'APPROVE' | 'REJECT' | 'CANCEL_APPROVAL' | 'EXTEND';
 
 export const BOOKING_ADMIN_ACTION_LABEL: Record<BookingAdminAction, string> = {
   APPROVE: '승인',
   REJECT: '반려',
-  CANCEL_APPROVAL: '확정 취소',
-  EXTEND: '기한 연장',
+  CANCEL_APPROVAL: '가부킹 취소',
+  EXTEND: '기한 변경',
 };
 
 /** 고른 부킹. 키는 `bookingId`. 페이지를 넘겨도 남도록 값을 함께 둔다. */
 export type BookingSelection = ReadonlyMap<string, AdminPartnerBooking>;
 
 const ACTIONS_BY_STATUS: Partial<Record<BookingStatus, readonly BookingAdminAction[]>> = {
-  PENDING: ['APPROVE', 'REJECT'],
+  PENDING: ['APPROVE', 'REJECT', 'EXTEND'],
   APPROVED: ['CANCEL_APPROVAL', 'EXTEND'],
 };
 
 /** 상태가 맞지 않을 때의 안내. 같은 상태를 받는 두 동작은 문구가 같아 화면에서 한 번만 보인다. */
 const STATUS_RULE: Record<BookingAdminAction, string> = {
-  APPROVE: '승인과 반려는 승인 대기 상태에서만 할 수 있습니다.',
-  REJECT: '승인과 반려는 승인 대기 상태에서만 할 수 있습니다.',
-  CANCEL_APPROVAL: '확정 취소와 기한 연장은 부킹 확정 상태에서만 할 수 있습니다.',
-  EXTEND: '확정 취소와 기한 연장은 부킹 확정 상태에서만 할 수 있습니다.',
+  APPROVE: '승인과 반려는 가부킹 신청 상태에서만 할 수 있습니다.',
+  REJECT: '승인과 반려는 가부킹 신청 상태에서만 할 수 있습니다.',
+  CANCEL_APPROVAL: '가부킹 취소와 승인 정보 수정은 가부킹 완료 상태에서만 할 수 있습니다.',
+  EXTEND: '기한 변경은 가부킹 신청이나 가부킹 완료 상태에서만 할 수 있습니다.',
 };
 
-/** 한 건에 할 수 있는 동작. `PENDING`은 승인·반려, `APPROVED`는 확정 취소·연장, 나머지와 모르는 상태는 `[]`. 순서는 적은 그대로다. */
+/** 승인과 승인 정보 수정은 같은 회사의 부킹끼리만 한 그룹으로 묶는다. */
+const AGENCY_MIXED_REASON = '같은 회사 부킹끼리만 함께 승인할 수 있습니다.';
+const APPROVAL_UPDATE_AGENCY_MIXED_REASON = '같은 회사 부킹끼리만 함께 승인 정보를 수정할 수 있습니다.';
+/** 가부킹 취소와 같은 상태를 받아 문구를 같게 둔다(화면에서 한 번만 보인다). */
+const APPROVAL_UPDATE_STATUS_RULE = STATUS_RULE.CANCEL_APPROVAL;
+
+const countReason = (bookings: readonly unknown[]): string | null => {
+  if (bookings.length === 0) return '처리할 부킹을 고르세요.';
+  if (bookings.length > MAX_PROCESS_BOOKINGS) return `한 번에 ${MAX_PROCESS_BOOKINGS}건까지 처리할 수 있습니다.`;
+  return null;
+};
+
+const hasMixedAgencies = (bookings: readonly Pick<AdminPartnerBooking, 'agencyId'>[]): boolean =>
+  bookings.some((booking) => booking.agencyId !== bookings[0].agencyId);
+
+/**
+ * 한 건에 할 수 있는 동작. `PENDING`은 승인·반려·기한 변경, `APPROVED`는 가부킹 취소·기한 변경,
+ * 나머지와 모르는 상태는 `[]`. 순서는 적은 그대로다.
+ */
 export function availableActions(status: BookingStatus): BookingAdminAction[] {
   return [...(ACTIONS_BY_STATUS[status] ?? [])];
 }
@@ -37,11 +59,25 @@ export function availableActions(status: BookingStatus): BookingAdminAction[] {
 /**
  * 고른 부킹에 이 동작을 할 수 없는 이유. 할 수 있으면 `null`.
  * 하나도 안 골랐거나, 100건을 넘거나(100건은 된다), 동작에 맞지 않는 상태가 한 건이라도 섞였으면 이유를 준다.
+ * 승인은 회사(`agencyId`)가 둘 이상 섞여도 이유를 준다(같은 회사 부킹끼리만 함께 승인한다). 반려·가부킹 취소·기한 변경은 회사가 섞여도 된다.
  */
 export function actionBlockedReason(action: BookingAdminAction, bookings: readonly AdminPartnerBooking[]): string | null {
-  if (bookings.length === 0) return '처리할 부킹을 고르세요.';
-  if (bookings.length > MAX_PROCESS_BOOKINGS) return `한 번에 ${MAX_PROCESS_BOOKINGS}건까지 처리할 수 있습니다.`;
-  return bookings.every((booking) => availableActions(booking.status).includes(action)) ? null : STATUS_RULE[action];
+  const count = countReason(bookings);
+  if (count) return count;
+  if (!bookings.every((booking) => availableActions(booking.status).includes(action))) return STATUS_RULE[action];
+  return action === 'APPROVE' && hasMixedAgencies(bookings) ? AGENCY_MIXED_REASON : null;
+}
+
+/**
+ * 고른 가부킹 완료의 기간과 계약 대상을 고칠 수 없는 이유. 할 수 있으면 `null`.
+ * 하나도 안 골랐거나, 100건을 넘거나(100건은 된다), `APPROVED`가 아닌 부킹이 한 건이라도 섞였거나, 회사가 둘 이상 섞였으면 이유를 준다.
+ * 같은 승인 그룹일 필요는 없다.
+ */
+export function approvalUpdateBlockedReason(bookings: readonly AdminPartnerBooking[]): string | null {
+  const count = countReason(bookings);
+  if (count) return count;
+  if (!bookings.every((booking) => booking.status === 'APPROVED')) return APPROVAL_UPDATE_STATUS_RULE;
+  return hasMixedAgencies(bookings) ? APPROVAL_UPDATE_AGENCY_MIXED_REASON : null;
 }
 
 /** 고른 것이면 빼고, 아니면 더한다. */
@@ -64,7 +100,7 @@ export function addGroupToSelection(
   return next;
 }
 
-/** 사유 오류. 문제가 없으면 `null`. 반려와 확정 취소는 공백을 뺀 1~500자, 승인은 비워도 되고 500자까지, 연장은 항상 `null`. */
+/** 사유 오류. 문제가 없으면 `null`. 반려와 가부킹 취소는 공백을 뺀 1~500자, 승인은 비워도 되고 500자까지, 기한 변경은 항상 `null`. */
 export function validateReason(action: BookingAdminAction, reason: string): string | null {
   if (action === 'EXTEND') return null;
   const length = reason.trim().length;

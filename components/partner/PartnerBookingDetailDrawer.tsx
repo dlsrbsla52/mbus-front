@@ -2,7 +2,7 @@
 
 import Drawer from '@/components/common/Drawer';
 import SkeletonBlock from '@/components/common/Skeleton';
-import { BookingStatusBadge } from '@/components/manager/partner-booking/shared';
+import { BookingStatusBadge, approvalPeriodText } from '@/components/manager/partner-booking/shared';
 import { InfoItem, QueryState, dangerButton, secondaryButton } from '@/components/manager/sales/shared';
 import { usePartnerBooking } from '@/hooks/partner/usePartner';
 import { formatKstDateTime } from '@/lib/api/date-serializer';
@@ -14,8 +14,9 @@ import {
 } from '@/lib/api/partner-model';
 import { stopNumberLabel } from '@/lib/api/stop-model';
 import { canCancelBooking } from '@/lib/partner/booking-form';
+import { NO_EXPIRY_LABEL, holdExpiryText } from '@/lib/partner/hold-expiry';
 
-/** 우리 회사 부킹 하나와 이력(무슨 일이 언제 있었는지와 사유). 승인 대기면 신청을 취소할 수 있다. */
+/** 우리 회사 부킹 하나와 이력(무슨 일이 언제 있었는지와 사유). 가부킹 신청이면 신청을 취소할 수 있다. */
 export default function PartnerBookingDetailDrawer({
   bookingId,
   onClose,
@@ -83,8 +84,18 @@ function BookingFacts({ booking }: { booking: PartnerBooking }) {
         <span className="tabular-nums">{formatKstDateTime(booking.createdAt)}</span>
       </InfoItem>
       <InfoItem label="만료 일시">
-        <span className="tabular-nums">{formatKstDateTime(booking.holdExpiresAt)}</span>
+        <span className="tabular-nums">{holdExpiryText(booking)}</span>
       </InfoItem>
+      {booking.approval && (
+        <>
+          <InfoItem label="계약 기간">
+            <span className="tabular-nums">{approvalPeriodText(booking.approval)}</span>
+          </InfoItem>
+          <InfoItem label="계약 대상">
+            <span className="break-words">{booking.approval.contractTargetName}</span>
+          </InfoItem>
+        </>
+      )}
       <InfoItem label="광고주">
         <span className="break-words">{booking.advertiserName ?? '—'}</span>
       </InfoItem>
@@ -120,8 +131,10 @@ function BookingHistory({ history }: { history: PartnerBookingHistory[] }) {
               </div>
               <p className="text-xs text-brand-gray-600">
                 {ACTOR_TYPE_LABEL[entry.actorType] ?? entry.actorType}
-                {entry.holdExpiresAt && (
+                {entry.holdExpiresAt ? (
                   <span className="tabular-nums"> · 만료 일시 {formatKstDateTime(entry.holdExpiresAt)}</span>
+                ) : (
+                  entry.action === 'HOLD_CHANGED' && ` · ${NO_EXPIRY_LABEL}`
                 )}
               </p>
               {entry.reason && <p className="whitespace-pre-line break-words text-brand-gray-700">{entry.reason}</p>}

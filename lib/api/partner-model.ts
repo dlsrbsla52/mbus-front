@@ -1,11 +1,23 @@
 import type { MemberStatus } from './member';
-import { optionalFields, requireBoolean, requireFields, requireListOf, requireNumber, requireText } from './response-values';
+import {
+  optionalFields,
+  requireBoolean,
+  requireFields,
+  requireListOf,
+  requireNumber,
+  requireText,
+  type ResponseFields,
+} from './response-values';
 
 export const BOOKING_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'COMPLETED'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
+/**
+ * 이력의 동작. `HOLD_CHANGED`(기한 변경)와 `APPROVAL_UPDATED`(승인 정보 수정)는 상태를 바꾸지 않는다.
+ * 기한 변경은 전에 `EXTENDED`였다(배포 전이라 남은 데이터가 없다).
+ */
 export const BOOKING_ACTIONS = [
-  'REQUESTED', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXTENDED', 'APPROVAL_CANCELLED', 'EXPIRED', 'COMPLETED',
+  'REQUESTED', 'APPROVED', 'REJECTED', 'CANCELLED', 'HOLD_CHANGED', 'APPROVAL_UPDATED', 'APPROVAL_CANCELLED', 'EXPIRED', 'COMPLETED',
 ] as const;
 export type BookingAction = (typeof BOOKING_ACTIONS)[number];
 
@@ -14,9 +26,10 @@ export type StopState = 'AVAILABLE' | 'BOOKED' | 'OURS' | 'OUT_OF_ZONE';
 export type ZoneJudgement = 'ALLOWED' | 'OTHER_ZONE' | 'NO_ZONE' | 'UNKNOWN_REGION';
 export type SalesGrade = 'SSA' | 'SA' | 'A' | 'B';
 
+/** 화면은 모두 이 이름표를 쓴다. `PENDING`은 가부킹 신청, `APPROVED`는 가부킹 완료다. 회원 예약의 이름표와는 따로다. */
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
-  PENDING: '승인 대기',
-  APPROVED: '부킹 확정',
+  PENDING: '가부킹 신청',
+  APPROVED: '가부킹 완료',
   REJECTED: '반려',
   CANCELLED: '취소',
   EXPIRED: '기한 지남',
@@ -28,8 +41,9 @@ export const BOOKING_ACTION_LABEL: Record<BookingAction, string> = {
   APPROVED: '승인',
   REJECTED: '반려',
   CANCELLED: '신청 취소',
-  EXTENDED: '기한 연장',
-  APPROVAL_CANCELLED: '확정 취소',
+  HOLD_CHANGED: '기한 변경',
+  APPROVAL_UPDATED: '승인 정보 수정',
+  APPROVAL_CANCELLED: '가부킹 취소',
   EXPIRED: '기한 지남',
   COMPLETED: '계약 완료',
 };
@@ -69,7 +83,8 @@ export interface PartnerMe {
 export interface PartnerStopBooking {
   bookingId: string;
   status: BookingStatus;
-  holdExpiresAt: string;
+  /** 없으면 만료 없음이다. */
+  holdExpiresAt?: string;
 }
 
 export interface PartnerStop {
@@ -104,6 +119,23 @@ export interface PartnerBookingCreateResponse {
   results: PartnerBookingCreateResult[];
 }
 
+/**
+ * 가부킹 완료 때 관리자가 넣은 계약 정보. 서버는 `APPROVED`일 때만 준다.
+ * 날짜는 `YYYY-MM-DD`이고 종료일도 포함한다. 파트너에게는 계약 대상의 이름만 보인다.
+ */
+export interface BookingApproval {
+  /** 승인 그룹. 한 번에 승인한 부킹이 같은 값을 갖는다. */
+  groupId: string;
+  contractStartDate: string;
+  contractEndDate: string;
+  contractTargetName: string;
+}
+
+/** 관리자에게는 계약 대상 ID도 온다. */
+export interface AdminBookingApproval extends BookingApproval {
+  contractTargetId: string;
+}
+
 export interface PartnerBooking {
   bookingId: string;
   bookingGroupId: string;
@@ -116,8 +148,10 @@ export interface PartnerBooking {
   memo?: string;
   requesterName: string;
   createdAt: string;
+  /** 가부킹 신청·완료에서 없으면 만료 없음이다(`lib/partner/hold-expiry.ts`). */
   holdExpiresAt?: string;
   decisionReason?: string;
+  approval?: BookingApproval;
 }
 
 export interface PartnerBookingHistory {
@@ -144,6 +178,7 @@ export interface AdminPartnerBooking extends PartnerBooking {
   yCrd?: string;
   salesGrade?: SalesGrade;
   zoneJudgement: ZoneJudgement;
+  approval?: AdminBookingApproval;
 }
 
 export interface AdminPartnerBookingHistory {
@@ -220,6 +255,10 @@ export interface AdminPartnerBookingListParams {
   status?: BookingStatus;
   agencyId?: string;
   bookingGroupId?: string;
+  /** 승인 그룹. "같은 그룹 고르기"에 쓴다. */
+  approvalGroupId?: string;
+  /** 참이면 승인한 종료일이 지난 가부킹 완료만. */
+  endedOnly?: boolean;
   keyword?: string;
   createdFrom?: string;
   createdTo?: string;
@@ -242,8 +281,37 @@ function toPartnerStopBooking(raw: unknown): PartnerStopBooking {
   return {
     bookingId: requireText(fields, 'bookingId'),
     status: requireText(fields, 'status'),
-    holdExpiresAt: requireText(fields, 'holdExpiresAt'),
+    ...optionalFields(fields, requireText, 'holdExpiresAt'),
   };
+}
+
+/** 파트너와 관리자의 부킹이 함께 쓰는 칸. `approval`은 계약 대상 칸이 서로 달라 따로 읽는다. */
+function toBookingFields(fields: ResponseFields): Omit<PartnerBooking, 'approval'> {
+  return {
+    bookingId: requireText(fields, 'bookingId'),
+    bookingGroupId: requireText(fields, 'bookingGroupId'),
+    stopId: requireText(fields, 'stopId'),
+    stopName: requireText(fields, 'stopName'),
+    status: requireText(fields, 'status'),
+    desiredStartDate: requireText(fields, 'desiredStartDate'),
+    requesterName: requireText(fields, 'requesterName'),
+    createdAt: requireText(fields, 'createdAt'),
+    ...optionalFields(fields, requireText, 'arsNo', 'advertiserName', 'memo', 'holdExpiresAt', 'decisionReason'),
+  };
+}
+
+function toBookingApproval(raw: unknown): BookingApproval {
+  const fields = requireFields(raw, '승인 정보');
+  return {
+    groupId: requireText(fields, 'groupId'),
+    contractStartDate: requireText(fields, 'contractStartDate'),
+    contractEndDate: requireText(fields, 'contractEndDate'),
+    contractTargetName: requireText(fields, 'contractTargetName'),
+  };
+}
+
+function toAdminBookingApproval(raw: unknown): AdminBookingApproval {
+  return { ...toBookingApproval(raw), contractTargetId: requireText(requireFields(raw, '승인 정보'), 'contractTargetId') };
 }
 
 function toPartnerBookingCreateResult(raw: unknown): PartnerBookingCreateResult {
@@ -298,7 +366,10 @@ export function toPartnerMe(raw: unknown): PartnerMe {
   };
 }
 
-/** `ourBooking`이 있으면 그 안의 세 칸도 필수다. `OURS`인데 `ourBooking`이 없어도 던지지 않는다. */
+/**
+ * `ourBooking`이 있으면 그 안의 `bookingId`·`status`는 필수이고 `holdExpiresAt`은 선택이다(없으면 만료 없음).
+ * 만료 없는 우리 부킹이 하나 있어도 목록 전체가 실패하면 안 된다. `OURS`인데 `ourBooking`이 없어도 던지지 않는다.
+ */
 export function toPartnerStop(raw: unknown): PartnerStop {
   const fields = requireFields(raw, '정류장');
   return {
@@ -333,19 +404,16 @@ export function toPartnerBookingCreateResponse(raw: unknown): PartnerBookingCrea
   };
 }
 
-/** 관리자용 칸(회사, 구역 판정, 좌표)이 섞여 와도 버린다. */
+/**
+ * 관리자용 칸(회사, 구역 판정, 좌표)이 섞여 와도 버린다.
+ * `approval`은 선택이고, 있으면 네 칸(`groupId`, `contractStartDate`, `contractEndDate`, `contractTargetName`)이 필수다.
+ * 상태와 상관없이 오면 옮긴다. 계약 대상의 다른 칸(`contractTargetId`, 사업자등록번호, 주소, 메모)은 와도 버린다.
+ */
 export function toPartnerBooking(raw: unknown): PartnerBooking {
   const fields = requireFields(raw, '부킹');
   return {
-    bookingId: requireText(fields, 'bookingId'),
-    bookingGroupId: requireText(fields, 'bookingGroupId'),
-    stopId: requireText(fields, 'stopId'),
-    stopName: requireText(fields, 'stopName'),
-    status: requireText(fields, 'status'),
-    desiredStartDate: requireText(fields, 'desiredStartDate'),
-    requesterName: requireText(fields, 'requesterName'),
-    createdAt: requireText(fields, 'createdAt'),
-    ...optionalFields(fields, requireText, 'arsNo', 'advertiserName', 'memo', 'holdExpiresAt', 'decisionReason'),
+    ...toBookingFields(fields),
+    ...optionalFields(fields, (booking, key) => toBookingApproval(booking[key]), 'approval'),
   };
 }
 
@@ -358,11 +426,14 @@ export function toPartnerBookingDetail(raw: unknown): PartnerBookingDetail {
   };
 }
 
-/** `PartnerBooking`의 규칙에 관리자 칸을 더한다. `zoneJudgement`는 필수, 좌표와 등급은 선택이다. */
+/**
+ * `PartnerBooking`의 규칙에 관리자 칸을 더한다. `zoneJudgement`는 필수, 좌표와 등급은 선택이다.
+ * `approval`에는 `contractTargetId`도 필수다. 사업자등록번호, 주소, 메모는 와도 버린다.
+ */
 export function toAdminPartnerBooking(raw: unknown): AdminPartnerBooking {
   const fields = requireFields(raw, '부킹');
   return {
-    ...toPartnerBooking(raw),
+    ...toBookingFields(fields),
     agencyId: requireText(fields, 'agencyId'),
     agencyName: requireText(fields, 'agencyName'),
     requesterId: requireText(fields, 'requesterId'),
@@ -370,6 +441,7 @@ export function toAdminPartnerBooking(raw: unknown): AdminPartnerBooking {
     zoneJudgement: requireText(fields, 'zoneJudgement'),
     ...optionalFields(fields, requireText, 'xCrd', 'yCrd'),
     ...optionalFields(fields, requireText<SalesGrade>, 'salesGrade'),
+    ...optionalFields(fields, (booking, key) => toAdminBookingApproval(booking[key]), 'approval'),
   };
 }
 
