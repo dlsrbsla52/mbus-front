@@ -2,8 +2,12 @@
 
 import { useId, useState, type ReactNode } from 'react';
 import FormField, { Textarea } from '@/components/common/FormField';
-import { decodeText, type ParseFailure } from '@/lib/stop-grade/parse';
+import { formatCount } from '@/lib/api/sales-model';
+import { decodeText, type InvalidLine, type ParseFailure } from '@/lib/stop-grade/parse';
 import { FormError, secondaryButton } from '../sales/shared';
+
+/** 칸이 깨진 줄 번호를 이만큼만 적는다. 닫히지 않은 따옴표가 많아도 화면이 길어지지 않게 한다. */
+const SHOWN_INVALID_LINES = 20;
 
 /** 붙여넣었거나 파일에서 읽은 글자. `fileName`이 없으면 붙여넣은 것이다. */
 export interface Sheet {
@@ -32,7 +36,7 @@ export default function SheetInput({
   columns: readonly string[];
   sheet: Sheet | null;
   onChange: (sheet: Sheet | null) => void;
-  /** 제목 줄을 찾지 못했을 때. */
+  /** 제목 줄을 찾지 못했거나 칸이 깨진 줄이 있을 때. 이때는 읽은 결과 대신 이유를 보여 주고, 화면은 보낼 줄이 없어 올리기를 막는다. */
   failure: ParseFailure | null;
   /** 보내는 중에는 자료를 바꾸지 못한다. */
   disabled?: boolean;
@@ -75,7 +79,13 @@ export default function SheetInput({
             비우고 다시 넣기
           </button>
         </div>
-        {failure ? <MissingColumns columns={columns} missing={failure.missingColumns} /> : children}
+        {!failure ? (
+          children
+        ) : 'missingColumns' in failure ? (
+          <MissingColumns columns={columns} missing={failure.missingColumns} />
+        ) : (
+          <InvalidLines lines={failure.invalidLines} />
+        )}
       </section>
     );
   }
@@ -112,6 +122,25 @@ export default function SheetInput({
           className="text-sm text-brand-gray-600 file:mr-3 file:rounded-md file:border file:border-solid file:border-brand-gray-200 file:bg-white file:px-4 file:py-2 file:text-sm file:font-semibold file:text-brand-gray-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
         />
       </FormField>
+    </div>
+  );
+}
+
+/** 따옴표가 다른 줄을 삼켜 칸을 제대로 나누지 못한 줄. 그대로 보내면 삼킨 줄이 빠지므로 고친 뒤 다시 넣게 한다. */
+function InvalidLines({ lines }: { lines: readonly InvalidLine[] }) {
+  const shown = lines.slice(0, SHOWN_INVALID_LINES).map(({ lineNo }) => lineNo.toLocaleString('ko-KR'));
+  const rest = lines.length - shown.length;
+  return (
+    <div className="flex flex-col gap-2">
+      <FormError
+        message={`칸을 제대로 나누지 못한 줄이 ${formatCount(lines.length, '줄')} 있어 보낼 수 없습니다. 줄 번호: ${shown.join(', ')}${
+          rest > 0 ? ` 외 ${formatCount(rest, '줄')}` : ''
+        }`}
+      />
+      <p className="text-sm text-brand-gray-600">
+        칸 맨 앞의 따옴표(&quot;)가 닫히지 않아 다음 줄까지 한 칸에 들어갔거나, 칸 안에 탭이 있습니다. 시트에서 그 칸의 따옴표·줄바꿈·탭을
+        지운 뒤 비우고 다시 넣어 주세요. 줄 번호는 제목 줄 아래 자료 줄을 1부터 센 것이고, 제목 줄과 빈 줄은 세지 않습니다.
+      </p>
     </div>
   );
 }
