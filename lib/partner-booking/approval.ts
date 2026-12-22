@@ -7,6 +7,7 @@ import type {
 import { isValidLocalDate } from '../api/date-serializer';
 import type { AdminPartnerBooking } from '../api/partner-model';
 import { RESULT_CODES, resultCodeOf } from '../api/result-codes';
+import { notImplemented } from '../not-implemented';
 import { bookingErrorMessage } from '../partner/messages';
 import { BOOKING_REASON_MAX_LENGTH, type BookingSelection } from './actions';
 
@@ -83,6 +84,30 @@ export function toApprovalUpdateRequest(
     contractEndDate: values.contractEndDate,
     contractTargetId: values.contractTargetId,
   };
+}
+
+/**
+ * 확인에 쓴 요청과 지금 입력으로 만든 요청이 같은지. 확인 단계와 승인·저장은 확인에 쓴 요청만 보내고,
+ * 지금 입력이 그와 다르면(확인을 기다리는 동안이나 그 뒤에 바뀌었으면) 다시 확인받는다.
+ * 부킹은 순서와 상관없이 같은 것들이어야 하고, 시작일·종료일·계약 대상·사유가 모두 같아야 한다.
+ * 사유는 요청 본문의 값(앞뒤 공백을 뺀 값, 비었으면 칸 없음)으로 견준다. 받은 값은 바꾸지 않는다.
+ */
+export function sameApprovalRequest(
+  checked: BookingApprovalInput | BookingApprovalUpdateInput,
+  current: BookingApprovalInput | BookingApprovalUpdateInput,
+): boolean {
+  return notImplemented(checked, current);
+}
+
+/**
+ * "승인 정보 수정"으로 함께 열 부킹. 같은 승인 그룹의 가부킹 완료를 다시 읽은 목록에 이 부킹이 있으면 그 목록을 그대로,
+ * 없으면 `null`을 준다. 없으면 그사이 이 부킹의 승인 정보나 상태가 바뀐 것이라 상세를 다시 읽고 안내한다.
+ */
+export function approvalUpdateGroup(
+  bookingId: string,
+  group: readonly AdminPartnerBooking[],
+): AdminPartnerBooking[] | null {
+  return notImplemented(bookingId, group);
 }
 
 /**
