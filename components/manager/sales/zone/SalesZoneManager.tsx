@@ -101,8 +101,8 @@ export default function SalesZoneManager() {
   return (
     <>
       <PageHeader
-        title="판매 구역"
-        description="파트너가 부킹할 수 있는 지역을 구역으로 나눕니다. 파트너는 자기 구역과 공통 구역의 정류장만 부킹할 수 있습니다."
+        title="판매 구역(요율 기준)"
+        description="파트너의 요율 기준이 되는 지역을 구역으로 나눕니다. 구역은 요율을 가르는 데에만 쓰고, 파트너는 구역과 상관없이 모든 지역의 정류장을 부킹할 수 있습니다."
         actions={createButton}
       />
 

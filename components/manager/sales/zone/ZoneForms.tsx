@@ -34,10 +34,11 @@ import {
 } from '@/lib/sales/zone-form';
 import { FormError, QueryError, errorText, primaryButton, secondaryButton } from '../shared';
 
+/** 구역은 부킹을 막지 않고 요율을 가르는 기준이다(파트너는 모든 지역을 부킹할 수 있다). */
 const ZONE_TYPE_HINT: Record<ZoneType, string> = {
-  PARTNER: '선택한 파트너만 이 구역의 정류장을 부킹할 수 있습니다.',
-  STAFF: '직원이 맡는 구역입니다. 파트너는 부킹할 수 없습니다.',
-  COMMON: '모든 파트너가 이 구역의 정류장을 부킹할 수 있습니다.',
+  PARTNER: '선택한 파트너의 요율 기준이 되는 구역입니다.',
+  STAFF: '직원이 맡는 구역입니다.',
+  COMMON: '모든 파트너에 공통으로 쓰는 요율 기준 구역입니다.',
 };
 
 /** 구역 만들기 드로어. 만든 구역을 돌려줘 바로 상세(지역 넣기)를 열 수 있게 한다. */
