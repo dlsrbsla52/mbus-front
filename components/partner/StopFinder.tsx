@@ -1,0 +1,299 @@
+'use client';
+
+import { useId, useState, type FormEvent } from 'react';
+import { Search } from 'lucide-react';
+import DataTable, { type DataTableColumn } from '@/components/common/DataTable';
+import EmptyState from '@/components/common/EmptyState';
+import FormField, { TextInput } from '@/components/common/FormField';
+import PageHeader from '@/components/common/PageHeader';
+import PageSizeSelect, { DEFAULT_PAGE_SIZE } from '@/components/common/PageSizeSelect';
+import Pagination from '@/components/common/Pagination';
+import StopNumber from '@/components/common/StopNumber';
+import { QueryState, primaryButton, rowActionButton, secondaryButton } from '@/components/manager/sales/shared';
+import { usePartnerStops, useRevalidatePartner } from '@/hooks/partner/usePartner';
+import { formatKstDateTime, kstToday } from '@/lib/api/date-serializer';
+import { BOOKING_STATUS_LABEL, type PartnerStop, type PartnerStopListParams } from '@/lib/api/partner-model';
+import { validateBookingForm } from '@/lib/partner/booking-form';
+import {
+  MAX_BOOKING_STOPS,
+  canSelectStop,
+  selectionAfterBooking,
+  selectionAfterDateChange,
+  toggleStop,
+  type StopSelection,
+} from '@/lib/partner/selection';
+import BookingRequestDrawer from './BookingRequestDrawer';
+import { PARTNER_PAGE_SIZES, StopStateBadge } from './shared';
+
+type StopQuery = PartnerStopListParams & { page: number; size: number };
+
+/**
+ * 정류장 찾기: 희망 시작일 기준으로 정류장 상태를 보고, 부킹 가능한 곳을 100곳까지 골라 한 번에 신청한다.
+ * 고른 정류장은 페이지나 검색어를 바꿔도 남고, 희망 시작일을 바꾸면 비운다(상태가 날짜에 따라 다르다).
+ */
+export default function StopFinder() {
+  const [today] = useState(kstToday);
+  const [query, setQuery] = useState<StopQuery>({ startDate: today, page: 0, size: DEFAULT_PAGE_SIZE });
+  const { data, error, isLoading, isValidating, mutate } = usePartnerStops(query);
+  const revalidate = useRevalidatePartner();
+  const [selection, setSelection] = useState<StopSelection>(new Map());
+  const [requesting, setRequesting] = useState(false);
+  const filterId = useId();
+  const filtered = !!query.keyword || query.startDate !== today;
+
+  const search = (startDate: string, keyword: string | undefined) => {
+    setSelection((current) => selectionAfterDateChange(current, query.startDate, startDate));
+    setQuery((current) => ({ startDate, keyword, page: 0, size: current.size }));
+  };
+
+  const columns: DataTableColumn<PartnerStop>[] = [
+    {
+      key: 'select',
+      header: <span className="whitespace-nowrap">선택</span>,
+      width: '1%',
+      align: 'center',
+      cell: (stop) => (
+        <input
+          type="checkbox"
+          checked={selection.has(stop.stopId)}
+          disabled={!canSelectStop(selection, stop)}
+          onChange={() => setSelection((current) => toggleStop(current, stop))}
+          aria-label={`${stop.stopName} 고르기`}
+          className="h-4 w-4 accent-brand-black focus:outline-none focus:ring-2 focus:ring-brand-blue"
+        />
+      ),
+    },
+    {
+      key: 'stop',
+      header: '정류장',
+      cell: (stop) => (
+        <div className="min-w-36">
+          <p className="font-semibold text-brand-black">{stop.stopName}</p>
+          <StopNumber stop={{ stopId: stop.standardStopId, arsNo: stop.arsNo ?? null }} />
+        </div>
+      ),
+    },
+    {
+      key: 'state',
+      header: '상태',
+      cell: (stop) => (
+        <div className="flex flex-col items-start gap-1">
+          <StopStateBadge state={stop.state} />
+          {stop.ourBooking && (
+            <p className="whitespace-nowrap text-xs tabular-nums text-brand-gray-600">
+              {BOOKING_STATUS_LABEL[stop.ourBooking.status] ?? stop.ourBooking.status} ·{' '}
+              {formatKstDateTime(stop.ourBooking.holdExpiresAt)} 만료
+            </p>
+          )}
+        </div>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <PageHeader
+        title="정류장 찾기"
+        description="희망 시작일에 부킹할 수 있는 정류장을 찾아 여러 곳을 한 번에 신청합니다."
+      />
+
+      <div className="flex flex-col gap-4">
+        <StopFilter
+          id={filterId}
+          today={today}
+          filtered={filtered}
+          hasSelection={selection.size > 0}
+          onSearch={search}
+          onReset={() => search(today, undefined)}
+        />
+
+        <SelectionBar
+          count={selection.size}
+          startDate={query.startDate}
+          onRequest={() => setRequesting(true)}
+          onClear={() => setSelection(new Map())}
+        />
+
+        <QueryState error={error} hasData={data != null} fallback="정류장 목록을 불러오지 못했습니다." onRetry={() => void mutate()}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-brand-gray-500" aria-live="polite">
+              {data ? `정류장 ${data.totalElements.toLocaleString('ko-KR')}곳 · 희망 시작일 ${query.startDate} 기준` : ''}
+              {isValidating && data ? ' · 불러오는 중…' : ''}
+            </p>
+            <PageSizeSelect
+              value={query.size}
+              onChange={(size) => setQuery((current) => ({ ...current, page: 0, size }))}
+              options={PARTNER_PAGE_SIZES}
+            />
+          </div>
+          <DataTable
+            columns={columns}
+            rows={data?.content ?? []}
+            rowKey={(stop) => stop.stopId}
+            loading={!data && isLoading}
+            empty={
+              query.keyword ? (
+                <EmptyState
+                  title="조건에 맞는 정류장이 없습니다."
+                  description="검색 조건을 변경하거나 초기화해보세요."
+                  action={
+                    <button type="reset" form={filterId} className={secondaryButton}>
+                      초기화
+                    </button>
+                  }
+                />
+              ) : (
+                <EmptyState title="부킹할 수 있는 정류장이 없습니다." />
+              )
+            }
+          />
+          {data && (
+            <Pagination
+              page={data.page}
+              totalPages={data.totalPages}
+              onChange={(page) => setQuery((current) => ({ ...current, page }))}
+            />
+          )}
+        </QueryState>
+      </div>
+
+      {requesting && (
+        <BookingRequestDrawer
+          selection={selection}
+          startDate={query.startDate}
+          onClose={() => setRequesting(false)}
+          onBooked={(response) => {
+            setSelection((current) => selectionAfterBooking(current, response));
+            void revalidate();
+          }}
+          onFailed={() => void revalidate()}
+        />
+      )}
+    </>
+  );
+}
+
+/** 희망 시작일과 검색어. 둘 다 "검색"을 누르면 적용한다. */
+function StopFilter({
+  id,
+  today,
+  filtered,
+  hasSelection,
+  onSearch,
+  onReset,
+}: {
+  id: string;
+  today: string;
+  filtered: boolean;
+  hasSelection: boolean;
+  onSearch: (startDate: string, keyword: string | undefined) => void;
+  onReset: () => void;
+}) {
+  const [dateError, setDateError] = useState<string | undefined>();
+
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const startDate = String(form.get('startDate') ?? '');
+    const invalid = validateBookingForm({ startDate, advertiserName: '', memo: '' }, kstToday()).startDate;
+    setDateError(invalid);
+    if (invalid) return;
+    onSearch(startDate, String(form.get('keyword') ?? '').trim() || undefined);
+  };
+
+  return (
+    <form
+      id={id}
+      role="search"
+      aria-label="정류장 검색 조건"
+      onSubmit={onSubmit}
+      onReset={() => {
+        setDateError(undefined);
+        onReset();
+      }}
+      noValidate
+      className="flex flex-wrap items-start gap-3 rounded-lg border border-brand-gray-200 bg-white p-4"
+    >
+      <div className="w-44">
+        <FormField
+          label="희망 시작일"
+          htmlFor={`${id}-startDate`}
+          required
+          error={dateError}
+          hint={hasSelection ? '바꾸면 고른 정류장이 비워집니다.' : undefined}
+        >
+          <TextInput
+            id={`${id}-startDate`}
+            name="startDate"
+            type="date"
+            defaultValue={today}
+            min={today}
+            max="9999-12-31"
+            className="tabular-nums"
+          />
+        </FormField>
+      </div>
+      <div className="min-w-48 flex-1">
+        <FormField label="검색어" htmlFor={`${id}-keyword`}>
+          <TextInput
+            id={`${id}-keyword`}
+            name="keyword"
+            type="search"
+            maxLength={100}
+            placeholder="정류장 이름·번호·표준 정류소 ID"
+          />
+        </FormField>
+      </div>
+      <div className="flex flex-wrap items-center gap-3 self-end">
+        <button type="submit" className={`inline-flex items-center gap-1 ${secondaryButton}`}>
+          <Search className="h-4 w-4" aria-hidden="true" />
+          검색
+        </button>
+        {filtered && (
+          <button type="reset" className={secondaryButton}>
+            초기화
+          </button>
+        )}
+      </div>
+    </form>
+  );
+}
+
+/** 고른 정류장 수와 신청서 열기. 100곳을 채우면 더 고를 수 없다는 것을 알린다. */
+function SelectionBar({
+  count,
+  startDate,
+  onRequest,
+  onClear,
+}: {
+  count: number;
+  startDate: string;
+  onRequest: () => void;
+  onClear: () => void;
+}) {
+  return (
+    <section
+      aria-label="고른 정류장"
+      className="flex flex-col gap-2 rounded-lg border border-brand-gray-200 bg-white px-4 py-3"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="mr-2 text-sm font-semibold text-brand-black" aria-live="polite">
+          고른 정류장 <span className="tabular-nums">{count}</span> / {MAX_BOOKING_STOPS}곳
+        </p>
+        <button type="button" disabled={count === 0} onClick={onRequest} className={primaryButton}>
+          신청서 쓰기
+        </button>
+        {count > 0 && (
+          <button type="button" onClick={onClear} className={`${rowActionButton} text-brand-gray-700 hover:bg-brand-gray-100`}>
+            모두 빼기
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-brand-gray-600">
+        {count >= MAX_BOOKING_STOPS
+          ? `한 번에 ${MAX_BOOKING_STOPS}곳까지 신청할 수 있습니다. 더 고르려면 고른 정류장을 빼세요.`
+          : `희망 시작일 ${startDate} 기준으로 부킹 가능한 정류장만 고를 수 있습니다. 페이지나 검색어를 바꿔도 고른 정류장은 남습니다.`}
+      </p>
+    </section>
+  );
+}
