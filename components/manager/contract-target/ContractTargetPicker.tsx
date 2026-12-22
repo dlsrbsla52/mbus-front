@@ -3,11 +3,8 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import FormField, { TextInput } from '@/components/common/FormField';
-import {
-  useContractTargets,
-  useDebouncedValue,
-  useRevalidateContractTargets,
-} from '@/hooks/manager/contract-target/useContractTargets';
+import { useContractTargets, useRevalidateContractTargets } from '@/hooks/manager/contract-target/useContractTargets';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import type { ContractTarget } from '@/lib/api/contract-target-model';
 import { QueryError, rowActionButton, secondaryButton } from '../sales/shared';
 import { ContractTargetCreateDrawer, ContractTargetMeta } from './ContractTargetForms';

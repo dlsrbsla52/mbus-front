@@ -3,7 +3,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import Drawer from '@/components/common/Drawer';
 import FormField, { TextInput, Textarea } from '@/components/common/FormField';
-import { useDebouncedValue, useSimilarContractTargets } from '@/hooks/manager/contract-target/useContractTargets';
+import { useSimilarContractTargets } from '@/hooks/manager/contract-target/useContractTargets';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import { AdminContractTargetService } from '@/lib/api/admin/contract-target';
 import {
   CONTRACT_TARGET_STATUS_LABEL,

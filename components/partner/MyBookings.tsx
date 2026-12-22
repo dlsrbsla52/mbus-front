@@ -10,7 +10,7 @@ import FormField, { Select, TextInput } from '@/components/common/FormField';
 import PageHeader from '@/components/common/PageHeader';
 import PageSizeSelect, { DEFAULT_PAGE_SIZE } from '@/components/common/PageSizeSelect';
 import Pagination from '@/components/common/Pagination';
-import { ApprovalSummary, BookingStatusBadge } from '@/components/manager/partner-booking/shared';
+import { BookingStatusBadge, ConfirmationSummary } from '@/components/manager/partner-booking/shared';
 import {
   QueryState,
   SuccessMessage,
@@ -42,8 +42,8 @@ type BookingQuery = PartnerBookingListParams & { page: number; size: number };
 const INITIAL_QUERY: BookingQuery = { page: 0, size: DEFAULT_PAGE_SIZE };
 
 /**
- * 우리 회사 부킹: 상태로 거르고 정류장으로 찾는다. 만료 일시(없으면 만료 없음)와 처리 사유, 가부킹 완료면 기간과 계약 대상
- * 이름을 보여 주고, 가부킹 신청은 신청을 취소할 수 있다.
+ * 우리 회사 부킹: 상태로 거르고 정류장으로 찾는다. 병원명과 계약 개월 수, 만료 일시(없으면 만료 없음)와 처리 사유, 확정이면
+ * 광고 기간과 계약 대상(병원) 이름을 보여 주고, 가부킹 신청은 신청을 취소할 수 있다. 단가와 등급은 보이지 않는다.
  */
 export default function MyBookings() {
   const [query, setQuery] = useState(INITIAL_QUERY);
@@ -91,13 +91,33 @@ export default function MyBookings() {
   const columns: DataTableColumn<PartnerBooking>[] = [
     { key: 'stop', header: '정류장', cell: (booking) => <StopNameCell stopName={booking.stopName} arsNo={booking.arsNo} /> },
     { key: 'status', header: '상태', cell: (booking) => <BookingStatusBadge status={booking.status} /> },
-    { key: 'desiredStartDate', header: '희망 시작일', cell: (booking) => <DateText value={booking.desiredStartDate} /> },
     {
-      key: 'approval',
-      header: '기간·계약 대상',
-      cell: (booking) => <ApprovalSummary approval={booking.approval} status={booking.status} today={today} />,
+      key: 'advertiser',
+      header: '병원명',
+      cell: (booking) => <span className="line-clamp-2 min-w-20 break-words">{booking.advertiserName || '—'}</span>,
     },
-    { key: 'holdExpiresAt', header: '만료 일시', cell: (booking) => <DateText value={holdExpiryText(booking)} /> },
+    {
+      key: 'desiredStartDate',
+      header: <span className="whitespace-nowrap">희망 시작일</span>,
+      cell: (booking) => (
+        <span className="flex flex-col">
+          <DateText value={booking.desiredStartDate} />
+          {booking.contractMonths !== undefined && (
+            <span className="whitespace-nowrap text-xs tabular-nums text-brand-gray-500">{booking.contractMonths}개월</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'confirmation',
+      header: '확정 기간·계약 대상',
+      cell: (booking) => <ConfirmationSummary confirmation={booking.confirmation} status={booking.status} today={today} />,
+    },
+    {
+      key: 'holdExpiresAt',
+      header: '만료 일시',
+      cell: (booking) => <DateText value={booking.status === 'CONFIRMED' ? '—' : holdExpiryText(booking)} />,
+    },
     {
       key: 'requester',
       header: '신청',
@@ -107,11 +127,6 @@ export default function MyBookings() {
           <p className="whitespace-nowrap text-xs tabular-nums text-brand-gray-500">{formatKstDateTime(booking.createdAt)}</p>
         </div>
       ),
-    },
-    {
-      key: 'advertiser',
-      header: '광고주',
-      cell: (booking) => <span className="line-clamp-2 min-w-20 break-words">{booking.advertiserName ?? '—'}</span>,
     },
     {
       key: 'reason',

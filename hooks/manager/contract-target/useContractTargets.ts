@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { AdminContractTargetService } from '@/lib/api/admin/contract-target';
 import type { ContractTarget, ContractTargetListParams } from '@/lib/api/contract-target-model';
@@ -43,14 +43,4 @@ export function useRevalidateContractTargets() {
   return useCallback(async (): Promise<void> => {
     await mutate(partnerBookingRevalidationFilter({ type: 'CONTRACT_TARGET' }));
   }, [mutate]);
-}
-
-/** 입력이 멈추고 `delay`가 지난 뒤의 값. 적을 때마다 검색하지 않게 한다. */
-export function useDebouncedValue<T>(value: T, delay = 300): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebounced(value), delay);
-    return () => clearTimeout(timer);
-  }, [value, delay]);
-  return debounced;
 }

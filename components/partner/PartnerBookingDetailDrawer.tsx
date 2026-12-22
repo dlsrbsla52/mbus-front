@@ -2,7 +2,7 @@
 
 import Drawer from '@/components/common/Drawer';
 import SkeletonBlock from '@/components/common/Skeleton';
-import { BookingStatusBadge, approvalPeriodText } from '@/components/manager/partner-booking/shared';
+import { BookingStatusBadge, confirmPeriodText } from '@/components/manager/partner-booking/shared';
 import { InfoItem, QueryState, dangerButton, secondaryButton } from '@/components/manager/sales/shared';
 import { usePartnerBooking } from '@/hooks/partner/usePartner';
 import { formatKstDateTime } from '@/lib/api/date-serializer';
@@ -76,28 +76,38 @@ function BookingFacts({ booking }: { booking: PartnerBooking }) {
       <InfoItem label="정류장 번호">
         <span className="font-mono text-xs">{stopNumberLabel({ arsNo: booking.arsNo ?? null })}</span>
       </InfoItem>
+      <InfoItem label="병원명">
+        <span className="break-words">{booking.advertiserName || '—'}</span>
+      </InfoItem>
       <InfoItem label="희망 시작일">
         <span className="tabular-nums">{booking.desiredStartDate}</span>
+      </InfoItem>
+      <InfoItem label="계약 개월 수">
+        <span className="tabular-nums">{booking.contractMonths !== undefined ? `${booking.contractMonths}개월` : '—'}</span>
+      </InfoItem>
+      {booking.confirmation && (
+        <>
+          <InfoItem label="광고 기간(확정)">
+            <span className="tabular-nums">{confirmPeriodText(booking.confirmation)}</span>
+          </InfoItem>
+          <InfoItem label="계약 대상(병원)">
+            <span className="break-words">{booking.confirmation.contractTargetName}</span>
+          </InfoItem>
+        </>
+      )}
+      <InfoItem label="담당자명">{booking.contactName ?? '—'}</InfoItem>
+      <InfoItem label="연락처">
+        <span className="tabular-nums">{booking.contactPhone ?? '—'}</span>
+      </InfoItem>
+      <InfoItem label="메일">
+        <span className="break-all">{booking.contactEmail ?? '—'}</span>
       </InfoItem>
       <InfoItem label="신청한 직원">{booking.requesterName}</InfoItem>
       <InfoItem label="신청일시">
         <span className="tabular-nums">{formatKstDateTime(booking.createdAt)}</span>
       </InfoItem>
       <InfoItem label="만료 일시">
-        <span className="tabular-nums">{holdExpiryText(booking)}</span>
-      </InfoItem>
-      {booking.approval && (
-        <>
-          <InfoItem label="계약 기간">
-            <span className="tabular-nums">{approvalPeriodText(booking.approval)}</span>
-          </InfoItem>
-          <InfoItem label="계약 대상">
-            <span className="break-words">{booking.approval.contractTargetName}</span>
-          </InfoItem>
-        </>
-      )}
-      <InfoItem label="광고주">
-        <span className="break-words">{booking.advertiserName ?? '—'}</span>
+        <span className="tabular-nums">{booking.status === 'CONFIRMED' ? '—' : holdExpiryText(booking)}</span>
       </InfoItem>
       <div className="sm:col-span-2">
         <InfoItem label="메모">

@@ -13,7 +13,6 @@ const STOP_STATE_BADGE: Record<StopState, string> = {
   AVAILABLE: 'bg-success-soft text-success-strong',
   BOOKED: NEUTRAL,
   OURS: 'bg-brand-blue-soft text-brand-blue',
-  OUT_OF_ZONE: NEUTRAL,
 };
 
 /** 희망 시작일 기준 정류장 상태. 모르는 상태는 값을 그대로 보여 준다. */
