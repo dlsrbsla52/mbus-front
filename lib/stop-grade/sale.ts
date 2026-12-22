@@ -5,6 +5,7 @@ import {
   type ExistingSaleResult,
   type ExistingSaleRow,
 } from '../api/grade-model';
+import { notImplemented } from '../not-implemented';
 
 /**
  * 나눠 보낸 응답을 합친다. 개수는 더하고, `index`는 묶음마다 0부터 오므로 `묶음 순번 × chunkSize`를 더해 전체 순번으로 바꾼다.
@@ -53,4 +54,23 @@ export function countByOutcome(results: readonly ExistingSaleResult[]): Record<E
 /** 부킹이 잡혀 있는 줄만. 화면이 따로 표시한다. */
 export function salesWithActiveBooking(results: readonly ExistingSaleResult[]): ExistingSaleResult[] {
   return results.filter((result) => result.hasActiveBooking);
+}
+
+/** 확인 결과를 두고 판매분 넣기에서 할 수 있는 동작. `CREATE`는 넣기, `RECHECK`는 확인부터 다시 받기다. */
+export type SaleCreateAction = 'CREATE' | 'RECHECK';
+
+export interface SaleCreateState {
+  /** 넣기 진행. `useChunkUpload`의 `status.phase`와 같다. */
+  phase: 'idle' | 'sending' | 'stopped';
+  /** 지금 확인 결과로 넣기가 한 번이라도 멈췄으면 `true`. 확인을 다시 받기 전까지 남는다. */
+  interrupted: boolean;
+}
+
+/**
+ * 확인 결과가 있을 때 판매분 넣기에서 다음에 할 수 있는 동작. 보내는 중이면 `[]`이다.
+ * 넣기가 한 번이라도 멈췄으면(지금 멈춰 있거나 `interrupted`) 이어서 넣지 않고 확인부터 다시 받는다: `['RECHECK']`.
+ * 그 밖에는 `['CREATE']`.
+ */
+export function saleCreateActions(state: SaleCreateState): SaleCreateAction[] {
+  return notImplemented(state);
 }
