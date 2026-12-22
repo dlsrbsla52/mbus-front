@@ -38,6 +38,20 @@ export function selectionAfterDateChange(selection: StopSelection, prevDate: str
   return prevDate === nextDate ? selection : new Map();
 }
 
+/** 정류장 상태를 정하는 기간. 개월 수가 없으면(`undefined`) 지금 규칙(시작일 뒤에 끝나는 계약)으로 상태를 정한다. */
+export interface StopPeriod {
+  startDate: string;
+  contractMonths?: number;
+}
+
+/**
+ * 희망 시작일이나 계약 개월 수가 바뀌면 빈 선택, 둘 다 같으면 받은 선택을 그대로(같은 객체) 돌려준다(설계 변경 2).
+ * 개월 수가 없다가 생기거나 있다가 없어져도 바뀐 것이다. 받은 선택은 바꾸지 않는다.
+ */
+export function selectionAfterPeriodChange(selection: StopSelection, prev: StopPeriod, next: StopPeriod): StopSelection {
+  return prev.startDate === next.startDate && prev.contractMonths === next.contractMonths ? selection : new Map();
+}
+
 /**
  * 신청 뒤 남길 선택. `R0014`로 실패한 곳만 남긴다(다시 신청). 성공한 곳과 다른 이유로 실패한 곳은 뺀다. 순서는 그대로다.
  * 응답에 결과가 없는 정류장은 신청됐는지 알 수 없으므로 남겨 다시 신청할 수 있게 한다.

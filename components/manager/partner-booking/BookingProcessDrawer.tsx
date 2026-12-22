@@ -10,6 +10,8 @@ import { stopNumberLabel } from '@/lib/api/stop-model';
 import {
   BOOKING_ADMIN_ACTION_LABEL,
   BOOKING_REASON_MAX_LENGTH,
+  CONFIRM_ADMIN_ACTION_LABEL,
+  toApproveRequest,
   validateReason,
   type BookingAdminAction,
 } from '@/lib/partner-booking/actions';
@@ -17,25 +19,35 @@ import { minExtendInput } from '@/lib/partner-booking/extend';
 import { toHoldChangeRequest, validateHoldChange, type HoldChangeFormValues } from '@/lib/partner-booking/hold';
 import { NO_EXPIRY_LABEL, holdExpiryText } from '@/lib/partner/hold-expiry';
 import { FormError, dangerButton, primaryButton, secondaryButton } from '../sales/shared';
-import { ZoneJudgementView } from './shared';
 
-/** 이 드로어가 하는 동작. 승인과 승인 정보 수정은 `ApprovalDrawer`가 한다. */
-export type ProcessAction = Exclude<BookingAdminAction, 'APPROVE'>;
+/** 이 드로어가 하는 동작(모두 건별 결과). 확정과 확정 정보 수정은 `ConfirmDrawer`가 한다. */
+export type ProcessAction = BookingAdminAction | 'REVERT_CONFIRM';
+
+export const PROCESS_ACTION_LABEL: Record<ProcessAction, string> = {
+  ...BOOKING_ADMIN_ACTION_LABEL,
+  REVERT_CONFIRM: CONFIRM_ADMIN_ACTION_LABEL.REVERT_CONFIRM,
+};
 
 const EFFECT: Record<ProcessAction, string> = {
+  APPROVE:
+    '고른 가부킹 신청을 한 건씩 가부킹 완료로 바꿉니다. 회사가 섞여도 되고, 거래 중지된 회사나 등급이 없는 정류장은 그 건만 승인되지 않습니다. 기간과 계약 대상은 확정할 때 넣습니다.',
   REJECT: '반려하면 정류장이 풀려 다시 부킹할 수 있게 됩니다.',
-  CANCEL_APPROVAL:
-    '가부킹을 취소하면 정류장이 풀려 다시 부킹할 수 있게 됩니다. 기간이나 계약 대상만 잘못 넣었다면 취소하지 말고 승인 정보를 수정하세요.',
+  CANCEL_APPROVAL: '가부킹을 취소하면 정류장이 풀려 다시 부킹할 수 있게 됩니다.',
   EXTEND: '고른 부킹의 만료 일시가 모두 같은 값으로 바뀝니다. 앞당기거나 미루거나 만료 없음으로 바꿀 수 있고, 상태는 그대로입니다.',
+  REVERT_CONFIRM:
+    '고른 확정을 가부킹 완료(만료 없음)로 되돌립니다. 정류장은 계속 잡혀 있습니다. 정류장을 풀려면 이어서 가부킹 취소를 하세요. 기간이나 계약 대상만 잘못 넣었다면 되돌리지 말고 확정 정보를 수정하세요.',
 };
+
+/** 사유를 받는 동작의 칸 안내. 승인은 비워도 된다. */
+const REASON_OPTIONAL: Partial<Record<ProcessAction, boolean>> = { APPROVE: true };
 
 /** 고른 부킹의 지금 만료. 만료 없음이면 이름표만 보인다. */
 const holdText = (booking: AdminPartnerBooking) =>
   booking.holdExpiresAt ? `${holdExpiryText(booking)} 만료` : holdExpiryText(booking);
 
 /**
- * 고른 부킹을 한 번에 처리하는 드로어(건별 결과). 다른 페이지에서 고른 것까지 대상을 모두 보여 주고, 반려·가부킹 취소는
- * 사유를, 기한 변경은 새 만료 일시나 만료 없음을 받는다.
+ * 고른 부킹을 한 번에 처리하는 드로어(건별 결과). 다른 페이지에서 고른 것까지 대상을 모두 보여 주고, 승인은 사유(선택)를,
+ * 반려·가부킹 취소·확정 되돌리기는 사유(필수)를, 기한 변경은 새 만료 일시나 만료 없음을 받는다.
  */
 export default function BookingProcessDrawer({
   action,
@@ -60,7 +72,8 @@ export default function BookingProcessDrawer({
   const [submitting, setSubmitting] = useState(false);
   const [minHold] = useState(() => minExtendInput(bookings, new Date()));
   const changingHold = action === 'EXTEND';
-  const label = BOOKING_ADMIN_ACTION_LABEL[action];
+  const label = PROCESS_ACTION_LABEL[action];
+  const reasonOptional = REASON_OPTIONAL[action] === true;
 
   const validate = (nextReason: string, nextHold: HoldChangeFormValues) =>
     changingHold ? validateHoldChange(nextHold, new Date()) : validateReason(action, nextReason);
@@ -76,6 +89,10 @@ export default function BookingProcessDrawer({
 
   const send = (bookingIds: string[]): Promise<BookingProcessResponse> => {
     switch (action) {
+      case 'APPROVE':
+        return AdminPartnerBookingService.approve(toApproveRequest(bookings, reason));
+      case 'REVERT_CONFIRM':
+        return AdminPartnerBookingService.revertConfirm({ bookingIds, reason });
       case 'REJECT':
         return AdminPartnerBookingService.reject({ bookingIds, reason });
       case 'CANCEL_APPROVAL':
@@ -121,7 +138,12 @@ export default function BookingProcessDrawer({
           <button type="button" onClick={onClose} disabled={submitting} className={secondaryButton}>
             닫기
           </button>
-          <button type="submit" form={formId} disabled={submitting} className={changingHold ? primaryButton : dangerButton}>
+          <button
+            type="submit"
+            form={formId}
+            disabled={submitting}
+            className={changingHold || action === 'APPROVE' ? primaryButton : dangerButton}
+          >
             {submitting ? '처리 중…' : `${bookings.length}건 ${label}`}
           </button>
         </>
@@ -167,9 +189,9 @@ export default function BookingProcessDrawer({
           <FormField
             label="사유(파트너에게 보입니다)"
             htmlFor={`${formId}-value`}
-            required
+            required={!reasonOptional}
             error={error}
-            hint={`${bookings.length > 1 ? '고른 부킹에 같은 사유가 들어갑니다. ' : ''}${reason.trim().length}/${BOOKING_REASON_MAX_LENGTH}자`}
+            hint={`${reasonOptional ? '비워도 됩니다. ' : ''}${bookings.length > 1 ? '고른 부킹에 같은 사유가 들어갑니다. ' : ''}${reason.trim().length}/${BOOKING_REASON_MAX_LENGTH}자`}
           >
             <Textarea id={`${formId}-value`} rows={4} value={reason} onChange={(event) => changeReason(event.target.value)} />
           </FormField>
@@ -190,12 +212,13 @@ export default function BookingProcessDrawer({
                     {stopNumberLabel({ arsNo: booking.arsNo ?? null })}
                   </span>
                 </p>
-                <p className="text-xs text-brand-gray-500">{booking.agencyName}</p>
+                <p className="text-xs text-brand-gray-500">
+                  {booking.agencyName}
+                  {booking.regionName && ` · ${booking.regionName}`}
+                </p>
               </div>
-              {changingHold ? (
+              {changingHold && (
                 <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-brand-gray-600">{holdText(booking)}</span>
-              ) : (
-                <ZoneJudgementView booking={booking} />
               )}
             </li>
           ))}

@@ -14,38 +14,41 @@ import { usePartnerStops, useRevalidatePartner } from '@/hooks/partner/usePartne
 import { kstToday } from '@/lib/api/date-serializer';
 import { BOOKING_STATUS_LABEL, type PartnerStop, type PartnerStopListParams } from '@/lib/api/partner-model';
 import { stopOptionLabel } from '@/lib/api/stop-model';
-import { validateBookingForm } from '@/lib/partner/booking-form';
+import { MAX_CONTRACT_MONTHS, MIN_CONTRACT_MONTHS, parseContractMonths } from '@/lib/partner/booking-form';
 import {
   MAX_BOOKING_STOPS,
   canSelectStop,
   selectionAfterBooking,
-  selectionAfterDateChange,
+  selectionAfterPeriodChange,
   toggleStop,
+  type StopPeriod,
   type StopSelection,
 } from '@/lib/partner/selection';
 import { holdExpiryText } from '@/lib/partner/hold-expiry';
-import { stopsOfDate } from '@/lib/partner/stop-list';
+import { stopsOfPeriod } from '@/lib/partner/stop-list';
+import { isValidLocalDate } from '@/lib/api/date-serializer';
 import BookingRequestDrawer from './BookingRequestDrawer';
 import { PARTNER_PAGE_SIZES, StopStateBadge } from './shared';
 
 type StopQuery = PartnerStopListParams & { page: number; size: number };
 
 /**
- * 정류장 찾기: 희망 시작일 기준으로 정류장 상태를 보고, 부킹 가능한 곳을 100곳까지 골라 한 번에 신청한다.
- * 고른 정류장은 페이지나 검색어를 바꿔도 남고, 희망 시작일을 바꾸면 비운다(상태가 날짜에 따라 다르다).
+ * 정류장 찾기: 희망 시작일과 계약 개월 수(선택)로 정한 기간 기준으로 정류장 상태를 보고, 부킹 가능한 곳을 100곳까지 골라 한 번에
+ * 신청한다. 고른 정류장은 페이지나 검색어를 바꿔도 남고, 기간을 바꾸면 비운다(상태가 기간에 따라 다르다). 신청 팝업에서는 정류장
+ * 번호로 바로 확인해 더할 수도 있다.
  */
 export default function StopFinder() {
   const [today] = useState(kstToday);
   const [query, setQuery] = useState<StopQuery>({ startDate: today, page: 0, size: DEFAULT_PAGE_SIZE });
   const { data: loaded, error, isValidating, mutate } = usePartnerStops(query);
-  const data = stopsOfDate(loaded, query.startDate);
+  const data = stopsOfPeriod(loaded, query);
   const revalidate = useRevalidatePartner();
   const [selection, setSelection] = useState<StopSelection>(new Map());
   const [requesting, setRequesting] = useState(false);
   const summaryRef = useRef<HTMLParagraphElement>(null);
   const focusSummaryOnClose = useRef(false);
   const filterId = useId();
-  const filtered = !!query.keyword || query.startDate !== today;
+  const filtered = !!query.keyword || query.startDate !== today || query.contractMonths !== undefined;
 
   // 모두 신청해 고른 정류장이 없어지면 "신청서 쓰기"가 꺼져 드로어가 포커스를 돌려줄 곳이 없다. 고른 정류장 수로 옮긴다.
   // 드로어가 닫히며 포커스를 돌려준 뒤에 실행되도록 이펙트에서 옮긴다.
@@ -60,9 +63,9 @@ export default function StopFinder() {
     setRequesting(false);
   };
 
-  const search = (startDate: string, keyword: string | undefined) => {
-    setSelection((current) => selectionAfterDateChange(current, query.startDate, startDate));
-    setQuery((current) => ({ startDate, keyword, page: 0, size: current.size }));
+  const search = (period: StopPeriod, keyword: string | undefined) => {
+    setSelection((current) => selectionAfterPeriodChange(current, query, period));
+    setQuery((current) => ({ ...period, keyword, page: 0, size: current.size }));
   };
 
   const columns: DataTableColumn<PartnerStop>[] = [
@@ -123,12 +126,12 @@ export default function StopFinder() {
           filtered={filtered}
           hasSelection={selection.size > 0}
           onSearch={search}
-          onReset={() => search(today, undefined)}
+          onReset={() => search({ startDate: today }, undefined)}
         />
 
         <SelectionBar
           count={selection.size}
-          startDate={query.startDate}
+          period={periodText(query)}
           onRequest={() => setRequesting(true)}
           summaryRef={summaryRef}
           onClear={() => {
@@ -140,7 +143,7 @@ export default function StopFinder() {
         <QueryState error={error} hasData={data != null} fallback="정류장 목록을 불러오지 못했습니다." onRetry={() => void mutate()}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-brand-gray-500" aria-live="polite">
-              {data ? `정류장 ${data.totalElements.toLocaleString('ko-KR')}곳 · 희망 시작일 ${query.startDate} 기준` : ''}
+              {data ? `정류장 ${data.totalElements.toLocaleString('ko-KR')}곳 · ${periodText(query)} 기준` : ''}
               {isValidating && data ? ' · 불러오는 중…' : ''}
             </p>
             <PageSizeSelect
@@ -184,6 +187,8 @@ export default function StopFinder() {
         <BookingRequestDrawer
           selection={selection}
           startDate={query.startDate}
+          contractMonths={query.contractMonths}
+          onSelectionChange={setSelection}
           onClose={closeRequest}
           onBooked={(response) => {
             setSelection((current) => selectionAfterBooking(current, response));
@@ -196,7 +201,11 @@ export default function StopFinder() {
   );
 }
 
-/** 희망 시작일과 검색어. 둘 다 "검색"을 누르면 적용한다. */
+/** 정류장 상태를 정한 기간. 개월 수가 없으면 희망 시작일만 적는다. */
+const periodText = ({ startDate, contractMonths }: StopPeriod) =>
+  contractMonths === undefined ? `희망 시작일 ${startDate}` : `희망 시작일 ${startDate}부터 ${contractMonths}개월`;
+
+/** 희망 시작일, 계약 개월 수(선택), 검색어. 모두 "검색"을 누르면 적용한다. */
 function StopFilter({
   id,
   today,
@@ -209,23 +218,37 @@ function StopFilter({
   today: string;
   filtered: boolean;
   hasSelection: boolean;
-  onSearch: (startDate: string, keyword: string | undefined) => void;
+  onSearch: (period: StopPeriod, keyword: string | undefined) => void;
   onReset: () => void;
 }) {
   const [dateError, setDateError] = useState<string | undefined>();
+  const [monthsError, setMonthsError] = useState<string | undefined>();
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const startDate = String(form.get('startDate') ?? '');
-    const invalid = validateBookingForm({ startDate, advertiserName: '', memo: '' }, kstToday()).startDate;
-    setDateError(invalid);
-    if (invalid) {
-      const field = event.currentTarget.elements.namedItem('startDate');
+    const monthsText = String(form.get('contractMonths') ?? '').trim();
+    const contractMonths = monthsText ? parseContractMonths(monthsText) : undefined;
+    const invalidDate = !isValidLocalDate(startDate)
+      ? '희망 시작일을 날짜로 고르세요.'
+      : startDate < kstToday()
+        ? '희망 시작일은 오늘부터 고를 수 있습니다.'
+        : undefined;
+    const invalidMonths =
+      contractMonths === null ? `계약 개월 수는 ${MIN_CONTRACT_MONTHS}~${MAX_CONTRACT_MONTHS}개월로 입력하세요.` : undefined;
+    setDateError(invalidDate);
+    setMonthsError(invalidMonths);
+    const firstInvalid = invalidDate ? 'startDate' : invalidMonths ? 'contractMonths' : null;
+    if (firstInvalid) {
+      const field = event.currentTarget.elements.namedItem(firstInvalid);
       if (field instanceof HTMLElement) field.focus();
       return;
     }
-    onSearch(startDate, String(form.get('keyword') ?? '').trim() || undefined);
+    onSearch(
+      { startDate, ...(contractMonths == null ? {} : { contractMonths }) },
+      String(form.get('keyword') ?? '').trim() || undefined,
+    );
   };
 
   return (
@@ -236,6 +259,7 @@ function StopFilter({
       onSubmit={onSubmit}
       onReset={() => {
         setDateError(undefined);
+        setMonthsError(undefined);
         onReset();
       }}
       noValidate
@@ -258,6 +282,25 @@ function StopFilter({
             max="9999-12-31"
             className="tabular-nums"
           />
+        </FormField>
+      </div>
+      <div className="w-36">
+        <FormField
+          label="계약 개월 수"
+          htmlFor={`${id}-contractMonths`}
+          error={monthsError}
+          hint={monthsError ? undefined : '넣으면 그 기간으로 상태를 봅니다.'}
+        >
+          <div className="flex items-center gap-2">
+            <TextInput
+              id={`${id}-contractMonths`}
+              name="contractMonths"
+              inputMode="numeric"
+              maxLength={2}
+              className="text-right tabular-nums"
+            />
+            <span className="shrink-0 text-sm text-brand-gray-600">개월</span>
+          </div>
         </FormField>
       </div>
       <div className="min-w-48 flex-1">
@@ -289,13 +332,14 @@ function StopFilter({
 /** 고른 정류장 수와 신청서 열기. 100곳을 채우면 더 고를 수 없다는 것을 알린다. */
 function SelectionBar({
   count,
-  startDate,
+  period,
   summaryRef,
   onRequest,
   onClear,
 }: {
   count: number;
-  startDate: string;
+  /** 정류장 상태를 정한 기간(글자). */
+  period: string;
   /** 누른 버튼이 꺼지거나 사라졌을 때 포커스를 받는 고른 정류장 수. */
   summaryRef: RefObject<HTMLParagraphElement | null>;
   onRequest: () => void;
@@ -315,7 +359,7 @@ function SelectionBar({
         >
           고른 정류장 <span className="tabular-nums">{count}</span> / {MAX_BOOKING_STOPS}곳
         </p>
-        <button type="button" disabled={count === 0} onClick={onRequest} className={primaryButton}>
+        <button type="button" onClick={onRequest} className={primaryButton}>
           신청서 쓰기
         </button>
         {count > 0 && (
@@ -327,7 +371,7 @@ function SelectionBar({
       <p className="text-xs text-brand-gray-600">
         {count >= MAX_BOOKING_STOPS
           ? `한 번에 ${MAX_BOOKING_STOPS}곳까지 신청할 수 있습니다. 더 고르려면 고른 정류장을 빼세요.`
-          : `희망 시작일 ${startDate} 기준으로 부킹 가능한 정류장만 고를 수 있습니다. 페이지나 검색어를 바꿔도 고른 정류장은 남습니다.`}
+          : `${period} 기준으로 부킹 가능한 정류장만 고를 수 있습니다. 페이지나 검색어를 바꿔도 고른 정류장은 남습니다. 신청서에서 정류장 번호로 바로 확인해 더할 수도 있습니다.`}
       </p>
     </section>
   );

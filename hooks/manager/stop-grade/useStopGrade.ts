@@ -4,7 +4,7 @@ import useSWR, { useSWRConfig } from 'swr';
 import { useCallback } from 'react';
 import { AdminStopGradeService } from '@/lib/api/admin/stop-grade';
 import type { ManagedStopListParams } from '@/lib/api/grade-model';
-import { isStopGradeKey, stopGradeKeys } from '@/lib/stop-grade/keys';
+import { isGradePriceKey, isStopGradeKey, stopGradeKeys } from '@/lib/stop-grade/keys';
 
 /** 올린 등급표 목록(최신순). */
 export const useGradeTables = () => useSWR(stopGradeKeys.tables(), () => AdminStopGradeService.tables());
@@ -22,5 +22,16 @@ export function useRevalidateStopGrade() {
   const { mutate } = useSWRConfig();
   return useCallback(async (): Promise<void> => {
     await mutate(isStopGradeKey);
+  }, [mutate]);
+}
+
+/** 등급별 단가 전체와 오늘 기준 상태. */
+export const useGradePrices = () => useSWR(stopGradeKeys.gradePrices(), () => AdminStopGradeService.gradePrices());
+
+/** 단가를 등록하거나 지운 뒤 단가 목록만 다시 읽는다(확정한 단가는 따로 복사돼 있어 부킹은 다시 읽지 않는다). */
+export function useRevalidateGradePrices() {
+  const { mutate } = useSWRConfig();
+  return useCallback(async (): Promise<void> => {
+    await mutate(isGradePriceKey);
   }, [mutate]);
 }

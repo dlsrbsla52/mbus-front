@@ -7,23 +7,35 @@ import type {
   BookingBoardParams,
   PartnerBookingListParams,
   PartnerStop,
+  PartnerStopCheckParams,
   PartnerStopListParams,
 } from '@/lib/api/partner-model';
 import type { PageResult } from '@/lib/api/types';
 import { isPartnerKey, partnerKeys } from '@/lib/partner/keys';
-import type { DatedStops } from '@/lib/partner/stop-list';
+import type { PeriodStops } from '@/lib/partner/stop-list';
+
+/** 내 정보(회사, 한도와 사용 수, 내가 마지막 신청에 쓴 담당자). 머리글과 신청 팝업이 함께 쓴다. */
+export const usePartnerMe = () => useSWR(partnerKeys.me(), PartnerService.me);
 
 /**
- * 희망 시작일 기준 상태가 붙은 정류장 목록. 조건을 바꾸는 동안 앞 목록을 그대로 두므로 어느 날짜의 목록인지 함께 돌려준다.
- * 화면은 `stopsOfDate`로 지금 날짜의 목록만 쓴다.
+ * 기간(희망 시작일과 계약 개월 수) 기준 상태가 붙은 정류장 목록. 조건을 바꾸는 동안 앞 목록을 그대로 두므로 어느 기간의 목록인지
+ * 함께 돌려준다. 화면은 `stopsOfPeriod`로 지금 기간의 목록만 쓴다.
  */
 export const usePartnerStops = (params: PartnerStopListParams) =>
   useSWR(
     partnerKeys.stops(params),
-    (): Promise<DatedStops<PageResult<PartnerStop>>> =>
-      PartnerService.stops(params).then((page) => ({ startDate: params.startDate, page })),
+    (): Promise<PeriodStops<PageResult<PartnerStop>>> =>
+      PartnerService.stops(params).then((page) => ({
+        startDate: params.startDate,
+        ...(params.contractMonths === undefined ? {} : { contractMonths: params.contractMonths }),
+        page,
+      })),
     { keepPreviousData: true },
   );
+
+/** 정류장 번호나 ID로 한 곳 확인. `null`이면 묻지 않는다(코드 형식이 틀렸다). 앞 코드의 결과를 새 코드 아래 보이지 않게 쥐지 않는다. */
+export const usePartnerStopCheck = (params: PartnerStopCheckParams | null) =>
+  useSWR(params ? partnerKeys.stopCheck(params) : null, () => (params ? PartnerService.checkStop(params) : []));
 
 /** 모든 회사의 부킹된 정류장(최신순). */
 export const useBookingBoard = (params: BookingBoardParams) =>

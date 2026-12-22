@@ -3,40 +3,39 @@
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import FormField, { TextInput } from '@/components/common/FormField';
-import {
-  useContractTargets,
-  useDebouncedValue,
-  useRevalidateContractTargets,
-} from '@/hooks/manager/contract-target/useContractTargets';
+import { useContractTargets, useRevalidateContractTargets } from '@/hooks/manager/contract-target/useContractTargets';
+import { useDebouncedValue } from '@/hooks/useDebouncedValue';
 import type { ContractTarget } from '@/lib/api/contract-target-model';
 import { QueryError, rowActionButton, secondaryButton } from '../sales/shared';
 import { ContractTargetCreateDrawer, ContractTargetMeta } from './ContractTargetForms';
 
-/** 고른 계약 대상. 가부킹 완료의 승인 정보에서 열면 이름과 ID만 안다. */
+/** 고른 계약 대상. 확정 정보에서 열면 이름과 ID만 안다. */
 export type PickedContractTarget = Pick<ContractTarget, 'id' | 'name'> & Partial<Pick<ContractTarget, 'businessNo' | 'address'>>;
 
 /** 한 번에 보여 줄 후보 수. 더 찾으려면 검색어를 고친다. */
 const RESULT_SIZE = 10;
 
 /**
- * 승인 드로어의 계약 대상 고르기: 사용 중인 대상만 이름·사업자등록번호·주소로 찾아 고른다(검색어가 없으면 최근 등록순).
- * "새로 등록"은 등록 드로어를 겹쳐 열고, 등록하거나 비슷한 기존 대상을 고르면 바로 그 대상이 선택된다.
- * 검색 칸의 id는 `inputId`다(폼 오류에서 포커스를 옮긴다).
+ * 확정 드로어의 계약 대상 고르기: 사용 중인 대상만 이름·사업자등록번호·주소로 찾아 고른다(검색어가 없으면 최근 등록순).
+ * 처음 검색어(`initialKeyword`)가 있으면 그 말로 찾은 채 연다(신청한 병원명). "새로 등록"은 등록 드로어를 겹쳐 열고,
+ * 등록하거나 비슷한 기존 대상을 고르면 바로 그 대상이 선택된다. 검색 칸의 id는 `inputId`다(폼 오류에서 포커스를 옮긴다).
  */
 export default function ContractTargetPicker({
   inputId,
   selected,
+  initialKeyword = '',
   error,
   disabled,
   onSelect,
 }: {
   inputId: string;
   selected: PickedContractTarget | null;
+  initialKeyword?: string;
   error?: string;
   disabled?: boolean;
   onSelect: (target: PickedContractTarget) => void;
 }) {
-  const [keyword, setKeyword] = useState('');
+  const [keyword, setKeyword] = useState(initialKeyword);
   const [creating, setCreating] = useState(false);
   const searched = useDebouncedValue(keyword.trim());
   // 앞 검색어의 결과를 새 검색어 제목 아래 보이지 않게 앞 목록을 쥐지 않는다(받는 동안은 "찾는 중").
@@ -76,7 +75,7 @@ export default function ContractTargetPicker({
             placeholder="이름·사업자등록번호·주소"
             className="min-w-0 flex-1"
             onChange={(event) => setKeyword(event.target.value)}
-            // 승인 폼 안에 있어 Enter가 승인 확인을 보내지 않게 한다. 검색은 적는 대로 된다.
+            // 확정 폼 안에 있어 Enter가 확정 확인을 보내지 않게 한다. 검색은 적는 대로 된다.
             onKeyDown={(event) => {
               if (event.key === 'Enter') event.preventDefault();
             }}

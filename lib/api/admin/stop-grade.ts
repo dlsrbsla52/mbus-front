@@ -18,11 +18,13 @@ import {
   type RouteFileImportResponse,
   type RouteFileStopRow,
 } from '../grade-model';
+import { toGradePrice, type GradePrice, type GradePriceCreateInput } from '../grade-price-model';
 import { requireListOf, requirePageOf } from '../response-values';
 import type { ApiResponse, BackendPage, PageResult } from '../types';
 
 const BASE_PATH = '/api/v1/admin/stop';
 const TABLES_PATH = `${BASE_PATH}/grade-tables`;
+const PRICES_PATH = `${BASE_PATH}/grade-prices`;
 
 const tablePath = (tableId: string) => `${TABLES_PATH}/${encodeURIComponent(tableId)}`;
 
@@ -60,6 +62,20 @@ export const AdminStopGradeService = {
 
   /** `DELETE .../grade-tables/{id}` — 준비 중인 등급표 지우기. */
   remove: (tableId: string): Promise<void> => unwrap<unknown>(api.delete(tablePath(tableId))).then(() => undefined),
+
+  // ── 등급별 단가(설계 변경 2). 고치지 않고 적용 시작일로 쌓는다.
+
+  /** `GET /api/v1/admin/stop/grade-prices` — 모든 등급별 단가와 오늘 기준 상태. */
+  gradePrices: (): Promise<GradePrice[]> =>
+    unwrap<unknown>(api.get(PRICES_PATH)).then((list) => requireListOf(list, '등급별 단가', toGradePrice)),
+
+  /** `POST /api/v1/admin/stop/grade-prices` — 등록. 날짜는 `toApiLocalDate`를 거친다. 같은 등급과 시작일이면 409 `S0028`. */
+  createGradePrice: (input: GradePriceCreateInput): Promise<GradePrice> =>
+    unwrap<unknown>(api.post(PRICES_PATH, { ...input, effectiveFrom: toApiLocalDate(input.effectiveFrom) })).then(toGradePrice),
+
+  /** `DELETE /api/v1/admin/stop/grade-prices/{id}` — 적용 시작일이 오늘 이후인 단가만 지운다(어제까지 시작했으면 409 `S0029`, 없으면 404 `S0030`). */
+  deleteGradePrice: (id: string): Promise<void> =>
+    unwrap<unknown>(api.delete(`${PRICES_PATH}/${encodeURIComponent(id)}`)).then(() => undefined),
 
   /** `GET /api/v1/admin/stop/managed` — 관리 대상 정류장과 등급. 등급이 없는 정류장은 부킹할 수 없다. */
   managedStops: ({ keyword, grade, page, size }: ManagedStopListParams = {}): Promise<PageResult<ManagedStop>> =>

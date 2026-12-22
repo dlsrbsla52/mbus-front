@@ -31,6 +31,18 @@ export function requireNumber(fields: ResponseFields, key: string): number {
   return value;
 }
 
+/**
+ * 금액 칸(BigDecimal). 숫자(`12345`)나 숫자 글자(`'12345.00'`)를 숫자로 읽는다.
+ * 없거나 `null`이거나, 빈 글자·공백뿐이거나, 숫자로 읽을 수 없는 글자(`'abc'`, `'12,345'`)이거나, 숫자·글자가 아니면 던진다.
+ * 0은 그대로 받는다(값이 0보다 커야 하는지는 화면 규칙이 아니라 서버가 정한다).
+ */
+export function requireAmount(fields: ResponseFields, key: string): number {
+  const value = fields[key];
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim())) return Number(value.trim());
+  throw contractError(`${key} 값이 없거나 금액이 아닙니다.`);
+}
+
 export function requireBoolean(fields: ResponseFields, key: string): boolean {
   const value = fields[key];
   if (typeof value !== 'boolean') throw contractError(`${key} 값이 없거나 참·거짓이 아닙니다.`);

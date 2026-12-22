@@ -74,26 +74,27 @@ export const RESULT_CODES = {
   PARTNER_ROLE_NOT_ASSIGNABLE: 'A0050',
   PARTNER_ACCOUNT_NOT_FOUND: 'A0051',
 
-  // 판매 구역.
+  // 판매 구역. 설계 변경 2: 구역은 막는 기준이 아니라 요율을 가르는 기준이라 구역 밖(A0057)이 없어졌다.
   SALES_ZONE_NOT_FOUND: 'A0056',
-  STOP_OUT_OF_SALES_ZONE: 'A0057',
   SALES_ZONE_DISTRICT_OVERLAP: 'A0058',
   SALES_ZONE_AGENCY_MISMATCH: 'A0059',
   SALES_ZONE_REGION_INVALID: 'A0060',
   SALES_ZONE_NAME_DUPLICATED: 'A0061',
   SALES_ZONE_DISTRICT_NOT_FOUND: 'A0062',
 
-  // 부킹. 신청·승인 결과의 errorCode 로도 온다.
+  // 부킹. 신청·승인·확정 결과의 errorCode 로도 온다.
   BOOKING_ALREADY_OURS: 'R0003',
   BOOKING_NOT_CANCELLABLE: 'R0004',
   BOOKING_INVALID_STATE: 'R0006',
   STOP_NOT_BOOKABLE: 'R0015',
   STOP_ALREADY_BOOKED: 'R0016',
   BOOKING_NOT_FOUND: 'R0017',
-  // 승인·미리 확인·승인 정보 수정의 요청 전체를 거절한다(건별 결과가 아니다).
+  // 확정·미리 확인·확정 정보 수정의 요청 전체를 거절한다(건별 결과가 아니다).
   // 계약 대상이 없다(404), 사용 중지된 계약 대상이다(409), 회사가 다른 부킹이 섞였다(400).
   CONTRACT_TARGET_NOT_FOUND: 'R0018',
   CONTRACT_TARGET_INACTIVE: 'R0019',
+  // 확정의 건별 실패: 정류장 예외 단가도 등급별 단가도 없고 요청에도 단가가 없다.
+  BOOKING_UNIT_PRICE_MISSING: 'R0020',
   BOOKING_AGENCY_MIXED: 'R0021',
 
   // 정류장 등급표.
@@ -101,6 +102,11 @@ export const RESULT_CODES = {
   GRADE_TABLE_NOT_DRAFT: 'S0024',
   GRADE_TABLE_NOT_ACTIVATABLE: 'S0025',
   IMPORT_ROW_COUNT_INVALID: 'S0026',
+
+  // 등급별 단가. 같은 등급과 적용 시작일이 있다(409), 이미 적용을 시작한 단가는 지울 수 없다(409), 없다(404).
+  GRADE_PRICE_DUPLICATED: 'S0028',
+  GRADE_PRICE_ALREADY_STARTED: 'S0029',
+  GRADE_PRICE_NOT_FOUND: 'S0030',
 
   INTERNAL_ERROR: '99999',
 } as const;
