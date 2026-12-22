@@ -1,5 +1,5 @@
-import { notImplemented } from '../not-implemented';
 import type { SalesGrade } from './partner-model';
+import { requireAmount, requireFields, requireText } from './response-values';
 
 // 설계 변경 2(판매 정책 개정): 등급별 월 단가. 관리자가 적용 시작일과 함께 등록하고, 고치지 않고 새 줄을 쌓는다.
 
@@ -36,5 +36,14 @@ export interface GradePriceCreateInput {
  * (숫자 또는 숫자 글자 `'1000000.00'`, `requireAmount`). 모르는 등급과 상태는 그대로 둔다. 계약에 없는 칸은 버린다.
  */
 export function toGradePrice(raw: unknown): GradePrice {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '등급별 단가');
+  return {
+    id: requireText(fields, 'id'),
+    grade: requireText(fields, 'grade'),
+    effectiveFrom: requireText(fields, 'effectiveFrom'),
+    monthlyPrice: requireAmount(fields, 'monthlyPrice'),
+    state: requireText(fields, 'state'),
+    createdBy: requireText(fields, 'createdBy'),
+    createdAt: requireText(fields, 'createdAt'),
+  };
 }

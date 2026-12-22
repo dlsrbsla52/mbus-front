@@ -210,7 +210,6 @@ export const STOP_GRADE_NAV = {
 
 /**
  * 등급별 월 단가 목록·등록·시작 전 줄 지우기(설계 변경 2). 확정할 때 정류장 예외 단가가 없으면 이 단가를 쓴다.
- * 메뉴(정류장 묶음, `STOP_GRADE_NAV` 바로 뒤)에는 화면을 만들 때 넣는다.
  */
 export const GRADE_PRICE_NAV = {
   label: "등급별 단가",
@@ -253,6 +252,7 @@ export const MANAGER_NAV: ManagerNavGroup[] = [
         requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
       },
       STOP_GRADE_NAV,
+      GRADE_PRICE_NAV,
     ],
   },
   {

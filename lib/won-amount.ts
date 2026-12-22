@@ -1,5 +1,3 @@
-import { notImplemented } from './not-implemented';
-
 /** 금액 칸의 최대 자릿수. 서버는 `NUMERIC(15,2)`에 정수 원만 둔다(정수 부분 13자리). */
 export const WON_AMOUNT_MAX_DIGITS = 13;
 
@@ -10,5 +8,8 @@ export const WON_AMOUNT_MAX_DIGITS = 13;
  * 앞에 붙은 0은 무시한다(`0100`은 100).
  */
 export function parseWonAmount(text: string): number | null {
-  return notImplemented(text);
+  const value = text.trim();
+  if (!new RegExp(`^\\d{1,${WON_AMOUNT_MAX_DIGITS}}$`).test(value)) return null;
+  const amount = Number(value);
+  return amount > 0 ? amount : null;
 }

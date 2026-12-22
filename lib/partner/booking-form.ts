@@ -6,7 +6,6 @@ import type {
 } from '../api/partner-model';
 import { isValidLocalDate } from '../api/date-serializer';
 import { RESULT_CODES } from '../api/result-codes';
-import { notImplemented } from '../not-implemented';
 import { bookingErrorMessage } from './messages';
 import type { StopSelection } from './selection';
 
@@ -26,21 +25,18 @@ export const CONTACT_EMAIL_MAX_LENGTH = 100;
 /** 실패했는데 서버 문구가 없을 때 이유 칸에 쓰는 문구. */
 const BOOKING_FAILED_FALLBACK = '부킹하지 못했습니다.';
 
-/**
- * 신청 팝업의 폼(설계 변경 2). 병원명(`advertiserName`), 계약 개월 수, 담당자 셋이 필수다.
- * 개월 수와 담당자 칸은 화면이 아직 넘기지 않아 선택으로 두었다. 없으면 `''`로 보고 검사한다. 화면을 바꾸면 필수로 바꾼다.
- */
+/** 신청 팝업의 폼(설계 변경 2). 병원명(`advertiserName`), 계약 개월 수, 담당자 셋이 필수다. */
 export interface BookingFormValues {
-  /** 검색한 희망 시작일(`YYYY-MM-DD`). 신청서에서는 고치지 못한다. */
+  /** 정류장을 찾은 희망 시작일(`YYYY-MM-DD`). 신청서에서는 고치지 못한다. */
   startDate: string;
   /** 병원명. */
   advertiserName: string;
   memo: string;
   /** 계약 개월 수 칸의 글자. */
-  contractMonths?: string;
-  contactName?: string;
-  contactPhone?: string;
-  contactEmail?: string;
+  contractMonths: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
 }
 
 export type BookingFormErrors = Partial<Record<keyof BookingFormValues, string>>;
@@ -59,22 +55,51 @@ export function validateBookingForm(values: BookingFormValues, today: string): B
   const errors: BookingFormErrors = {};
   if (!isValidLocalDate(values.startDate)) errors.startDate = '희망 시작일을 날짜로 고르세요.';
   else if (values.startDate < today) errors.startDate = '희망 시작일은 오늘부터 고를 수 있습니다.';
-  if (values.advertiserName.trim().length > ADVERTISER_NAME_MAX_LENGTH) {
-    errors.advertiserName = `광고주는 ${ADVERTISER_NAME_MAX_LENGTH}자까지 쓸 수 있습니다.`;
+  const advertiserName = values.advertiserName.trim();
+  if (!advertiserName) errors.advertiserName = '병원명을 입력하세요.';
+  else if (advertiserName.length > ADVERTISER_NAME_MAX_LENGTH) {
+    errors.advertiserName = `병원명은 ${ADVERTISER_NAME_MAX_LENGTH}자까지 쓸 수 있습니다.`;
   }
+  if (parseContractMonths(values.contractMonths ?? '') === null) {
+    errors.contractMonths = `계약 개월 수는 ${MIN_CONTRACT_MONTHS}~${MAX_CONTRACT_MONTHS}개월로 입력하세요.`;
+  }
+  const contactName = (values.contactName ?? '').trim();
+  if (!contactName) errors.contactName = '담당자명을 입력하세요.';
+  else if (contactName.length > CONTACT_NAME_MAX_LENGTH) errors.contactName = `담당자명은 ${CONTACT_NAME_MAX_LENGTH}자까지 쓸 수 있습니다.`;
+  if (!CONTACT_PHONE_PATTERN.test((values.contactPhone ?? '').trim())) {
+    errors.contactPhone = `연락처는 숫자와 하이픈으로 ${CONTACT_PHONE_MIN_LENGTH}~${CONTACT_PHONE_MAX_LENGTH}자를 입력하세요.`;
+  }
+  const contactEmail = (values.contactEmail ?? '').trim();
+  if (!EMAIL_PATTERN.test(contactEmail)) errors.contactEmail = '메일 주소를 형식에 맞게 입력하세요.';
+  else if (contactEmail.length > CONTACT_EMAIL_MAX_LENGTH) errors.contactEmail = `메일은 ${CONTACT_EMAIL_MAX_LENGTH}자까지 쓸 수 있습니다.`;
   if (values.memo.trim().length > BOOKING_MEMO_MAX_LENGTH) {
     errors.memo = `메모는 ${BOOKING_MEMO_MAX_LENGTH}자까지 쓸 수 있습니다.`;
   }
   return errors;
 }
 
+/** 숫자와 하이픈만, 숫자가 하나 이상. 서버의 `^(?=.*[0-9])[0-9-]{9,20}$`와 같다. */
+const CONTACT_PHONE_PATTERN = new RegExp(`^(?=.*\\d)[\\d-]{${CONTACT_PHONE_MIN_LENGTH},${CONTACT_PHONE_MAX_LENGTH}}$`);
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /**
  * 요청 본문. 정류장은 고른 순서, 글자는 앞뒤 공백을 뺀다. 병원명·담당자 셋은 늘 넣고, 개월 수는 숫자로 넣는다.
  * 비었거나 공백뿐인 메모는 칸을 만들지 않는다. 개월 수가 `parseContractMonths`를 통과하지 않으면 던진다. 받은 값은 바꾸지 않는다.
- * (설계 변경 2에서 요청 모양이 바뀌어 기존 본문을 비웠다.)
  */
 export function toBookingRequest(selection: StopSelection, values: BookingFormValues): PartnerBookingCreateInput {
-  return notImplemented(selection, values);
+  const contractMonths = parseContractMonths(values.contractMonths);
+  if (contractMonths === null) throw new Error('계약 개월 수가 맞지 않습니다.');
+  const memo = values.memo.trim();
+  return {
+    stopIds: [...selection.keys()],
+    desiredStartDate: values.startDate,
+    advertiserName: values.advertiserName.trim(),
+    contractMonths,
+    contactName: values.contactName.trim(),
+    contactPhone: values.contactPhone.trim(),
+    contactEmail: values.contactEmail.trim(),
+    ...(memo ? { memo } : {}),
+  };
 }
 
 /**
@@ -82,7 +107,10 @@ export function toBookingRequest(selection: StopSelection, values: BookingFormVa
  * 빈 값, 0, 61, 소수(`1.5`), 음수, 부호(`+6`), 글자는 `null`. 정류장 찾기의 개월 수 칸과 신청 폼이 함께 쓴다.
  */
 export function parseContractMonths(text: string): number | null {
-  return notImplemented(text);
+  const value = text.trim();
+  if (!/^\d{1,2}$/.test(value)) return null;
+  const months = Number(value);
+  return months >= MIN_CONTRACT_MONTHS && months <= MAX_CONTRACT_MONTHS ? months : null;
 }
 
 /**
@@ -90,7 +118,8 @@ export function parseContractMonths(text: string): number | null {
  * 4자리 번호를 5자리로 채우는 것은 서버가 한다(받은 글자 그대로 보낸다). 하이픈, 공백이 낀 값, 그 밖의 자릿수는 `null`.
  */
 export function normalizeStopCode(text: string): string | null {
-  return notImplemented(text);
+  const value = text.trim();
+  return /^(\d{9}|\d{4,5})$/.test(value) ? value : null;
 }
 
 export type ContactField = keyof PartnerContact;
@@ -105,8 +134,15 @@ export function fillLastContact<T extends Partial<Record<ContactField, string>>>
   lastContact: PartnerContact | undefined,
   edited: ReadonlySet<ContactField>,
 ): T {
-  return notImplemented(values, lastContact, edited);
+  if (!lastContact) return values;
+  const next = { ...values };
+  for (const field of CONTACT_FIELDS) {
+    if (!edited.has(field)) next[field] = lastContact[field] as T[ContactField];
+  }
+  return next;
 }
+
+const CONTACT_FIELDS: readonly ContactField[] = ['contactName', 'contactPhone', 'contactEmail'];
 
 export interface BookingResultRow {
   stopId: string;

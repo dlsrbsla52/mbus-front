@@ -1,6 +1,6 @@
-import { notImplemented } from '../not-implemented';
-import type { BookingApprovalFailure } from './booking-approval-model';
+import { toBookingApprovalFailure, type BookingApprovalFailure } from './booking-approval-model';
 import type { SalesGrade, UnitPriceSource } from './partner-model';
+import { optionalFields, requireAmount, requireBoolean, requireFields, requireListOf, requireText } from './response-values';
 import type { PaymentPlan } from './sales-model';
 
 // 설계 변경 2(확정 단계): 승인은 건별이고 날짜와 계약 대상을 받지 않는다. 기간, 계약 대상, 부킹일, 납부 방식, 단가는 확정에 붙는다.
@@ -100,9 +100,28 @@ export interface BookingConfirmResponse {
  * `confirmed`, `items`, `failures`는 필수이고 `confirmGroupId`는 선택이다. 목록 순서는 받은 그대로 둔다.
  * - 건마다 `bookingId`·`stopName`이 필수 글자, `arsNo`·`grade`·`unitPriceSource`·`regionName`이 선택 글자,
  *   `unitPrice`가 선택 금액(숫자 또는 숫자 글자 `'12345.00'`, `requireAmount`)이다. 모르는 등급과 출처는 그대로 둔다.
- * - 실패의 규칙은 `toBookingApprovalResponse`와 같다(`bookingId`·`errorCode`·`message`·`conflicts` 필수, 겹친 계약은 네 칸 필수).
+ * - 실패의 규칙은 설계 변경 1의 승인 실패와 같다(`bookingId`·`errorCode`·`message`·`conflicts` 필수, 겹친 계약은 네 칸 필수).
  * 계약에 없는 칸은 버린다.
  */
 export function toBookingConfirmResponse(raw: unknown): BookingConfirmResponse {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '확정 결과');
+  return {
+    confirmed: requireBoolean(fields, 'confirmed'),
+    ...optionalFields(fields, requireText, 'confirmGroupId'),
+    items: requireListOf(fields.items, '확정 값', toBookingConfirmItem),
+    failures: requireListOf(fields.failures, '걸린 부킹', toBookingApprovalFailure),
+  };
+}
+
+function toBookingConfirmItem(raw: unknown): BookingConfirmItem {
+  const fields = requireFields(raw, '확정 값');
+  return {
+    bookingId: requireText(fields, 'bookingId'),
+    stopName: requireText(fields, 'stopName'),
+    ...optionalFields(fields, requireText, 'arsNo'),
+    ...optionalFields(fields, requireText<SalesGrade>, 'grade'),
+    ...optionalFields(fields, requireAmount, 'unitPrice'),
+    ...optionalFields(fields, requireText<UnitPriceSource>, 'unitPriceSource'),
+    ...optionalFields(fields, requireText, 'regionName'),
+  };
 }

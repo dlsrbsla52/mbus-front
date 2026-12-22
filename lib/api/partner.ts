@@ -1,4 +1,3 @@
-import { notImplemented } from '../not-implemented';
 import { api } from './client';
 import { toApiLocalDate } from './date-serializer';
 import {
@@ -20,7 +19,7 @@ import {
   type PartnerStopCheckParams,
   type PartnerStopListParams,
 } from './partner-model';
-import { requirePageOf } from './response-values';
+import { requireListOf, requirePageOf } from './response-values';
 import type { ApiResponse, BackendPage, PageResult } from './types';
 
 const BOOKINGS_PATH = '/api/v1/partner/bookings';
@@ -39,10 +38,10 @@ export const PartnerService = {
    * `GET /api/v1/partner/stops` — 부킹할 수 있는 정류장과 희망 시작일 기준 상태.
    * 설계 변경 2: `contractMonths`가 있으면 함께 보낸다(그 기간으로 상태를 정한다). 없으면 보내지 않는다.
    */
-  stops: ({ keyword, startDate, page, size }: PartnerStopListParams): Promise<PageResult<PartnerStop>> =>
+  stops: ({ keyword, startDate, contractMonths, page, size }: PartnerStopListParams): Promise<PageResult<PartnerStop>> =>
     unwrap<BackendPage<unknown>>(
       api.get('/api/v1/partner/stops', {
-        params: { keyword: keyword?.trim() || undefined, startDate: toApiLocalDate(startDate), page, size },
+        params: { keyword: keyword?.trim() || undefined, startDate: toApiLocalDate(startDate), contractMonths, page, size },
       }),
     ).then((result) => requirePageOf(result, '정류장', toPartnerStop)),
 
@@ -50,7 +49,12 @@ export const PartnerService = {
    * `GET /api/v1/partner/stops/check` — 9자리 정류장 ID나 4·5자리 번호로 정류장을 정확히 찾아 상태와 함께 준다.
    * 번호가 같은 정류장이 여럿이면 모두, 없거나 등급이 없으면 빈 목록이다. 형식이 틀리면 400이다. 날짜는 `toApiLocalDate`를 거친다.
    */
-  checkStop: (params: PartnerStopCheckParams): Promise<PartnerStop[]> => notImplemented(params),
+  checkStop: ({ code, startDate, contractMonths }: PartnerStopCheckParams): Promise<PartnerStop[]> =>
+    unwrap<unknown>(
+      api.get('/api/v1/partner/stops/check', {
+        params: { code: code.trim(), startDate: toApiLocalDate(startDate), contractMonths },
+      }),
+    ).then((list) => requireListOf(list, '정류장', toPartnerStop)),
 
   /** `GET /api/v1/partner/booking-board` — 모든 회사의 부킹된 정류장. 회사 이름은 오지 않는다. */
   board: ({ keyword, page, size }: BookingBoardParams = {}): Promise<PageResult<BookingBoardStop>> =>

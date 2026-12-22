@@ -7,7 +7,7 @@ export type PartnerBookingKey = readonly [typeof PARTNER_BOOKING_KEY_ROOT, strin
 
 /**
  * 규칙은 `partnerKeys`와 같다. 모든 조건(상태, 회사, 묶음, 확정 그룹, 종료일 지남, 검색어, 신청일 두 개, 페이지, 크기)이 키에 들어간다.
- * `endedOnly`를 생략하면 `false`와 같은 키다. 설계 변경 2: 승인 그룹(`approvalGroupId`) 자리는 확정 그룹(`confirmGroupId`)이 쓴다.
+ * `endedOnly`를 생략하면 `false`와 같은 키다.
  */
 export const partnerBookingKeys = {
   list: (params: AdminPartnerBookingListParams): PartnerBookingKey => [
@@ -16,7 +16,7 @@ export const partnerBookingKeys = {
     params.status ?? '',
     params.agencyId ?? '',
     params.bookingGroupId ?? '',
-    params.approvalGroupId ?? '',
+    params.confirmGroupId ?? '',
     params.endedOnly ? 'ended' : '',
     params.keyword?.trim() ?? '',
     params.createdFrom ?? '',

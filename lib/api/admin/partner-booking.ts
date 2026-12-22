@@ -1,23 +1,19 @@
 import {
-  toBookingApprovalResponse,
   toBookingSetting,
-  type BookingApprovalInput,
-  type BookingApprovalResponse,
-  type BookingApprovalUpdateInput,
   type BookingSetting,
   type BookingSettingInput,
   type HoldChangeInput,
 } from '../booking-approval-model';
-import type {
-  BookingApproveInput,
-  BookingConfirmInput,
-  BookingConfirmResponse,
-  BookingConfirmUpdateInput,
-  BookingRevertInput,
-  ConfirmNotesInput,
+import {
+  toBookingConfirmResponse,
+  type BookingApproveInput,
+  type BookingConfirmInput,
+  type BookingConfirmResponse,
+  type BookingConfirmUpdateInput,
+  type BookingRevertInput,
+  type ConfirmNotesInput,
 } from '../booking-confirm-model';
 import { api } from '../client';
-import { notImplemented } from '../../not-implemented';
 import { toApiLocalDate } from '../date-serializer';
 import {
   toAdminPartnerBooking,
@@ -39,19 +35,15 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
 const postAction = (action: string, body: object): Promise<BookingProcessResponse> =>
   unwrap<unknown>(api.post(`${BASE_PATH}/${action}`, body)).then(toBookingProcessResponse);
 
-const postApproval = (action: string, body: object): Promise<BookingApprovalResponse> =>
-  unwrap<unknown>(api.post(`${BASE_PATH}/${action}`, body)).then(toBookingApprovalResponse);
+const postConfirm = (action: string, body: object): Promise<BookingConfirmResponse> =>
+  unwrap<unknown>(api.post(`${BASE_PATH}/${action}`, body)).then(toBookingConfirmResponse);
 
-/** 승인 기간은 LocalDate다. */
-const withApiDates = <T extends { contractStartDate: string; contractEndDate: string }>(input: T): T => ({
+/** 확정의 부킹일과 기간은 LocalDate다. */
+const withApiDates = <T extends { bookingDate: string; contractStartDate: string; contractEndDate: string }>(input: T): T => ({
   ...input,
+  bookingDate: toApiLocalDate(input.bookingDate),
   contractStartDate: toApiLocalDate(input.contractStartDate),
   contractEndDate: toApiLocalDate(input.contractEndDate),
-});
-
-const approvalBody = ({ reason, ...input }: BookingApprovalInput): BookingApprovalInput => ({
-  ...withApiDates(input),
-  reason: reason?.trim() || undefined,
 });
 
 /**
@@ -62,7 +54,7 @@ const approvalBody = ({ reason, ...input }: BookingApprovalInput): BookingApprov
 export const AdminPartnerBookingService = {
   /**
    * `GET /api/v1/admin/reservation/partner-bookings` — 신청일(`createdFrom`·`createdTo`)은 양 끝을 포함한다.
-   * 설계 변경 2: 같은 그룹 고르기는 `confirmGroupId`로 보낸다(`approvalGroupId`는 보내지 않는다).
+   * 같은 그룹 고르기는 `confirmGroupId`(확정 그룹)로 보낸다.
    */
   list: ({
     keyword,
@@ -98,42 +90,29 @@ export const AdminPartnerBookingService = {
   // ── 승인·확정(설계 변경 2). 날짜는 `toApiLocalDate`를 거쳐 보낸다.
 
   /** `POST .../approve` — 건별 승인. 회사가 섞여도 된다. 사유가 비었거나 공백뿐이면 `reason`을 보내지 않는다. */
-  approve: (input: BookingApproveInput): Promise<BookingProcessResponse> => notImplemented(input),
+  approve: ({ bookingIds, reason }: BookingApproveInput): Promise<BookingProcessResponse> =>
+    postAction('approve', { bookingIds, reason: reason?.trim() || undefined }),
 
   /**
    * `POST .../confirm/check` — 저장하지 않고 확정할 수 있는지와 건마다 채울 값(등급, 단가, 지역)을 준다. 잠그지 않는다. `confirmGroupId`가 없다.
    * 요청 전체가 틀리면(회사 섞임 `R0021`, 대상 없음 `R0018`, 사용 중지 `R0019`, 400) 던진다. 건별로 걸린 것은 200에 `confirmed: false`다.
    */
-  checkConfirm: (input: BookingConfirmInput): Promise<BookingConfirmResponse> => notImplemented(input),
+  checkConfirm: (input: BookingConfirmInput): Promise<BookingConfirmResponse> => postConfirm('confirm/check', withApiDates(input)),
 
   /** `POST .../confirm` — 전부 확정하거나 하나도 확정하지 않는다. 거절 규칙은 `checkConfirm`과 같다. */
-  confirm: (input: BookingConfirmInput): Promise<BookingConfirmResponse> => notImplemented(input),
+  confirm: (input: BookingConfirmInput): Promise<BookingConfirmResponse> => postConfirm('confirm', withApiDates(input)),
 
   /** `POST .../confirm/update` — 확정의 기간, 계약 대상, 부킹일, 납부 방식과 건마다 단가·지역을 고친다. 고른 부킹만 새 그룹으로 옮긴다. */
-  updateConfirm: (input: BookingConfirmUpdateInput): Promise<BookingConfirmResponse> => notImplemented(input),
+  updateConfirm: (input: BookingConfirmUpdateInput): Promise<BookingConfirmResponse> =>
+    postConfirm('confirm/update', withApiDates(input)),
 
   /** `PUT .../{bookingId}/confirm-notes` — 확정 줄의 글자 칸 넷을 모두 보내 바꾼다(빠진 칸은 비운다). 확정이 아니면 409 `R0006`. */
-  updateConfirmNotes: (bookingId: string, input: ConfirmNotesInput): Promise<void> => notImplemented(bookingId, input),
+  updateConfirmNotes: (bookingId: string, input: ConfirmNotesInput): Promise<void> =>
+    unwrap<unknown>(api.put(`${BASE_PATH}/${encodeURIComponent(bookingId)}/confirm-notes`, input)).then(() => undefined),
 
   /** `POST .../confirm/revert` — 건별로 확정을 가부킹 완료로 되돌린다. 정류장은 계속 잡혀 있다. 사유는 필수다. */
-  revertConfirm: (input: BookingRevertInput): Promise<BookingProcessResponse> => notImplemented(input),
-
-  // ── 아래 셋은 설계 변경 1(승인에 기간·계약 대상)의 것이다. 백엔드에서 없어지므로 화면을 확정 단계로 바꾸면 지운다.
-
-  /**
-   * @deprecated 백엔드에서 `approve/check`가 없어진다. 화면과 함께 지운다.
-   * `POST .../approve/check` — 저장하지 않고 승인할 수 있는지만 본다. 잠그지 않는다. 결과에 `approvalGroupId`가 없다.
-   * 요청 전체가 틀리면(회사 섞임 `R0021`, 대상 없음 `R0018`, 사용 중지 `R0019`, 날짜 400) 던진다. 건별로 걸린 것은 200에 `approved: false`다.
-   */
-  checkApproval: (input: BookingApprovalInput): Promise<BookingApprovalResponse> =>
-    postApproval('approve/check', approvalBody(input)),
-
-  /** @deprecated `approve`(건별)로 바뀐다. `POST .../approve` — 전부 승인하거나 하나도 승인하지 않는다. 거절 규칙은 `checkApproval`과 같다. 사유가 비었으면 `reason`을 보내지 않는다. */
-  approveAll: (input: BookingApprovalInput): Promise<BookingApprovalResponse> => postApproval('approve', approvalBody(input)),
-
-  /** @deprecated `updateConfirm`으로 바뀐다. `POST .../approval/update` — 가부킹 완료의 기간과 계약 대상을 고친다. 고른 부킹만 새 그룹으로 옮기고, 하나라도 걸리면 아무것도 바꾸지 않는다. */
-  updateApproval: (input: BookingApprovalUpdateInput): Promise<BookingApprovalResponse> =>
-    postApproval('approval/update', withApiDates(input)),
+  revertConfirm: ({ bookingIds, reason }: BookingRevertInput): Promise<BookingProcessResponse> =>
+    postAction('confirm/revert', { bookingIds, reason: reason.trim() }),
 
   // ── 기한 변경·설정
 

@@ -2,6 +2,7 @@ import type { MemberStatus } from './member';
 import type { PaymentPlan } from './sales-model';
 import {
   optionalFields,
+  requireAmount,
   requireBoolean,
   requireFields,
   requireListOf,
@@ -10,11 +11,8 @@ import {
   type ResponseFields,
 } from './response-values';
 
-/**
- * 부킹 상태. 설계 변경 2: 가부킹 완료(`APPROVED`) 뒤에 확정(`CONFIRMED`, 이름표 "확정")이 생긴다.
- * 확정은 정류장을 잡고 만료가 없다. 화면의 상태 색 표(`Record<BookingStatus, …>`)와 함께 이 목록과 이름표에 더한다(구현 몫).
- */
-export const BOOKING_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'COMPLETED'] as const;
+/** 부킹 상태. 가부킹 완료(`APPROVED`) 뒤에 확정(`CONFIRMED`)이 있다. 확정은 정류장을 잡고 만료가 없다. */
+export const BOOKING_STATUSES = ['PENDING', 'APPROVED', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'COMPLETED'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 /**
@@ -38,16 +36,8 @@ export const BOOKING_ACTIONS = [
 export type BookingAction = (typeof BOOKING_ACTIONS)[number];
 
 export type ActorType = 'PARTNER' | 'ADMIN' | 'SYSTEM';
-/**
- * 정류장 상태. 설계 변경 2: 파트너는 전 지역을 팔 수 있어 구역 밖(`OUT_OF_ZONE`)이 없어진다.
- * 화면의 상태 색 표가 아직 이 값을 써서 남겨 두었다. 화면과 함께 타입과 이름표에서 뺀다(구현 몫).
- */
-export type StopState = 'AVAILABLE' | 'BOOKED' | 'OURS' | 'OUT_OF_ZONE';
-/**
- * @deprecated 설계 변경 2에서 관리자 부킹의 구역 판정(`zoneJudgement`)이 없어진다. 목록에는 지역 이름(`regionName`)을 보인다.
- * 화면(`components/manager/partner-booking/shared.tsx`)이 아직 쓴다. 화면과 함께 지운다.
- */
-export type ZoneJudgement = 'ALLOWED' | 'OTHER_ZONE' | 'NO_ZONE' | 'UNKNOWN_REGION';
+/** 정류장 상태. 파트너는 전 지역을 팔 수 있어 구역 밖이 없다(설계 변경 2). */
+export type StopState = 'AVAILABLE' | 'BOOKED' | 'OURS';
 export type SalesGrade = 'SSA' | 'SA' | 'A' | 'B';
 
 /** 확정 줄의 단가를 어디서 가져왔는지. 관리자가 넣은 값(`MANUAL`), 정류장 예외 단가(`STOP`), 등급별 단가(`GRADE`). */
@@ -57,6 +47,7 @@ export type UnitPriceSource = 'MANUAL' | 'STOP' | 'GRADE';
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
   PENDING: '가부킹 신청',
   APPROVED: '가부킹 완료',
+  CONFIRMED: '확정',
   REJECTED: '반려',
   CANCELLED: '취소',
   EXPIRED: '기한 지남',
@@ -87,21 +78,12 @@ export const STOP_STATE_LABEL: Record<StopState, string> = {
   AVAILABLE: '부킹 가능',
   BOOKED: '부킹됨',
   OURS: '우리 부킹',
-  OUT_OF_ZONE: '구역 밖',
 };
 
 export const UNIT_PRICE_SOURCE_LABEL: Record<UnitPriceSource, string> = {
   MANUAL: '직접 입력',
   STOP: '정류장 예외 단가',
   GRADE: '등급별 단가',
-};
-
-/** @deprecated `ZoneJudgement`와 함께 지운다. */
-export const ZONE_JUDGEMENT_LABEL: Record<ZoneJudgement, string> = {
-  ALLOWED: '허용',
-  OTHER_ZONE: '다른 구역',
-  NO_ZONE: '구역 없음',
-  UNKNOWN_REGION: '지역 확인 전',
 };
 
 // ── 파트너 응답
@@ -165,23 +147,6 @@ export interface PartnerBookingCreateResponse {
 }
 
 /**
- * @deprecated 설계 변경 2에서 기간과 계약 대상은 승인이 아니라 확정에 붙는다(`BookingConfirmation`). 응답 변환은 이 칸을 만들지 않는다.
- * 화면이 아직 쓰므로 타입만 남겨 둔다. 화면과 함께 지운다.
- */
-export interface BookingApproval {
-  /** 승인 그룹. 한 번에 승인한 부킹이 같은 값을 갖는다. */
-  groupId: string;
-  contractStartDate: string;
-  contractEndDate: string;
-  contractTargetName: string;
-}
-
-/** @deprecated `BookingApproval`과 함께 지운다. 관리자용은 `AdminBookingConfirmation`이다. */
-export interface AdminBookingApproval extends BookingApproval {
-  contractTargetId: string;
-}
-
-/**
  * 확정 정보(파트너용). 서버는 `CONFIRMED`일 때만 준다. 날짜는 `YYYY-MM-DD`이고 종료일도 포함한다.
  * 파트너에게는 기간과 계약 대상의 이름만 보인다(단가, 등급, 계약 대상 ID와 주소는 없다).
  */
@@ -223,11 +188,8 @@ export interface PartnerBooking {
   stopName: string;
   status: BookingStatus;
   desiredStartDate: string;
-  /**
-   * 병원명. 설계 변경 2부터 신청에 필수라 응답에 늘 있고 응답 변환이 필수로 확인한다.
-   * 지금 변환 본문이 선택으로 읽어 타입은 선택으로 두었다. 구현할 때 필수 타입으로 바꾼다.
-   */
-  advertiserName?: string;
+  /** 병원명. 신청에 필수라 응답에 늘 있다(설계 변경 2 전의 부킹은 빈 글자). */
+  advertiserName: string;
   /** 계약 개월 수(1~60). 신청 정보가 없는 부킹(설계 변경 2 전)에는 없다. 담당자 셋도 같다. */
   contractMonths?: number;
   contactName?: string;
@@ -240,8 +202,6 @@ export interface PartnerBooking {
   holdExpiresAt?: string;
   /** 마지막 승인·반려·가부킹 취소·확정 되돌리기의 사유. */
   decisionReason?: string;
-  /** @deprecated 응답 변환은 만들지 않는다. 화면이 `confirmation`으로 바뀌면 지운다. */
-  approval?: BookingApproval;
   /** 확정(`CONFIRMED`)일 때만 있다. */
   confirmation?: BookingConfirmation;
 }
@@ -271,10 +231,6 @@ export interface AdminPartnerBooking extends PartnerBooking {
   salesGrade?: SalesGrade;
   /** 정류장의 지역 이름. 목록에서 구역 판정 대신 보인다. 지역 데이터가 들어오기 전에는 없다. */
   regionName?: string;
-  /** @deprecated 응답 변환은 만들지 않고, 없어도 던지지 않는다. 화면이 아직 써서 남겨 두었다. 화면과 함께 지운다. */
-  zoneJudgement: ZoneJudgement;
-  /** @deprecated 응답 변환은 만들지 않는다. 화면이 `confirmation`으로 바뀌면 지운다. */
-  approval?: AdminBookingApproval;
   /** 확정(`CONFIRMED`)일 때만 있다. */
   confirmation?: AdminBookingConfirmation;
 }
@@ -369,8 +325,6 @@ export interface AdminPartnerBookingListParams {
   status?: BookingStatus;
   agencyId?: string;
   bookingGroupId?: string;
-  /** @deprecated 확정 그룹(`confirmGroupId`)으로 바뀐다. 화면이 아직 써서 남겨 두었다. 키와 서비스는 보지 않는다. */
-  approvalGroupId?: string;
   /** 확정 그룹. "같은 그룹 고르기"에 쓴다. 서버는 `CONFIRMED`만 거른다(되돌린 부킹에는 옛 그룹이 남아 있다). */
   confirmGroupId?: string;
   /** 참이면 확정 그룹의 종료일이 오늘보다 앞인 확정(`CONFIRMED`)만. */
@@ -403,9 +357,9 @@ function toPartnerStopBooking(raw: unknown): PartnerStopBooking {
 
 /**
  * 파트너와 관리자의 부킹이 함께 쓰는 칸. `confirmation`은 파트너와 관리자의 칸이 달라 따로 읽는다.
- * 설계 변경 2: `advertiserName`은 필수, `contractMonths`(숫자)와 담당자 셋(글자)은 선택이다. `approval`은 읽지 않는다.
+ * `advertiserName`은 필수, `contractMonths`(숫자)와 담당자 셋(글자)은 선택이다.
  */
-function toBookingFields(fields: ResponseFields): Omit<PartnerBooking, 'approval' | 'confirmation'> {
+function toBookingFields(fields: ResponseFields): Omit<PartnerBooking, 'confirmation'> {
   return {
     bookingId: requireText(fields, 'bookingId'),
     bookingGroupId: requireText(fields, 'bookingGroupId'),
@@ -413,24 +367,46 @@ function toBookingFields(fields: ResponseFields): Omit<PartnerBooking, 'approval
     stopName: requireText(fields, 'stopName'),
     status: requireText(fields, 'status'),
     desiredStartDate: requireText(fields, 'desiredStartDate'),
+    advertiserName: requireText(fields, 'advertiserName'),
     requesterName: requireText(fields, 'requesterName'),
     createdAt: requireText(fields, 'createdAt'),
-    ...optionalFields(fields, requireText, 'arsNo', 'advertiserName', 'memo', 'holdExpiresAt', 'decisionReason'),
+    ...optionalFields(fields, requireText, 'arsNo', 'memo', 'holdExpiresAt', 'decisionReason'),
+    ...optionalFields(fields, requireNumber, 'contractMonths'),
+    ...optionalFields(fields, requireText, 'contactName', 'contactPhone', 'contactEmail'),
   };
 }
 
-function toBookingApproval(raw: unknown): BookingApproval {
-  const fields = requireFields(raw, '승인 정보');
+function toBookingConfirmation(raw: unknown): BookingConfirmation {
+  const fields = requireFields(raw, '확정 정보');
   return {
-    groupId: requireText(fields, 'groupId'),
     contractStartDate: requireText(fields, 'contractStartDate'),
     contractEndDate: requireText(fields, 'contractEndDate'),
     contractTargetName: requireText(fields, 'contractTargetName'),
   };
 }
 
-function toAdminBookingApproval(raw: unknown): AdminBookingApproval {
-  return { ...toBookingApproval(raw), contractTargetId: requireText(requireFields(raw, '승인 정보'), 'contractTargetId') };
+function toAdminBookingConfirmation(raw: unknown): AdminBookingConfirmation {
+  const fields = requireFields(raw, '확정 정보');
+  return {
+    ...toBookingConfirmation(raw),
+    groupId: requireText(fields, 'groupId'),
+    contractTargetId: requireText(fields, 'contractTargetId'),
+    bookingDate: requireText(fields, 'bookingDate'),
+    paymentType: requireText(fields, 'paymentType'),
+    grade: requireText(fields, 'grade'),
+    unitPrice: requireAmount(fields, 'unitPrice'),
+    unitPriceSource: requireText(fields, 'unitPriceSource'),
+    ...optionalFields(fields, requireText, 'regionName', 'creativeNote', 'reportNote', 'replacementNote', 'note'),
+  };
+}
+
+function toPartnerContact(raw: unknown): PartnerContact {
+  const fields = requireFields(raw, '담당자');
+  return {
+    contactName: requireText(fields, 'contactName'),
+    contactPhone: requireText(fields, 'contactPhone'),
+    contactEmail: requireText(fields, 'contactEmail'),
+  };
 }
 
 function toPartnerBookingCreateResult(raw: unknown): PartnerBookingCreateResult {
@@ -486,6 +462,7 @@ export function toPartnerMe(raw: unknown): PartnerMe {
     agencyName: requireText(fields, 'agencyName'),
     bookingLimit: requireNumber(fields, 'bookingLimit'),
     bookingCount: requireNumber(fields, 'bookingCount'),
+    ...optionalFields(fields, (me, key) => toPartnerContact(me[key]), 'lastContact'),
   };
 }
 
@@ -528,7 +505,7 @@ export function toPartnerBookingCreateResponse(raw: unknown): PartnerBookingCrea
 }
 
 /**
- * 관리자용 칸(회사, 좌표, 등급, 지역, 구역 판정)이 섞여 와도 버린다. `approval`은 와도 버린다(설계 변경 2).
+ * 관리자용 칸(회사, 좌표, 등급, 지역)이 섞여 와도 버린다.
  * `confirmation`은 선택이고, 있으면 세 칸(`contractStartDate`, `contractEndDate`, `contractTargetName`)이 필수다.
  * 상태와 상관없이 오면 옮긴다. 관리자용 확정 칸(그룹, 계약 대상 ID, 부킹일, 납부 방식, 등급, 단가, 지역, 글자 칸)은 와도 버린다.
  */
@@ -536,7 +513,7 @@ export function toPartnerBooking(raw: unknown): PartnerBooking {
   const fields = requireFields(raw, '부킹');
   return {
     ...toBookingFields(fields),
-    ...optionalFields(fields, (booking, key) => toBookingApproval(booking[key]), 'approval'),
+    ...optionalFields(fields, (booking, key) => toBookingConfirmation(booking[key]), 'confirmation'),
   };
 }
 
@@ -551,7 +528,6 @@ export function toPartnerBookingDetail(raw: unknown): PartnerBookingDetail {
 
 /**
  * `PartnerBooking`의 규칙에 관리자 칸을 더한다. 좌표, 등급, 지역 이름(`regionName`)은 선택이다.
- * 설계 변경 2: `zoneJudgement`와 `approval`은 읽지 않는다(없어도 던지지 않고, 와도 버린다).
  * `confirmation`은 선택이고, 있으면 `groupId`, `contractTargetId`, `contractTargetName`, `bookingDate`, `contractStartDate`,
  * `contractEndDate`, `paymentType`, `grade`, `unitPriceSource`(글자)와 `unitPrice`(숫자 또는 숫자 글자)가 필수,
  * `regionName`, `creativeNote`, `reportNote`, `replacementNote`, `note`는 선택이다. 계약 대상의 사업자등록번호, 주소, 메모는 와도 버린다.
@@ -564,10 +540,9 @@ export function toAdminPartnerBooking(raw: unknown): AdminPartnerBooking {
     agencyName: requireText(fields, 'agencyName'),
     requesterId: requireText(fields, 'requesterId'),
     standardStopId: requireText(fields, 'standardStopId'),
-    zoneJudgement: requireText(fields, 'zoneJudgement'),
-    ...optionalFields(fields, requireText, 'xCrd', 'yCrd'),
+    ...optionalFields(fields, requireText, 'xCrd', 'yCrd', 'regionName'),
     ...optionalFields(fields, requireText<SalesGrade>, 'salesGrade'),
-    ...optionalFields(fields, (booking, key) => toAdminBookingApproval(booking[key]), 'approval'),
+    ...optionalFields(fields, (booking, key) => toAdminBookingConfirmation(booking[key]), 'confirmation'),
   };
 }
 

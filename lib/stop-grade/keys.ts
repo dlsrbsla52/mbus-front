@@ -1,5 +1,4 @@
 import type { ManagedStopListParams } from '../api/grade-model';
-import { notImplemented } from '../not-implemented';
 
 export const STOP_GRADE_KEY_ROOT = 'admin-stop-grade';
 
@@ -18,7 +17,7 @@ export const stopGradeKeys = {
     size ?? 20,
   ],
   /** 등급별 단가 목록. 조건이 없어 늘 같은 키이고 종류가 다른 키와 다르다. */
-  gradePrices: (): StopGradeKey => notImplemented(),
+  gradePrices: (): StopGradeKey => [STOP_GRADE_KEY_ROOT, 'grade-prices'],
 };
 
 /** 등급표 화면의 키면 참. 올리기·적용·삭제 뒤 모두 다시 읽는다. */
@@ -32,5 +31,5 @@ export function isStopGradeKey(key: unknown): boolean {
  * 문자열, `null`, 빈 배열, 다른 화면의 키는 거짓이다.
  */
 export function isGradePriceKey(key: unknown): boolean {
-  return notImplemented(key);
+  return isStopGradeKey(key) && (key as StopGradeKey)[1] === 'grade-prices';
 }

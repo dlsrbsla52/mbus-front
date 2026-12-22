@@ -1,6 +1,5 @@
 import type { PartnerBookingCreateResponse, PartnerStop } from '../api/partner-model';
 import { RESULT_CODES } from '../api/result-codes';
-import { notImplemented } from '../not-implemented';
 
 /** 한 번에 신청할 수 있는 정류장 수. */
 export const MAX_BOOKING_STOPS = 100;
@@ -50,7 +49,7 @@ export interface StopPeriod {
  * 개월 수가 없다가 생기거나 있다가 없어져도 바뀐 것이다. 받은 선택은 바꾸지 않는다.
  */
 export function selectionAfterPeriodChange(selection: StopSelection, prev: StopPeriod, next: StopPeriod): StopSelection {
-  return notImplemented(selection, prev, next);
+  return prev.startDate === next.startDate && prev.contractMonths === next.contractMonths ? selection : new Map();
 }
 
 /**

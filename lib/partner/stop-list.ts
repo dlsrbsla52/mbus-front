@@ -1,4 +1,3 @@
-import { notImplemented } from '../not-implemented';
 import type { StopPeriod } from './selection';
 
 /** 희망 시작일과 함께 둔 정류장 목록. 정류장 상태는 희망 시작일에 따라 다르다. */
@@ -25,5 +24,5 @@ export interface PeriodStops<T> extends StopPeriod {
  * 개월 수가 없는 것과 있는 것은 다른 기간이다. 기간을 바꾼 뒤 새 목록을 받는 동안 이전 기간의 상태로 정류장을 고르지 않게 한다.
  */
 export function stopsOfPeriod<T>(loaded: PeriodStops<T> | undefined, period: StopPeriod): T | undefined {
-  return notImplemented(loaded, period);
+  return loaded?.startDate === period.startDate && loaded.contractMonths === period.contractMonths ? loaded.page : undefined;
 }

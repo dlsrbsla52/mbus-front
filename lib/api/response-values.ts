@@ -1,4 +1,3 @@
-import { notImplemented } from '../not-implemented';
 import { toPageResult, type BackendPage, type PageResult } from './types';
 
 /**
@@ -38,7 +37,10 @@ export function requireNumber(fields: ResponseFields, key: string): number {
  * 0은 그대로 받는다(값이 0보다 커야 하는지는 화면 규칙이 아니라 서버가 정한다).
  */
 export function requireAmount(fields: ResponseFields, key: string): number {
-  return notImplemented(fields, key);
+  const value = fields[key];
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value === 'string' && /^-?\d+(\.\d+)?$/.test(value.trim())) return Number(value.trim());
+  throw contractError(`${key} 값이 없거나 금액이 아닙니다.`);
 }
 
 export function requireBoolean(fields: ResponseFields, key: string): boolean {
