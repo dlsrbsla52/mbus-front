@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Drawer from '@/components/common/Drawer';
 import SkeletonBlock from '@/components/common/Skeleton';
 import StopNumber from '@/components/common/StopNumber';
-import { usePartnerBooking } from '@/hooks/manager/partner-booking/usePartnerBookings';
+import { usePartnerBooking, useRevalidatePartnerBookings } from '@/hooks/manager/partner-booking/usePartnerBookings';
 import { AdminPartnerBookingService } from '@/lib/api/admin/partner-booking';
 import { formatKstDateTime, kstToday } from '@/lib/api/date-serializer';
 import {
@@ -16,18 +16,22 @@ import {
   type AdminPartnerBookingHistory,
 } from '@/lib/api/partner-model';
 import { MAX_PROCESS_BOOKINGS, availableActions } from '@/lib/partner-booking/actions';
+import { approvalUpdateGroup } from '@/lib/partner-booking/approval';
 import { NO_EXPIRY_LABEL, holdExpiryText } from '@/lib/partner/hold-expiry';
 import { FormError, InfoItem, QueryState, errorText, primaryButton, secondaryButton } from '../sales/shared';
+import { Notice } from '../sales/version/VersionCompare';
 import { ApprovalEndedBadge, BookingStatusBadge, ZoneJudgementView, approvalPeriodText, isApprovalEnded } from './shared';
 
 /**
  * 부킹 하나의 전체 값과 이력(누가, 언제, 무엇을, 사유). 가부킹 완료면 기간과 계약 대상을 보이고 "승인 정보 수정"(같은 그룹의
  * 가부킹 완료를 모두 고른 채 연다)을, 가부킹 신청·완료면 "기한 변경"을 연다. 열리는 드로어는 이 드로어 위에 겹친다.
+ * 부킹이 바뀌면 새로 그린다(`key`). 닫거나 바뀐 뒤에 온 그룹 응답은 버린다.
  */
 export default function BookingDetailDrawer({
   bookingId,
   notice,
   onClose,
+  onLoaded,
   onEditApproval,
   onChangeHold,
 }: {
@@ -35,17 +39,34 @@ export default function BookingDetailDrawer({
   /** 이 드로어에서 연 처리의 결과. */
   notice: ReactNode;
   onClose: () => void;
+  /** 부킹을 읽을 때마다 알린다. 목록에서 고른 값을 새 값으로 덮는다. */
+  onLoaded: (booking: AdminPartnerBooking) => void;
   onEditApproval: (group: AdminPartnerBooking[]) => void;
   onChangeHold: (booking: AdminPartnerBooking) => void;
 }) {
   const { data, error, mutate } = usePartnerBooking(bookingId);
+  const revalidate = useRevalidatePartnerBookings();
   const [today] = useState(() => kstToday());
   const [groupLoading, setGroupLoading] = useState(false);
   const [groupError, setGroupError] = useState('');
+  const [groupNotice, setGroupNotice] = useState('');
+  const open = useRef(false);
   const booking = data?.booking;
+
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (booking) onLoaded(booking);
+  }, [booking, onLoaded]);
 
   const editApproval = async (approval: AdminBookingApproval) => {
     setGroupError('');
+    setGroupNotice('');
     setGroupLoading(true);
     try {
       const group = await AdminPartnerBookingService.list({
@@ -53,11 +74,19 @@ export default function BookingDetailDrawer({
         status: 'APPROVED',
         size: MAX_PROCESS_BOOKINGS,
       });
-      onEditApproval(group.content.length > 0 ? group.content : booking ? [booking] : []);
+      if (!open.current) return;
+      const targets = approvalUpdateGroup(bookingId, group.content);
+      if (targets) {
+        onEditApproval(targets);
+        return;
+      }
+      // 그사이 이 부킹이 다른 그룹으로 옮겨졌거나 가부킹 완료가 아니게 됐다. 상세와 목록을 다시 읽는다.
+      setGroupNotice('그사이 이 부킹의 승인 정보나 상태가 바뀌었습니다. 다시 읽은 내용을 확인한 뒤 수정하세요.');
+      await revalidate();
     } catch (e) {
-      setGroupError(errorText(e, '같은 그룹의 부킹을 불러오지 못했습니다.'));
+      if (open.current) setGroupError(errorText(e, '같은 그룹의 부킹을 불러오지 못했습니다.'));
     } finally {
-      setGroupLoading(false);
+      if (open.current) setGroupLoading(false);
     }
   };
 
@@ -103,6 +132,7 @@ export default function BookingDetailDrawer({
           <div className="flex flex-col gap-6">
             {notice}
             <FormError message={groupError} />
+            <div role="status">{groupNotice && <Notice tone="warning">{groupNotice}</Notice>}</div>
             {data.booking.approval && <ApprovalFacts booking={data.booking} approval={data.booking.approval} today={today} />}
             <BookingFacts booking={data.booking} />
             <BookingHistory history={data.history} />
