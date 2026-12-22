@@ -22,6 +22,7 @@ import {
   toggleStop,
   type StopSelection,
 } from '@/lib/partner/selection';
+import { stopsOfDate } from '@/lib/partner/stop-list';
 import BookingRequestDrawer from './BookingRequestDrawer';
 import { PARTNER_PAGE_SIZES, StopStateBadge } from './shared';
 
@@ -34,7 +35,8 @@ type StopQuery = PartnerStopListParams & { page: number; size: number };
 export default function StopFinder() {
   const [today] = useState(kstToday);
   const [query, setQuery] = useState<StopQuery>({ startDate: today, page: 0, size: DEFAULT_PAGE_SIZE });
-  const { data, error, isLoading, isValidating, mutate } = usePartnerStops(query);
+  const { data: loaded, error, isValidating, mutate } = usePartnerStops(query);
+  const data = stopsOfDate(loaded, query.startDate);
   const revalidate = useRevalidatePartner();
   const [selection, setSelection] = useState<StopSelection>(new Map());
   const [requesting, setRequesting] = useState(false);
@@ -130,7 +132,7 @@ export default function StopFinder() {
             columns={columns}
             rows={data?.content ?? []}
             rowKey={(stop) => stop.stopId}
-            loading={!data && isLoading}
+            loading={!data && isValidating}
             empty={
               query.keyword ? (
                 <EmptyState

@@ -3,12 +3,27 @@
 import { useCallback } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { PartnerService } from '@/lib/api/partner';
-import type { BookingBoardParams, PartnerBookingListParams, PartnerStopListParams } from '@/lib/api/partner-model';
+import type {
+  BookingBoardParams,
+  PartnerBookingListParams,
+  PartnerStop,
+  PartnerStopListParams,
+} from '@/lib/api/partner-model';
+import type { PageResult } from '@/lib/api/types';
 import { isPartnerKey, partnerKeys } from '@/lib/partner/keys';
+import type { DatedStops } from '@/lib/partner/stop-list';
 
-/** 희망 시작일 기준 상태가 붙은 정류장 목록. 조건을 바꾸는 동안 앞 목록을 그대로 보여 준다. */
+/**
+ * 희망 시작일 기준 상태가 붙은 정류장 목록. 조건을 바꾸는 동안 앞 목록을 그대로 두므로 어느 날짜의 목록인지 함께 돌려준다.
+ * 화면은 `stopsOfDate`로 지금 날짜의 목록만 쓴다.
+ */
 export const usePartnerStops = (params: PartnerStopListParams) =>
-  useSWR(partnerKeys.stops(params), () => PartnerService.stops(params), { keepPreviousData: true });
+  useSWR(
+    partnerKeys.stops(params),
+    (): Promise<DatedStops<PageResult<PartnerStop>>> =>
+      PartnerService.stops(params).then((page) => ({ startDate: params.startDate, page })),
+    { keepPreviousData: true },
+  );
 
 /** 모든 회사의 부킹된 정류장(최신순). */
 export const useBookingBoard = (params: BookingBoardParams) =>
