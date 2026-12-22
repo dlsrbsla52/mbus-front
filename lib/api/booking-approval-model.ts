@@ -1,4 +1,4 @@
-import { notImplemented } from '../not-implemented';
+import { optionalFields, requireBoolean, requireFields, requireListOf, requireNumber, requireText } from './response-values';
 
 // ── 요청
 
@@ -78,7 +78,33 @@ export type BookingSettingInput = BookingSetting;
  * 겹친 계약은 네 칸이 모두 필수다. 실패와 겹친 계약의 순서는 받은 그대로 둔다. 모르는 결과 코드도 그대로 둔다.
  */
 export function toBookingApprovalResponse(raw: unknown): BookingApprovalResponse {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '승인 결과');
+  return {
+    approved: requireBoolean(fields, 'approved'),
+    ...optionalFields(fields, requireText, 'approvalGroupId'),
+    failures: requireListOf(fields.failures, '걸린 부킹', toBookingApprovalFailure),
+  };
+}
+
+function toBookingApprovalFailure(raw: unknown): BookingApprovalFailure {
+  const fields = requireFields(raw, '걸린 부킹');
+  return {
+    bookingId: requireText(fields, 'bookingId'),
+    ...optionalFields(fields, requireText, 'stopName'),
+    errorCode: requireText(fields, 'errorCode'),
+    message: requireText(fields, 'message'),
+    conflicts: requireListOf(fields.conflicts, '겹친 계약', toApprovalConflict),
+  };
+}
+
+function toApprovalConflict(raw: unknown): ApprovalConflict {
+  const fields = requireFields(raw, '겹친 계약');
+  return {
+    contractId: requireText(fields, 'contractId'),
+    contractorName: requireText(fields, 'contractorName'),
+    startDate: requireText(fields, 'startDate'),
+    endDate: requireText(fields, 'endDate'),
+  };
 }
 
 /**
@@ -86,5 +112,7 @@ export function toBookingApprovalResponse(raw: unknown): BookingApprovalResponse
  * 거짓이면 `defaultHoldDays`가 숫자로 있어야 하고, 없거나 `null`이거나 숫자가 아니면 던진다(만료 기간을 모르는 채 보여 주지 않는다).
  */
 export function toBookingSetting(raw: unknown): BookingSetting {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '기본 유지 기간');
+  if (requireBoolean(fields, 'noExpiry')) return { noExpiry: true };
+  return { noExpiry: false, defaultHoldDays: requireNumber(fields, 'defaultHoldDays') };
 }

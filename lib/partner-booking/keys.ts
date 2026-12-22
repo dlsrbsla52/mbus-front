@@ -1,5 +1,5 @@
 import type { AdminPartnerBookingListParams } from '../api/partner-model';
-import { notImplemented } from '../not-implemented';
+import { isContractTargetKey } from '../contract-target/keys';
 
 export const PARTNER_BOOKING_KEY_ROOT = 'admin-partner-booking';
 
@@ -16,6 +16,8 @@ export const partnerBookingKeys = {
     params.status ?? '',
     params.agencyId ?? '',
     params.bookingGroupId ?? '',
+    params.approvalGroupId ?? '',
+    params.endedOnly ? 'ended' : '',
     params.keyword?.trim() ?? '',
     params.createdFrom ?? '',
     params.createdTo ?? '',
@@ -24,7 +26,7 @@ export const partnerBookingKeys = {
   ],
   detail: (bookingId: string): PartnerBookingKey => [PARTNER_BOOKING_KEY_ROOT, 'detail', bookingId],
   /** 기본 유지 기간. 종류가 목록·상세와 다르다. */
-  setting: (): PartnerBookingKey => notImplemented(),
+  setting: (): PartnerBookingKey => [PARTNER_BOOKING_KEY_ROOT, 'setting'],
 };
 
 /** 부킹 관리 키면 참. 처리한 뒤 목록과 상세를 모두 다시 읽는다. */
@@ -49,5 +51,14 @@ export type PartnerBookingChange =
  * 문자열, `null`, 빈 배열, 다른 화면의 키는 어느 변경에도 고르지 않는다.
  */
 export function partnerBookingRevalidationFilter(change: PartnerBookingChange): (key: unknown) => boolean {
-  return notImplemented(change);
+  const isSetting = (key: unknown) => isPartnerBookingKey(key) && (key as PartnerBookingKey)[1] === 'setting';
+  const isBooking = (key: unknown) => isPartnerBookingKey(key) && !isSetting(key);
+  switch (change.type) {
+    case 'BOOKINGS':
+      return isBooking;
+    case 'SETTING':
+      return isSetting;
+    case 'CONTRACT_TARGET':
+      return (key) => isBooking(key) || isContractTargetKey(key);
+  }
 }

@@ -1,4 +1,4 @@
-import { notImplemented } from '../not-implemented';
+import { optionalFields, requireFields, requireText } from './response-values';
 
 /** 계약 대상의 상태. 지우지 않고 사용 중지한다. 승인할 때는 사용 중인 대상만 고른다. */
 export const CONTRACT_TARGET_STATUSES = ['ACTIVE', 'INACTIVE'] as const;
@@ -48,5 +48,12 @@ export interface ContractTargetUpdateInput extends ContractTargetCreateInput {
  * 계약에 없는 칸(등록한 사람, 고친 일시 등)은 버리고, 모르는 상태는 그대로 둔다.
  */
 export function toContractTarget(raw: unknown): ContractTarget {
-  return notImplemented(raw);
+  const fields = requireFields(raw, '계약 대상');
+  return {
+    id: requireText(fields, 'id'),
+    name: requireText(fields, 'name'),
+    status: requireText<ContractTargetStatus>(fields, 'status'),
+    createdAt: requireText(fields, 'createdAt'),
+    ...optionalFields(fields, requireText, 'businessNo', 'address', 'memo'),
+  };
 }

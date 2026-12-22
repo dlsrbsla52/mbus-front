@@ -1,5 +1,13 @@
 import type { MemberStatus } from './member';
-import { optionalFields, requireBoolean, requireFields, requireListOf, requireNumber, requireText } from './response-values';
+import {
+  optionalFields,
+  requireBoolean,
+  requireFields,
+  requireListOf,
+  requireNumber,
+  requireText,
+  type ResponseFields,
+} from './response-values';
 
 export const BOOKING_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'EXPIRED', 'COMPLETED'] as const;
 export type BookingStatus = (typeof BOOKING_STATUSES)[number];
@@ -20,8 +28,8 @@ export type SalesGrade = 'SSA' | 'SA' | 'A' | 'B';
 
 /** 화면은 모두 이 이름표를 쓴다. `PENDING`은 가부킹 신청, `APPROVED`는 가부킹 완료다. 회원 예약의 이름표와는 따로다. */
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
-  PENDING: '승인 대기',
-  APPROVED: '부킹 확정',
+  PENDING: '가부킹 신청',
+  APPROVED: '가부킹 완료',
   REJECTED: '반려',
   CANCELLED: '취소',
   EXPIRED: '기한 지남',
@@ -35,7 +43,7 @@ export const BOOKING_ACTION_LABEL: Record<BookingAction, string> = {
   CANCELLED: '신청 취소',
   HOLD_CHANGED: '기한 변경',
   APPROVAL_UPDATED: '승인 정보 수정',
-  APPROVAL_CANCELLED: '확정 취소',
+  APPROVAL_CANCELLED: '가부킹 취소',
   EXPIRED: '기한 지남',
   COMPLETED: '계약 완료',
 };
@@ -273,8 +281,37 @@ function toPartnerStopBooking(raw: unknown): PartnerStopBooking {
   return {
     bookingId: requireText(fields, 'bookingId'),
     status: requireText(fields, 'status'),
-    holdExpiresAt: requireText(fields, 'holdExpiresAt'),
+    ...optionalFields(fields, requireText, 'holdExpiresAt'),
   };
+}
+
+/** 파트너와 관리자의 부킹이 함께 쓰는 칸. `approval`은 계약 대상 칸이 서로 달라 따로 읽는다. */
+function toBookingFields(fields: ResponseFields): Omit<PartnerBooking, 'approval'> {
+  return {
+    bookingId: requireText(fields, 'bookingId'),
+    bookingGroupId: requireText(fields, 'bookingGroupId'),
+    stopId: requireText(fields, 'stopId'),
+    stopName: requireText(fields, 'stopName'),
+    status: requireText(fields, 'status'),
+    desiredStartDate: requireText(fields, 'desiredStartDate'),
+    requesterName: requireText(fields, 'requesterName'),
+    createdAt: requireText(fields, 'createdAt'),
+    ...optionalFields(fields, requireText, 'arsNo', 'advertiserName', 'memo', 'holdExpiresAt', 'decisionReason'),
+  };
+}
+
+function toBookingApproval(raw: unknown): BookingApproval {
+  const fields = requireFields(raw, '승인 정보');
+  return {
+    groupId: requireText(fields, 'groupId'),
+    contractStartDate: requireText(fields, 'contractStartDate'),
+    contractEndDate: requireText(fields, 'contractEndDate'),
+    contractTargetName: requireText(fields, 'contractTargetName'),
+  };
+}
+
+function toAdminBookingApproval(raw: unknown): AdminBookingApproval {
+  return { ...toBookingApproval(raw), contractTargetId: requireText(requireFields(raw, '승인 정보'), 'contractTargetId') };
 }
 
 function toPartnerBookingCreateResult(raw: unknown): PartnerBookingCreateResult {
@@ -375,15 +412,8 @@ export function toPartnerBookingCreateResponse(raw: unknown): PartnerBookingCrea
 export function toPartnerBooking(raw: unknown): PartnerBooking {
   const fields = requireFields(raw, '부킹');
   return {
-    bookingId: requireText(fields, 'bookingId'),
-    bookingGroupId: requireText(fields, 'bookingGroupId'),
-    stopId: requireText(fields, 'stopId'),
-    stopName: requireText(fields, 'stopName'),
-    status: requireText(fields, 'status'),
-    desiredStartDate: requireText(fields, 'desiredStartDate'),
-    requesterName: requireText(fields, 'requesterName'),
-    createdAt: requireText(fields, 'createdAt'),
-    ...optionalFields(fields, requireText, 'arsNo', 'advertiserName', 'memo', 'holdExpiresAt', 'decisionReason'),
+    ...toBookingFields(fields),
+    ...optionalFields(fields, (booking, key) => toBookingApproval(booking[key]), 'approval'),
   };
 }
 
@@ -403,8 +433,7 @@ export function toPartnerBookingDetail(raw: unknown): PartnerBookingDetail {
 export function toAdminPartnerBooking(raw: unknown): AdminPartnerBooking {
   const fields = requireFields(raw, '부킹');
   return {
-    // 선언 단계: 타입만 맞춘다. 관리자 `approval`(계약 대상 ID 포함)은 구현에서 따로 읽는다.
-    ...(toPartnerBooking(raw) as Omit<PartnerBooking, 'approval'>),
+    ...toBookingFields(fields),
     agencyId: requireText(fields, 'agencyId'),
     agencyName: requireText(fields, 'agencyName'),
     requesterId: requireText(fields, 'requesterId'),
@@ -412,6 +441,7 @@ export function toAdminPartnerBooking(raw: unknown): AdminPartnerBooking {
     zoneJudgement: requireText(fields, 'zoneJudgement'),
     ...optionalFields(fields, requireText, 'xCrd', 'yCrd'),
     ...optionalFields(fields, requireText<SalesGrade>, 'salesGrade'),
+    ...optionalFields(fields, (booking, key) => toAdminBookingApproval(booking[key]), 'approval'),
   };
 }
 

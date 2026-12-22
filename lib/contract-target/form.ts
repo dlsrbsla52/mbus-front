@@ -4,7 +4,6 @@ import type {
   ContractTargetStatus,
   ContractTargetUpdateInput,
 } from '../api/contract-target-model';
-import { notImplemented } from '../not-implemented';
 
 /** 백엔드 칸 길이와 같다. */
 export const CONTRACT_TARGET_NAME_MAX_LENGTH = 100;
@@ -25,8 +24,10 @@ export type ContractTargetFormErrors = Partial<Record<keyof ContractTargetFormVa
 
 /** 사업자등록번호에서 하이픈(`-`)을 모두 빼고 앞뒤 공백을 뺀다. 다른 글자는 그대로 둔다(검사는 `validateContractTargetForm`). */
 export function normalizeBusinessNo(value: string): string {
-  return notImplemented(value);
+  return value.replaceAll('-', '').trim();
 }
+
+const BUSINESS_NO_PATTERN = new RegExp(`^\\d{${BUSINESS_NO_LENGTH}}$`);
 
 /**
  * 칸별 오류. 문제가 없으면 `{}`. 글자 수는 앞뒤 공백을 뺀 길이로 센다.
@@ -35,7 +36,21 @@ export function normalizeBusinessNo(value: string): string {
  * - `address`: 비워도 되고 200자까지. `memo`: 비워도 되고 500자까지.
  */
 export function validateContractTargetForm(values: ContractTargetFormValues): ContractTargetFormErrors {
-  return notImplemented(values);
+  const errors: ContractTargetFormErrors = {};
+  const name = values.name.trim();
+  if (!name) errors.name = '이름을 입력하세요.';
+  else if (name.length > CONTRACT_TARGET_NAME_MAX_LENGTH) errors.name = `이름은 ${CONTRACT_TARGET_NAME_MAX_LENGTH}자까지 쓸 수 있습니다.`;
+  const businessNo = normalizeBusinessNo(values.businessNo);
+  if (businessNo && !BUSINESS_NO_PATTERN.test(businessNo)) {
+    errors.businessNo = `사업자등록번호는 숫자 ${BUSINESS_NO_LENGTH}자리로 입력하세요. 하이픈(-)은 넣어도 됩니다.`;
+  }
+  if (values.address.trim().length > CONTRACT_TARGET_ADDRESS_MAX_LENGTH) {
+    errors.address = `주소는 ${CONTRACT_TARGET_ADDRESS_MAX_LENGTH}자까지 쓸 수 있습니다.`;
+  }
+  if (values.memo.trim().length > CONTRACT_TARGET_MEMO_MAX_LENGTH) {
+    errors.memo = `메모는 ${CONTRACT_TARGET_MEMO_MAX_LENGTH}자까지 쓸 수 있습니다.`;
+  }
+  return errors;
 }
 
 /**
@@ -43,7 +58,15 @@ export function validateContractTargetForm(values: ContractTargetFormValues): Co
  * 비었거나 공백뿐인(번호는 하이픈뿐인) 선택 칸은 만들지 않는다.
  */
 export function toContractTargetInput(values: ContractTargetFormValues): ContractTargetCreateInput {
-  return notImplemented(values);
+  const optional = {
+    businessNo: normalizeBusinessNo(values.businessNo),
+    address: values.address.trim(),
+    memo: values.memo.trim(),
+  };
+  return {
+    name: values.name.trim(),
+    ...Object.fromEntries(Object.entries(optional).filter(([, value]) => value !== '')),
+  };
 }
 
 /** 수정 요청 본문. 규칙은 `toContractTargetInput`과 같고 `status`를 더한다. 비운 선택 칸은 보내지 않아 서버에서 비워진다. */
@@ -51,13 +74,16 @@ export function toContractTargetUpdateInput(
   values: ContractTargetFormValues,
   status: ContractTargetStatus,
 ): ContractTargetUpdateInput {
-  return notImplemented(values, status);
+  return { ...toContractTargetInput(values), status };
 }
 
 /** 수정 폼의 처음 값. 없는 선택 칸은 `''`다. */
 export function contractTargetFormValues(target: ContractTarget): ContractTargetFormValues {
-  return notImplemented(target);
+  return { name: target.name, businessNo: target.businessNo ?? '', address: target.address ?? '', memo: target.memo ?? '' };
 }
+
+/** 이름 비교용: 모든 공백을 빼고 영문을 소문자로. */
+const nameKey = (name: string) => name.replace(/\s+/g, '').toLowerCase();
 
 /**
  * 등록 팝업에서 적은 이름과 비슷한 기존 대상("이 대상 쓰기"로 고를 것). 막지는 않는다.
@@ -66,5 +92,12 @@ export function contractTargetFormValues(target: ContractTarget): ContractTarget
  * 이름이 같은 대상을 먼저, 나머지는 받은 순서대로 준다. 받은 목록은 바꾸지 않는다.
  */
 export function similarContractTargets(name: string, candidates: readonly ContractTarget[]): ContractTarget[] {
-  return notImplemented(name, candidates);
+  const key = nameKey(name);
+  if (!key) return [];
+  const similar = candidates.filter((target) => {
+    if (target.status === 'INACTIVE') return false;
+    const other = nameKey(target.name);
+    return other !== '' && (other.includes(key) || key.includes(other));
+  });
+  return [...similar.filter((target) => nameKey(target.name) === key), ...similar.filter((target) => nameKey(target.name) !== key)];
 }

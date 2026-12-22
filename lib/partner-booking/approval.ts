@@ -4,9 +4,11 @@ import type {
   BookingApprovalResponse,
   BookingApprovalUpdateInput,
 } from '../api/booking-approval-model';
+import { isValidLocalDate } from '../api/date-serializer';
 import type { AdminPartnerBooking } from '../api/partner-model';
-import { notImplemented } from '../not-implemented';
-import type { BookingSelection } from './actions';
+import { RESULT_CODES, resultCodeOf } from '../api/result-codes';
+import { bookingErrorMessage } from '../partner/messages';
+import { BOOKING_REASON_MAX_LENGTH, type BookingSelection } from './actions';
 
 /** 승인(`APPROVE`)과 승인 정보 수정(`UPDATE`). 수정에는 시작일의 "오늘부터" 조건과 사유가 없다. */
 export type ApprovalMode = 'APPROVE' | 'UPDATE';
@@ -31,7 +33,8 @@ export function defaultContractStartDate(
   bookings: readonly Pick<AdminPartnerBooking, 'desiredStartDate'>[],
   today: string,
 ): string {
-  return notImplemented(bookings, today);
+  const starts = new Set(bookings.map(({ desiredStartDate }) => (desiredStartDate > today ? desiredStartDate : today)));
+  return starts.size === 1 ? [...starts][0] : '';
 }
 
 /**
@@ -43,7 +46,18 @@ export function defaultContractStartDate(
  * 희망 시작일과 달라도 된다.
  */
 export function validateApprovalForm(mode: ApprovalMode, values: ApprovalFormValues, today: string): ApprovalFormErrors {
-  return notImplemented(mode, values, today);
+  const errors: ApprovalFormErrors = {};
+  const { contractStartDate: start, contractEndDate: end } = values;
+  const startValid = isValidLocalDate(start);
+  if (!startValid) errors.contractStartDate = '시작일을 고르세요.';
+  else if (mode === 'APPROVE' && start < today) errors.contractStartDate = '시작일은 오늘부터 고를 수 있습니다.';
+  if (!isValidLocalDate(end)) errors.contractEndDate = '종료일을 고르세요.';
+  else if (startValid && end < start) errors.contractEndDate = '종료일은 시작일과 같거나 뒤여야 합니다.';
+  if (!values.contractTargetId.trim()) errors.contractTargetId = '계약 대상을 고르세요.';
+  if (mode === 'APPROVE' && values.reason.trim().length > BOOKING_REASON_MAX_LENGTH) {
+    errors.reason = `사유는 ${BOOKING_REASON_MAX_LENGTH}자까지 쓸 수 있습니다.`;
+  }
+  return errors;
 }
 
 /**
@@ -54,7 +68,8 @@ export function toApprovalRequest(
   bookings: readonly Pick<AdminPartnerBooking, 'bookingId'>[],
   values: ApprovalFormValues,
 ): BookingApprovalInput {
-  return notImplemented(bookings, values);
+  const reason = values.reason.trim();
+  return { ...toApprovalUpdateRequest(bookings, values), ...(reason ? { reason } : {}) };
 }
 
 /** 승인 정보 수정의 요청 본문. 규칙은 `toApprovalRequest`와 같고 사유 칸은 늘 만들지 않는다. */
@@ -62,7 +77,12 @@ export function toApprovalUpdateRequest(
   bookings: readonly Pick<AdminPartnerBooking, 'bookingId'>[],
   values: ApprovalFormValues,
 ): BookingApprovalUpdateInput {
-  return notImplemented(bookings, values);
+  return {
+    bookingIds: bookings.map(({ bookingId }) => bookingId),
+    contractStartDate: values.contractStartDate,
+    contractEndDate: values.contractEndDate,
+    contractTargetId: values.contractTargetId,
+  };
 }
 
 /**
@@ -73,7 +93,9 @@ export function selectionWithoutFailures(
   selection: BookingSelection,
   response: Pick<BookingApprovalResponse, 'failures'>,
 ): BookingSelection {
-  return notImplemented(selection, response);
+  const next = new Map(selection);
+  for (const { bookingId } of response.failures) next.delete(bookingId);
+  return next;
 }
 
 export interface ApprovalFailureRow {
@@ -93,8 +115,20 @@ export function approvalFailureRows(
   bookings: readonly AdminPartnerBooking[],
   response: BookingApprovalResponse,
 ): ApprovalFailureRow[] {
-  return notImplemented(bookings, response);
+  const stopNames = new Map(bookings.map((booking) => [booking.bookingId, booking.stopName]));
+  return response.failures.map(({ bookingId, stopName, errorCode, message, conflicts }) => ({
+    bookingId,
+    stopName: stopName ?? stopNames.get(bookingId) ?? bookingId,
+    message: bookingErrorMessage(errorCode, message, FAILURE_FALLBACK[errorCode] ?? '처리할 수 없는 부킹입니다.'),
+    conflicts,
+  }));
 }
+
+/** 서버 문구가 비었을 때의 문구. */
+const FAILURE_FALLBACK: Record<string, string> = {
+  [RESULT_CODES.STOP_UNDER_CONTRACT]: '넣은 기간에 이미 계약이 있습니다.',
+  [RESULT_CODES.BOOKING_NOT_FOUND]: '부킹을 찾을 수 없습니다.',
+};
 
 export type ApprovalErrorField = 'contractTargetId';
 
@@ -103,5 +137,13 @@ export type ApprovalErrorField = 'contractTargetId';
  * 서버 메시지가 비었으면 기본 문구를 쓴다. 다른 코드(`R0021` 등)와 응답이 없는 오류, `null`은 `null`이다(폼 전체 오류로 보인다).
  */
 export function approvalFieldError(error: unknown): { field: ApprovalErrorField; message: string } | null {
-  return notImplemented(error);
+  const fallback = TARGET_ERROR_FALLBACK[resultCodeOf(error) ?? ''];
+  if (!fallback) return null;
+  const message = (error as { response?: { data?: { message?: unknown } } }).response?.data?.message;
+  return { field: 'contractTargetId', message: typeof message === 'string' && message.trim() ? message : fallback };
 }
+
+const TARGET_ERROR_FALLBACK: Record<string, string> = {
+  [RESULT_CODES.CONTRACT_TARGET_NOT_FOUND]: '계약 대상을 찾을 수 없습니다. 다시 고르세요.',
+  [RESULT_CODES.CONTRACT_TARGET_INACTIVE]: '사용 중지된 계약 대상입니다. 다른 대상을 고르세요.',
+};

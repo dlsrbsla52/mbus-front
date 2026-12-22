@@ -1,6 +1,6 @@
 import type { HoldChangeInput } from '../api/booking-approval-model';
 import type { AdminPartnerBooking } from '../api/partner-model';
-import { notImplemented } from '../not-implemented';
+import { holdExpiresAtFromInput, validateExtendAt } from './extend';
 
 /** 기한 변경 폼. 가부킹 신청과 완료 모두 쓴다. */
 export interface HoldChangeFormValues {
@@ -15,7 +15,8 @@ export interface HoldChangeFormValues {
  * 아니면 일시 칸이 비었거나 달력에 없는 날짜이거나 `now` 이하이면 오류다. 지금 만료 일시보다 앞(앞당기기)도 된다.
  */
 export function validateHoldChange(values: HoldChangeFormValues, now: Date): string | null {
-  return notImplemented(values, now);
+  if (values.noExpiry) return null;
+  return validateExtendAt([], holdExpiresAtFromInput(values.holdExpiresAt) ?? '', now);
 }
 
 /**
@@ -28,5 +29,9 @@ export function toHoldChangeRequest(
   bookings: readonly Pick<AdminPartnerBooking, 'bookingId'>[],
   values: HoldChangeFormValues,
 ): HoldChangeInput {
-  return notImplemented(bookings, values);
+  const bookingIds = bookings.map(({ bookingId }) => bookingId);
+  if (values.noExpiry) return { bookingIds, noExpiry: true };
+  const holdExpiresAt = holdExpiresAtFromInput(values.holdExpiresAt);
+  if (!holdExpiresAt) throw new Error('새 만료 일시가 없거나 날짜가 아닙니다.');
+  return { bookingIds, noExpiry: false, holdExpiresAt };
 }
