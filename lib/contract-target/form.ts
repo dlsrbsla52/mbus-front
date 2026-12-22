@@ -82,6 +82,21 @@ export function contractTargetFormValues(target: ContractTarget): ContractTarget
   return { name: target.name, businessNo: target.businessNo ?? '', address: target.address ?? '', memo: target.memo ?? '' };
 }
 
+/** 비슷한 이름 후보를 서버에서 찾을 때 한꺼번에 보내는 검색어 수의 상한. */
+export const MAX_SIMILAR_KEYWORDS = 4;
+
+/**
+ * 비슷한 이름 후보를 서버에서 찾을 검색어. 서버는 적은 글자를 그대로 품는 이름을 찾으므로, 적은 이름(앞뒤 공백 뺌),
+ * 공백을 모두 뺀 이름, 공백으로 나눈 두 글자 이상의 낱말을 함께 찾는다. 같은 검색어는 한 번만, 앞에서부터 4개까지다.
+ * 적은 이름이 비었으면 `[]`. 받은 결과는 `similarContractTargets`로 다시 거른다.
+ */
+export function similarSearchKeywords(name: string): string[] {
+  const trimmed = name.trim();
+  if (!trimmed) return [];
+  const words = trimmed.split(/\s+/).filter((word) => word.length >= 2);
+  return [...new Set([trimmed, trimmed.replace(/\s+/g, ''), ...words])].slice(0, MAX_SIMILAR_KEYWORDS);
+}
+
 /** 이름 비교용: 모든 공백을 빼고 영문을 소문자로. */
 const nameKey = (name: string) => name.replace(/\s+/g, '').toLowerCase();
 

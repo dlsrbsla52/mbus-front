@@ -20,6 +20,8 @@ export const contractTargetKeys = {
     size,
   ],
   detail: (id: string): ContractTargetKey => [CONTRACT_TARGET_KEY_ROOT, 'detail', id],
+  /** 등록 드로어의 비슷한 이름 후보. 적은 이름은 앞뒤 공백을 뺀다. */
+  similar: (name: string): ContractTargetKey => [CONTRACT_TARGET_KEY_ROOT, 'similar', name.trim()],
 };
 
 /** 계약 대상 키면 참. 등록·수정 뒤 목록과 상세를 모두 다시 읽는다. 문자열, `null`, 빈 배열, 다른 화면의 키는 거짓이다. */

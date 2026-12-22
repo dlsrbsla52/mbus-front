@@ -3,7 +3,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import Drawer from '@/components/common/Drawer';
 import FormField, { TextInput, Textarea } from '@/components/common/FormField';
-import { useContractTargets, useDebouncedValue } from '@/hooks/manager/contract-target/useContractTargets';
+import { useDebouncedValue, useSimilarContractTargets } from '@/hooks/manager/contract-target/useContractTargets';
 import { AdminContractTargetService } from '@/lib/api/admin/contract-target';
 import {
   CONTRACT_TARGET_STATUS_LABEL,
@@ -15,7 +15,6 @@ import {
   CONTRACT_TARGET_ADDRESS_MAX_LENGTH,
   CONTRACT_TARGET_MEMO_MAX_LENGTH,
   CONTRACT_TARGET_NAME_MAX_LENGTH,
-  similarContractTargets,
   toContractTargetInput,
   validateContractTargetForm,
   type ContractTargetFormErrors,
@@ -134,7 +133,7 @@ export function ContractTargetMeta({ target }: { target: Pick<ContractTarget, 'b
 
 /**
  * 적은 이름과 비슷한 기존 대상. 같은 대상을 두 번 등록하지 않도록 보여 줄 뿐 등록을 막지 않는다.
- * 사용 중인 대상만 서버에서 이름으로 찾은 뒤 공백·영문 대소문자를 무시하고 견준다(`similarContractTargets`).
+ * 사용 중인 대상만 서버에서 몇 가지 검색어로 찾은 뒤 공백·영문 대소문자를 무시하고 견준다(`useSimilarContractTargets`).
  */
 function SimilarTargets({
   name,
@@ -145,9 +144,9 @@ function SimilarTargets({
   useLabel: string;
   onUse: (target: ContractTarget) => void;
 }) {
-  const keyword = useDebouncedValue(name.trim());
-  const { data } = useContractTargets(keyword ? { keyword, status: 'ACTIVE', size: 20 } : null);
-  const similar = keyword && data ? similarContractTargets(keyword, data.content) : [];
+  const debounced = useDebouncedValue(name.trim());
+  const { data } = useSimilarContractTargets(debounced);
+  const similar = debounced ? (data ?? []) : [];
 
   return (
     <div aria-live="polite" className="flex flex-col gap-2">

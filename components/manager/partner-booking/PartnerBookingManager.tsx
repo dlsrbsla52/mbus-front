@@ -248,7 +248,7 @@ export default function PartnerBookingManager() {
     { key: 'status', header: '상태', cell: (booking) => <BookingStatusBadge status={booking.status} /> },
     {
       key: 'zone',
-      header: '구역 판정',
+      header: <span className="whitespace-nowrap">구역 판정</span>,
       cell: (booking) => <ZoneJudgementView booking={booking} />,
     },
     {
@@ -273,7 +273,11 @@ export default function PartnerBookingManager() {
       header: '기간·계약 대상',
       cell: (booking) => <ApprovalSummary approval={booking.approval} status={booking.status} today={today} />,
     },
-    { key: 'holdExpiresAt', header: '만료 일시', cell: (booking) => <DateText value={holdExpiryText(booking)} /> },
+    {
+      key: 'holdExpiresAt',
+      header: <span className="whitespace-nowrap">만료 일시</span>,
+      cell: (booking) => <DateText value={holdExpiryText(booking)} />,
+    },
     {
       key: 'actions',
       header: '동작',
