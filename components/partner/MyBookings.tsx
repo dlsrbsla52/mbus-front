@@ -31,7 +31,7 @@ import {
 import { extractApiError, resultCodeOf } from '@/lib/api/result-codes';
 import { PARTNER_HOME } from '@/lib/auth/access';
 import { canCancelBooking } from '@/lib/partner/booking-form';
-import { bookingErrorMessage } from '@/lib/partner/messages';
+import { requestFailureMessage } from '@/lib/partner/request-failure';
 import PartnerBookingDetailDrawer from './PartnerBookingDetailDrawer';
 import { PARTNER_PAGE_SIZES, StopNameCell } from './shared';
 
@@ -70,7 +70,12 @@ export default function MyBookings() {
       setDetailId(null);
       setNotice(`부킹 신청을 취소했습니다: ${booking.stopName}`);
     } catch (e) {
-      setCancelError(bookingErrorMessage(resultCodeOf(e), extractApiError(e, ''), '부킹 신청을 취소하지 못했습니다.'));
+      setCancelError(
+        requestFailureMessage(resultCodeOf(e), extractApiError(e, ''), {
+          fallback: '부킹 신청을 취소하지 못했습니다.',
+          unknownResult: '취소 결과를 확인하지 못했습니다. 새로 고친 목록에서 상태를 확인한 뒤 다시 시도하세요.',
+        }),
+      );
     } finally {
       setCancelling(false);
       void revalidate();

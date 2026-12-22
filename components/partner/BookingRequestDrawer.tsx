@@ -28,7 +28,7 @@ import {
   type BookingFormValues,
   type BookingResultRow,
 } from '@/lib/partner/booking-form';
-import { bookingErrorMessage } from '@/lib/partner/messages';
+import { requestFailureMessage } from '@/lib/partner/request-failure';
 import type { SelectedStop, StopSelection } from '@/lib/partner/selection';
 
 type TextValues = Pick<BookingFormValues, 'advertiserName' | 'memo'>;
@@ -82,11 +82,11 @@ export default function BookingRequestDrawer({
       setResults(bookingResultRows(selection, response));
       onBooked(response);
     } catch (e) {
-      const code = resultCodeOf(e);
       setServerError(
-        code
-          ? bookingErrorMessage(code, extractApiError(e, ''), '부킹을 신청하지 못했습니다.')
-          : '신청 결과를 확인하지 못했습니다. 내 부킹에서 신청됐는지 확인한 뒤 다시 신청하세요.',
+        requestFailureMessage(resultCodeOf(e), extractApiError(e, ''), {
+          fallback: '부킹을 신청하지 못했습니다.',
+          unknownResult: '신청 결과를 확인하지 못했습니다. 내 부킹에서 신청됐는지 확인한 뒤 다시 신청하세요.',
+        }),
       );
       onFailed();
     } finally {
