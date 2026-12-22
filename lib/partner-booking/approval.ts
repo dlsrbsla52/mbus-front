@@ -10,10 +10,13 @@ import { RESULT_CODES, resultCodeOf } from '../api/result-codes';
 import { bookingErrorMessage } from '../partner/messages';
 import { BOOKING_REASON_MAX_LENGTH, type BookingSelection } from './actions';
 
-/** 승인(`APPROVE`)과 승인 정보 수정(`UPDATE`). 수정에는 시작일의 "오늘부터" 조건과 사유가 없다. */
+// 설계 변경 2: 승인은 건별이 되고 기간·계약 대상은 확정에 붙는다(`./confirm.ts`). 이 파일의 승인 드로어용 함수는 화면이 아직 써서 남겨 두었고
+// `@deprecated`라 적은 것은 화면을 확정 단계로 바꾸면 지운다. `selectionWithoutFailures`와 `approvalFieldError`는 확정에서도 쓴다.
+
+/** @deprecated 승인(`APPROVE`)과 승인 정보 수정(`UPDATE`). 수정에는 시작일의 "오늘부터" 조건과 사유가 없다. */
 export type ApprovalMode = 'APPROVE' | 'UPDATE';
 
-/** 승인 드로어의 폼. 날짜는 `YYYY-MM-DD`이고 종료일도 포함한다. */
+/** @deprecated 승인 드로어의 폼. 날짜는 `YYYY-MM-DD`이고 종료일도 포함한다. */
 export interface ApprovalFormValues {
   contractStartDate: string;
   contractEndDate: string;
@@ -26,6 +29,7 @@ export interface ApprovalFormValues {
 export type ApprovalFormErrors = Partial<Record<keyof ApprovalFormValues, string>>;
 
 /**
+ * @deprecated `defaultConfirmStartDate`(희망 시작일, 지난 날도 그대로)로 바뀐다.
  * 시작일 칸의 처음 값. 부킹마다 희망 시작일과 `today` 중 늦은 날을 구해, 모두 같으면 그 날을 준다.
  * 하나라도 다르거나 부킹이 없으면 `''`(관리자가 고른다). 희망 시작일이 모두 지났으면 모두 `today`가 되어 `today`를 준다.
  */
@@ -38,6 +42,7 @@ export function defaultContractStartDate(
 }
 
 /**
+ * @deprecated `validateConfirmForm`으로 바뀐다.
  * 칸별 오류. 문제가 없으면 `{}`.
  * - `contractStartDate`: 달력에 있는 날짜. 승인이면 `today` 이상이어야 한다(오늘은 된다). 수정이면 지난 날짜도 된다.
  * - `contractEndDate`: 달력에 있는 날짜이고 시작일 이상이어야 한다(같은 날은 된다). 시작일이 날짜가 아니면 종료일은 날짜인지만 본다.
@@ -61,6 +66,7 @@ export function validateApprovalForm(mode: ApprovalMode, values: ApprovalFormVal
 }
 
 /**
+ * @deprecated 승인은 `toApproveRequest`(`./actions.ts`, 건별), 확정은 `toConfirmRequest`로 바뀐다.
  * 승인과 미리 확인의 요청 본문. 부킹은 받은 순서대로, 날짜와 계약 대상은 받은 그대로 넣는다(날짜는 서비스가 `toApiLocalDate`를 거친다).
  * 사유는 앞뒤 공백을 빼고, 비었거나 공백뿐이면 `reason` 칸을 만들지 않는다.
  */
@@ -72,7 +78,7 @@ export function toApprovalRequest(
   return { ...toApprovalUpdateRequest(bookings, values), ...(reason ? { reason } : {}) };
 }
 
-/** 승인 정보 수정의 요청 본문. 규칙은 `toApprovalRequest`와 같고 사유 칸은 늘 만들지 않는다. */
+/** @deprecated `toConfirmUpdateRequest`로 바뀐다. 승인 정보 수정의 요청 본문. 규칙은 `toApprovalRequest`와 같고 사유 칸은 늘 만들지 않는다. */
 export function toApprovalUpdateRequest(
   bookings: readonly Pick<AdminPartnerBooking, 'bookingId'>[],
   values: ApprovalFormValues,
@@ -86,6 +92,7 @@ export function toApprovalUpdateRequest(
 }
 
 /**
+ * @deprecated `sameConfirmRequest`로 바뀐다.
  * 확인에 쓴 요청과 지금 입력으로 만든 요청이 같은지. 확인 단계와 승인·저장은 확인에 쓴 요청만 보내고,
  * 지금 입력이 그와 다르면(확인을 기다리는 동안이나 그 뒤에 바뀌었으면) 다시 확인받는다.
  * 부킹은 순서와 상관없이 같은 것들이어야 하고, 시작일·종료일·계약 대상·사유가 모두 같아야 한다.
@@ -108,6 +115,7 @@ export function sameApprovalRequest(
 }
 
 /**
+ * @deprecated `confirmUpdateGroup`으로 바뀐다.
  * "승인 정보 수정"으로 함께 열 부킹. 같은 승인 그룹의 가부킹 완료를 다시 읽은 목록에 이 부킹이 있으면 그 목록을 그대로,
  * 없으면 `null`을 준다. 없으면 그사이 이 부킹의 승인 정보나 상태가 바뀐 것이라 상세를 다시 읽고 안내한다.
  */
@@ -119,7 +127,7 @@ export function approvalUpdateGroup(
 }
 
 /**
- * "걸린 정류장 모두 빼기". 미리 확인이나 승인에서 걸린 부킹을 모두 뺀 새 선택을 준다. 남은 것의 순서는 그대로다.
+ * "걸린 정류장 모두 빼기". 미리 확인이나 확정에서 걸린 부킹을 모두 뺀 새 선택을 준다(확정 응답의 `failures`도 받는다). 남은 것의 순서는 그대로다.
  * 드로어의 대상과 목록의 선택에 함께 쓴다. 선택에 없는 ID는 무시하고, 받은 선택은 바꾸지 않는다.
  */
 export function selectionWithoutFailures(
@@ -141,6 +149,7 @@ export interface ApprovalFailureRow {
 }
 
 /**
+ * @deprecated `confirmFailureRows`로 바뀐다.
  * 걸린 부킹을 응답 순서대로 보여 줄 줄. 정류장 이름은 응답의 `stopName`, 없으면 보낸 부킹의 이름, 그것도 없으면 `bookingId`다.
  * 문구는 `bookingErrorMessage(errorCode, message, …)`라 `R0006` 같은 회원 예약용 문구는 부킹용으로 바뀌고, 나머지는 서버 메시지를 쓴다.
  */
@@ -166,7 +175,7 @@ const FAILURE_FALLBACK: Record<string, string> = {
 export type ApprovalErrorField = 'contractTargetId';
 
 /**
- * 요청 전체가 거절된 오류를 칸에 잇는다. `R0018`(대상 없음)·`R0019`(사용 중지)는 `contractTargetId`에 달고 서버 메시지를 쓴다.
+ * 확정·미리 확인·확정 정보 수정에서 요청 전체가 거절된 오류를 칸에 잇는다. `R0018`(대상 없음)·`R0019`(사용 중지)는 `contractTargetId`에 달고 서버 메시지를 쓴다.
  * 서버 메시지가 비었으면 기본 문구를 쓴다. 다른 코드(`R0021` 등)와 응답이 없는 오류, `null`은 `null`이다(폼 전체 오류로 보인다).
  */
 export function approvalFieldError(error: unknown): { field: ApprovalErrorField; message: string } | null {

@@ -50,7 +50,7 @@ export function vanishedFromPage(
   return [...selection.keys()].filter((bookingId) => before.has(bookingId) && !now.has(bookingId));
 }
 
-/** 할 수 있는 동작이 없는 부킹(끝난 상태, 모르는 상태)을 뺀 선택. 남은 것의 순서는 그대로이고, 받은 선택은 바꾸지 않는다. */
+/** 할 수 있는 동작이 없는 부킹(끝난 상태, 모르는 상태)을 뺀 선택. 확정(`CONFIRMED`)은 동작이 있어 남는다. 남은 것의 순서는 그대로이고, 받은 선택은 바꾸지 않는다. */
 export function withoutUnavailable(selection: BookingSelection): BookingSelection {
   return new Map([...selection].filter(([, booking]) => availableActions(booking.status).length > 0));
 }

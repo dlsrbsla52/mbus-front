@@ -6,8 +6,8 @@ export const PARTNER_BOOKING_KEY_ROOT = 'admin-partner-booking';
 export type PartnerBookingKey = readonly [typeof PARTNER_BOOKING_KEY_ROOT, string, ...(string | number)[]];
 
 /**
- * 규칙은 `partnerKeys`와 같다. 모든 조건(상태, 회사, 묶음, 승인 그룹, 종료일 지남, 검색어, 신청일 두 개, 페이지, 크기)이 키에 들어간다.
- * `endedOnly`를 생략하면 `false`와 같은 키다.
+ * 규칙은 `partnerKeys`와 같다. 모든 조건(상태, 회사, 묶음, 확정 그룹, 종료일 지남, 검색어, 신청일 두 개, 페이지, 크기)이 키에 들어간다.
+ * `endedOnly`를 생략하면 `false`와 같은 키다. 설계 변경 2: 승인 그룹(`approvalGroupId`) 자리는 확정 그룹(`confirmGroupId`)이 쓴다.
  */
 export const partnerBookingKeys = {
   list: (params: AdminPartnerBookingListParams): PartnerBookingKey => [
@@ -36,11 +36,11 @@ export function isPartnerBookingKey(key: unknown): boolean {
 
 /** 데이터를 바꾼 일. 저장에 성공한 뒤 이 값으로 다시 읽을 키를 고른다. */
 export type PartnerBookingChange =
-  /** 승인·반려·가부킹 취소·기한 변경·승인 정보 수정. */
+  /** 승인·반려·가부킹 취소·기한 변경·확정·확정 정보 수정·글자 칸 수정·확정 되돌리기. */
   | { type: 'BOOKINGS' }
   /** 기본 유지 기간 저장. */
   | { type: 'SETTING' }
-  /** 계약 대상 등록·수정(승인 드로어의 등록 팝업 포함). */
+  /** 계약 대상 등록·수정(확정 드로어의 등록 팝업 포함). */
   | { type: 'CONTRACT_TARGET' };
 
 /**

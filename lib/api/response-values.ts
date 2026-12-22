@@ -1,3 +1,4 @@
+import { notImplemented } from '../not-implemented';
 import { toPageResult, type BackendPage, type PageResult } from './types';
 
 /**
@@ -29,6 +30,15 @@ export function requireNumber(fields: ResponseFields, key: string): number {
   const value = fields[key];
   if (typeof value !== 'number') throw contractError(`${key} 값이 없거나 숫자가 아닙니다.`);
   return value;
+}
+
+/**
+ * 금액 칸(BigDecimal). 숫자(`12345`)나 숫자 글자(`'12345.00'`)를 숫자로 읽는다.
+ * 없거나 `null`이거나, 빈 글자·공백뿐이거나, 숫자로 읽을 수 없는 글자(`'abc'`, `'12,345'`)이거나, 숫자·글자가 아니면 던진다.
+ * 0은 그대로 받는다(값이 0보다 커야 하는지는 화면 규칙이 아니라 서버가 정한다).
+ */
+export function requireAmount(fields: ResponseFields, key: string): number {
+  return notImplemented(fields, key);
 }
 
 export function requireBoolean(fields: ResponseFields, key: string): boolean {

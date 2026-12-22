@@ -1,5 +1,6 @@
 import type { PartnerBookingCreateResponse, PartnerStop } from '../api/partner-model';
 import { RESULT_CODES } from '../api/result-codes';
+import { notImplemented } from '../not-implemented';
 
 /** 한 번에 신청할 수 있는 정류장 수. */
 export const MAX_BOOKING_STOPS = 100;
@@ -36,6 +37,20 @@ export function toggleStop(selection: StopSelection, stop: PartnerStop): StopSel
 /** 희망 시작일이 바뀌면 빈 선택, 같으면 받은 선택을 그대로 돌려준다. */
 export function selectionAfterDateChange(selection: StopSelection, prevDate: string, nextDate: string): StopSelection {
   return prevDate === nextDate ? selection : new Map();
+}
+
+/** 정류장 상태를 정하는 기간. 개월 수가 없으면(`undefined`) 지금 규칙(시작일 뒤에 끝나는 계약)으로 상태를 정한다. */
+export interface StopPeriod {
+  startDate: string;
+  contractMonths?: number;
+}
+
+/**
+ * 희망 시작일이나 계약 개월 수가 바뀌면 빈 선택, 둘 다 같으면 받은 선택을 그대로(같은 객체) 돌려준다(설계 변경 2).
+ * 개월 수가 없다가 생기거나 있다가 없어져도 바뀐 것이다. 받은 선택은 바꾸지 않는다.
+ */
+export function selectionAfterPeriodChange(selection: StopSelection, prev: StopPeriod, next: StopPeriod): StopSelection {
+  return notImplemented(selection, prev, next);
 }
 
 /**

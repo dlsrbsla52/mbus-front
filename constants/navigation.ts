@@ -188,8 +188,12 @@ export const PARTNER_BOOKING_NAV = {
   requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
 } satisfies ManagerNavItem;
 
+/**
+ * 판매 구역. 설계 변경 2(판매 정책 개정)로 파트너는 전 지역을 팔 수 있어 구역은 막는 기준이 아니라 요율을 가르는 기준이다.
+ * 메뉴에 "요율 기준"을 적는다.
+ */
 export const SALES_ZONE_NAV = {
-  label: "판매 구역",
+  label: "판매 구역(요율 기준)",
   href: "/manager/sales/zone",
   icon: "Map",
   requirePermission: "MANAGE",
@@ -204,7 +208,19 @@ export const STOP_GRADE_NAV = {
   requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
 } satisfies ManagerNavItem;
 
-/** 계약 대상(병원 등) 등록·검색·조회. 가부킹 완료 때 고르는 대상이다. */
+/**
+ * 등급별 월 단가 목록·등록·시작 전 줄 지우기(설계 변경 2). 확정할 때 정류장 예외 단가가 없으면 이 단가를 쓴다.
+ * 메뉴(정류장 묶음, `STOP_GRADE_NAV` 바로 뒤)에는 화면을 만들 때 넣는다.
+ */
+export const GRADE_PRICE_NAV = {
+  label: "등급별 단가",
+  href: "/manager/grade-price",
+  icon: "Tags",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+/** 계약 대상(병원 등) 등록·검색·조회. 확정 때 고르는 대상이다. */
 export const CONTRACT_TARGET_NAV = {
   label: "계약 대상",
   href: "/manager/contract-target",
