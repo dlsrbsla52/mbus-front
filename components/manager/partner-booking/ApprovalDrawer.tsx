@@ -5,7 +5,7 @@ import Drawer from '@/components/common/Drawer';
 import FormField, { TextInput, Textarea } from '@/components/common/FormField';
 import ContractTargetPicker, { type PickedContractTarget } from '@/components/manager/contract-target/ContractTargetPicker';
 import { AdminPartnerBookingService } from '@/lib/api/admin/partner-booking';
-import type { BookingApprovalResponse } from '@/lib/api/booking-approval-model';
+import type { BookingApprovalInput, BookingApprovalResponse } from '@/lib/api/booking-approval-model';
 import { kstToday } from '@/lib/api/date-serializer';
 import type { AdminPartnerBooking } from '@/lib/api/partner-model';
 import { extractApiError, resultCodeOf } from '@/lib/api/result-codes';
@@ -15,6 +15,7 @@ import {
   approvalFailureRows,
   approvalFieldError,
   defaultContractStartDate,
+  sameApprovalRequest,
   selectionWithoutFailures,
   toApprovalRequest,
   toApprovalUpdateRequest,
@@ -55,13 +56,22 @@ const MODE_TEXT: Record<ApprovalMode, { rejected: string; error: string; unknown
   },
 };
 
-/** 승인하거나 고친 결과. 드로어를 닫고 목록에 알린다. */
+/** 승인하거나 고친 결과. 드로어를 닫고 목록에 알린다. `request`는 실제로 보낸 요청이다. */
 export interface ApprovalDone {
   mode: ApprovalMode;
   bookings: AdminPartnerBooking[];
-  values: ApprovalFormValues;
+  request: BookingApprovalInput;
   targetName: string;
 }
+
+/** 확인한 요청. 확인 단계와 승인·저장은 이 값만 쓴다(`sameApprovalRequest`로 지금 입력과 견준다). */
+interface Confirmed {
+  request: BookingApprovalInput;
+  targetName: string;
+}
+
+const CHANGED_WHILE_CHECKING = '확인하는 동안 입력이 바뀌었습니다. 바뀐 값으로 다시 확인하세요.';
+const CHANGED_AFTER_CHECK = '확인한 뒤 입력이 바뀌었습니다. 바뀐 값으로 다시 확인하세요.';
 
 type Step = 'input' | 'confirm';
 
@@ -114,7 +124,7 @@ export default function ApprovalDrawer({
   onDone: (done: ApprovalDone) => void;
   /** 드로어에서 뺀 부킹. 목록의 선택에서도 뺀다. */
   onRemove: (bookingIds: string[]) => void;
-  /** 저장 결과를 알 수 없다. 목록을 다시 읽게 한다. */
+  /** 요청이 거절되거나 실패했다. 그사이 부킹이 바뀌었을 수 있어 목록과 선택을 다시 읽게 한다. */
   onFailed: () => void;
 }) {
   const formId = useId();
@@ -130,7 +140,13 @@ export default function ApprovalDrawer({
   const [serverError, setServerError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmed, setConfirmed] = useState<Confirmed | null>(null);
   const bodyRef = useModeHeadingFocus(step);
+  // 응답을 기다린 뒤에 지금 입력과 견주려고 마지막으로 그린 값을 둔다.
+  const latest = useRef({ bookings, values });
+  useEffect(() => {
+    latest.current = { bookings, values };
+  });
   const failureRef = useRef<HTMLHeadingElement>(null);
   const targetsRef = useRef<HTMLHeadingElement>(null);
   const label = APPROVAL_MODE_LABEL[mode];
@@ -168,15 +184,28 @@ export default function ApprovalDrawer({
     setNotice(`걸린 정류장 ${removed.length}곳을 뺐습니다. 남은 ${remaining.size}건으로 다시 확인하세요.`);
   };
 
+  /** 지금 입력으로 만든 요청. 수정은 사유 칸이 없다. */
+  const requestOf = (current: { bookings: AdminPartnerBooking[]; values: ApprovalFormValues }): BookingApprovalInput =>
+    approving ? toApprovalRequest(current.bookings, current.values) : toApprovalUpdateRequest(current.bookings, current.values);
+
+  /** 확인 단계를 닫고 입력 단계에서 다시 확인받는다. */
+  const backToInput = (message = '') => {
+    setConfirmed(null);
+    setStep('input');
+    if (message) setServerError(message);
+  };
+
   /** 건별로 걸린 것을 보여 주고 입력 단계로 돌아간다. */
   const showFailures = (response: BookingApprovalResponse) => {
-    setStep('input');
+    backToInput();
     setFailure({ response, rows: approvalFailureRows(bookings, response) });
+    onFailed();
   };
 
   /** 요청 전체가 거절됐다. 계약 대상 문제는 그 칸에, 나머지는 맨 위에 보인다. */
   const showRequestError = (e: unknown, unknownResult: string) => {
-    setStep('input');
+    backToInput();
+    onFailed();
     const field = approvalFieldError(e);
     if (field) {
       setErrors((current) => ({ ...current, [field.field]: field.message }));
@@ -198,16 +227,22 @@ export default function ApprovalDrawer({
     }
     setServerError('');
     setNotice('');
+    const request = requestOf({ bookings, values });
+    const checkedTarget = { request, targetName: target?.name ?? '' };
     if (!approving) {
       setFailure(null);
+      setConfirmed(checkedTarget);
       setStep('confirm');
       return;
     }
     setBusy(true);
     try {
-      const response = await AdminPartnerBookingService.checkApproval(toApprovalRequest(bookings, values));
-      if (response.approved) {
+      const response = await AdminPartnerBookingService.checkApproval(request);
+      if (!sameApprovalRequest(request, requestOf(latest.current))) {
+        backToInput(CHANGED_WHILE_CHECKING);
+      } else if (response.approved) {
         setFailure(null);
+        setConfirmed(checkedTarget);
         setStep('confirm');
       } else {
         showFailures(response);
@@ -220,14 +255,22 @@ export default function ApprovalDrawer({
   };
 
   const onSubmit = async () => {
+    if (!confirmed) return;
     setServerError('');
+    // 확인한 요청만 보낸다. 지금 입력이 다르면 보내지 않고 다시 확인받는다.
+    if (!sameApprovalRequest(confirmed.request, requestOf({ bookings, values }))) {
+      backToInput(CHANGED_AFTER_CHECK);
+      return;
+    }
+    const { request, targetName } = confirmed;
     setBusy(true);
     try {
       const response = approving
-        ? await AdminPartnerBookingService.approveAll(toApprovalRequest(bookings, values))
-        : await AdminPartnerBookingService.updateApproval(toApprovalUpdateRequest(bookings, values));
+        ? await AdminPartnerBookingService.approveAll(request)
+        : await AdminPartnerBookingService.updateApproval(request);
       if (response.approved) {
-        onDone({ mode, bookings, values, targetName: target?.name ?? '' });
+        const sent = new Set(request.bookingIds);
+        onDone({ mode, bookings: bookings.filter((booking) => sent.has(booking.bookingId)), request, targetName });
         return;
       }
       showFailures(response);
@@ -235,7 +278,6 @@ export default function ApprovalDrawer({
     } catch (e) {
       showRequestError(e, MODE_TEXT[mode].unknown);
       setBusy(false);
-      if (!resultCodeOf(e)) onFailed();
     }
   };
 
@@ -251,11 +293,11 @@ export default function ApprovalDrawer({
       </>
     ) : (
       <>
-        <button type="button" onClick={() => setStep('input')} disabled={busy} className={secondaryButton}>
+        <button type="button" onClick={() => backToInput()} disabled={busy} className={secondaryButton}>
           이전
         </button>
         <button type="button" onClick={() => void onSubmit()} disabled={busy || blocked !== null} className={primaryButton}>
-          {busy ? '저장 중…' : `${bookings.length}건 ${approving ? '승인' : '저장'}`}
+          {busy ? '저장 중…' : `${confirmed?.request.bookingIds.length ?? bookings.length}건 ${approving ? '승인' : '저장'}`}
         </button>
       </>
     );
@@ -278,10 +320,12 @@ export default function ApprovalDrawer({
         <SuccessMessage message={notice} />
         {blocked && <Notice tone="warning">{blocked}</Notice>}
 
-        {step === 'input' ? (
+        {step === 'input' || !confirmed ? (
           <>
             <ModeHeading>{approving ? '기간과 계약 대상' : '새 기간과 계약 대상'}</ModeHeading>
-            <form id={formId} onSubmit={onNext} noValidate className="flex flex-col gap-4">
+            <form id={formId} onSubmit={onNext} noValidate>
+              {/* 확인을 기다리는 동안 칸을 잠가, 확인한 값과 다른 값으로 확인 단계에 들어가지 않게 한다. */}
+              <fieldset disabled={busy} aria-busy={busy} className="flex min-w-0 flex-col gap-4">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <FormField
                   label="시작일"
@@ -350,6 +394,7 @@ export default function ApprovalDrawer({
                   />
                 </FormField>
               )}
+              </fieldset>
             </form>
 
             {failure && (
@@ -358,12 +403,13 @@ export default function ApprovalDrawer({
                 rejected={MODE_TEXT[mode].rejected}
                 rows={failure.rows}
                 total={bookings.length}
+                disabled={busy}
                 onRemoveAll={removeFailures}
               />
             )}
           </>
         ) : (
-          <ConfirmStep mode={mode} bookings={bookings} values={values} targetName={target?.name ?? ''} />
+          <ConfirmStep mode={mode} bookings={bookings} confirmed={confirmed} />
         )}
 
         <TargetList
@@ -385,12 +431,14 @@ function FailureList({
   rejected,
   rows,
   total,
+  disabled,
   onRemoveAll,
 }: {
   headingRef: RefObject<HTMLHeadingElement | null>;
   rejected: string;
   rows: ApprovalFailureRow[];
   total: number;
+  disabled: boolean;
   onRemoveAll: () => void;
 }) {
   const headingId = useId();
@@ -405,7 +453,12 @@ function FailureList({
           걸린 정류장 {rows.length}곳이 있어 {rejected}. 날짜를 다시 고르거나 걸린 정류장을 빼세요.
         </h3>
         {!allFailed && (
-          <button type="button" onClick={onRemoveAll} className={`${rowActionButton} border border-danger/40 bg-white text-danger`}>
+          <button
+            type="button"
+            onClick={onRemoveAll}
+            disabled={disabled}
+            className={`${rowActionButton} border border-danger/40 bg-white text-danger`}
+          >
             걸린 정류장 모두 빼기
           </button>
         )}
@@ -449,22 +502,22 @@ function FailureList({
   );
 }
 
-/** 저장 전 확인. 수정이면 지금 승인 정보를 함께 보인다. */
+/** 저장 전 확인. 확인한 요청(`confirmed`)만 보인다. 수정이면 지금 승인 정보를 함께 보인다. */
 function ConfirmStep({
   mode,
   bookings,
-  values,
-  targetName,
+  confirmed: { request, targetName },
 }: {
   mode: ApprovalMode;
   bookings: AdminPartnerBooking[];
-  values: ApprovalFormValues;
-  targetName: string;
+  confirmed: Confirmed;
 }) {
   const approving = mode === 'APPROVE';
-  const reason = values.reason.trim();
+  const reason = request.reason ?? '';
+  const sent = new Set(request.bookingIds);
   const before = new Map<string, { period: string; targetName: string; count: number }>();
-  for (const { approval } of bookings) {
+  for (const { bookingId, approval } of bookings) {
+    if (!sent.has(bookingId)) continue;
     if (!approval) continue;
     const current = before.get(approval.groupId);
     before.set(approval.groupId, {
@@ -479,8 +532,8 @@ function ConfirmStep({
       <ModeHeading>{approving ? '승인 전 확인' : '저장 전 확인'}</ModeHeading>
       <p className="text-sm text-brand-gray-700">
         {approving
-          ? `미리 확인에서 걸린 정류장이 없습니다. 가부킹 신청 ${bookings.length}건을 아래 내용으로 승인합니다.`
-          : `가부킹 완료 ${bookings.length}건의 승인 정보를 아래처럼 바꿉니다.`}
+          ? `미리 확인에서 걸린 정류장이 없습니다. 가부킹 신청 ${request.bookingIds.length}건을 아래 내용으로 승인합니다.`
+          : `가부킹 완료 ${request.bookingIds.length}건의 승인 정보를 아래처럼 바꿉니다.`}
       </p>
       {!approving && before.size > 0 && (
         <dl className="flex flex-col gap-2 rounded-md border border-brand-gray-200 px-3 py-2">
@@ -495,11 +548,9 @@ function ConfirmStep({
       )}
       <dl className="grid grid-cols-1 gap-4 rounded-md border border-brand-blue/30 bg-brand-blue-soft px-3 py-3 sm:grid-cols-2">
         <InfoItem label={approving ? '계약 기간' : '변경 후 계약 기간'}>
-          <span className="tabular-nums">
-            {values.contractStartDate} ~ {values.contractEndDate}
-          </span>
+          <span className="tabular-nums">{approvalPeriodText(request)}</span>
         </InfoItem>
-        <InfoItem label={approving ? '계약 대상' : '변경 후 계약 대상'}>{targetName || values.contractTargetId}</InfoItem>
+        <InfoItem label={approving ? '계약 대상' : '변경 후 계약 대상'}>{targetName || request.contractTargetId}</InfoItem>
         {approving && (
           <div className="sm:col-span-2">
             <InfoItem label="사유(파트너에게 보입니다)">

@@ -8,9 +8,12 @@ import { similarContractTargets, similarSearchKeywords } from '@/lib/contract-ta
 import { contractTargetKeys } from '@/lib/contract-target/keys';
 import { partnerBookingRevalidationFilter } from '@/lib/partner-booking/keys';
 
-/** 계약 대상 목록. 조건이 모두 키에 들어가고, 조건을 바꾸는 동안 앞 목록을 그대로 보여 준다. */
-export const useContractTargets = (params: ContractTargetListParams) =>
-  useSWR(contractTargetKeys.list(params), () => AdminContractTargetService.list(params), { keepPreviousData: true });
+/**
+ * 계약 대상 목록. 조건이 모두 키에 들어가고, 조건을 바꾸는 동안 앞 목록을 그대로 보여 준다.
+ * 결과를 검색어와 함께 보이는 곳은 `keepPreviousData: false`로 앞 검색어의 결과를 새 검색어 아래 보이지 않게 한다.
+ */
+export const useContractTargets = (params: ContractTargetListParams, { keepPreviousData = true } = {}) =>
+  useSWR(contractTargetKeys.list(params), () => AdminContractTargetService.list(params), { keepPreviousData });
 
 /** 검색어 하나로 받을 비슷한 이름 후보 수. */
 const SIMILAR_PAGE_SIZE = 20;

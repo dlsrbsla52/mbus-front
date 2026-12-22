@@ -1,6 +1,8 @@
 import type { AdminPartnerBooking } from '../api/partner-model';
-import { notImplemented } from '../not-implemented';
-import type { BookingSelection } from './actions';
+import { availableActions, type BookingSelection } from './actions';
+
+/** 응답 변환이 만든 값끼리 견준다(칸 순서가 같다). */
+const sameBooking = (a: AdminPartnerBooking, b: AdminPartnerBooking) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * 다시 읽은 부킹으로 고른 부킹의 값을 바꾼다. 고른 때의 값(상태·만료·승인 정보)을 계속 쥐고 있으면 이미 처리된 부킹에도
@@ -14,7 +16,24 @@ export function refreshSelection(
   fresh: readonly AdminPartnerBooking[],
   goneIds: readonly string[] = [],
 ): BookingSelection {
-  return notImplemented(selection, fresh, goneIds);
+  const latest = new Map(fresh.map((booking) => [booking.bookingId, booking]));
+  const gone = new Set(goneIds);
+  let changed = false;
+  const next = new Map<string, AdminPartnerBooking>();
+  for (const [bookingId, booking] of selection) {
+    if (gone.has(bookingId)) {
+      changed = true;
+      continue;
+    }
+    const value = latest.get(bookingId);
+    if (value && !sameBooking(value, booking)) {
+      changed = true;
+      next.set(bookingId, value);
+    } else {
+      next.set(bookingId, booking);
+    }
+  }
+  return changed ? next : selection;
 }
 
 /**
@@ -26,10 +45,12 @@ export function vanishedFromPage(
   previousPageIds: readonly string[],
   currentPage: readonly Pick<AdminPartnerBooking, 'bookingId'>[],
 ): string[] {
-  return notImplemented(selection, previousPageIds, currentPage);
+  const before = new Set(previousPageIds);
+  const now = new Set(currentPage.map(({ bookingId }) => bookingId));
+  return [...selection.keys()].filter((bookingId) => before.has(bookingId) && !now.has(bookingId));
 }
 
 /** 할 수 있는 동작이 없는 부킹(끝난 상태, 모르는 상태)을 뺀 선택. 남은 것의 순서는 그대로이고, 받은 선택은 바꾸지 않는다. */
 export function withoutUnavailable(selection: BookingSelection): BookingSelection {
-  return notImplemented(selection);
+  return new Map([...selection].filter(([, booking]) => availableActions(booking.status).length > 0));
 }

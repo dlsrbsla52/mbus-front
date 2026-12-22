@@ -7,7 +7,6 @@ import type {
 import { isValidLocalDate } from '../api/date-serializer';
 import type { AdminPartnerBooking } from '../api/partner-model';
 import { RESULT_CODES, resultCodeOf } from '../api/result-codes';
-import { notImplemented } from '../not-implemented';
 import { bookingErrorMessage } from '../partner/messages';
 import { BOOKING_REASON_MAX_LENGTH, type BookingSelection } from './actions';
 
@@ -96,7 +95,16 @@ export function sameApprovalRequest(
   checked: BookingApprovalInput | BookingApprovalUpdateInput,
   current: BookingApprovalInput | BookingApprovalUpdateInput,
 ): boolean {
-  return notImplemented(checked, current);
+  const ids = (request: BookingApprovalUpdateInput) => [...request.bookingIds].sort().join('\n');
+  const reasonOf = (request: BookingApprovalInput | BookingApprovalUpdateInput) =>
+    'reason' in request ? (request.reason ?? '') : '';
+  return (
+    ids(checked) === ids(current) &&
+    checked.contractStartDate === current.contractStartDate &&
+    checked.contractEndDate === current.contractEndDate &&
+    checked.contractTargetId === current.contractTargetId &&
+    reasonOf(checked) === reasonOf(current)
+  );
 }
 
 /**
@@ -107,7 +115,7 @@ export function approvalUpdateGroup(
   bookingId: string,
   group: readonly AdminPartnerBooking[],
 ): AdminPartnerBooking[] | null {
-  return notImplemented(bookingId, group);
+  return group.some((booking) => booking.bookingId === bookingId) ? [...group] : null;
 }
 
 /**

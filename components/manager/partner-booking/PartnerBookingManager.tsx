@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
 import { Search } from 'lucide-react';
 import DataTable, { type DataTableColumn } from '@/components/common/DataTable';
 import EmptyState from '@/components/common/EmptyState';
@@ -17,6 +17,8 @@ import {
 import { useSalesAgencies } from '@/hooks/manager/sales/useSalesPolicy';
 import { AdminPartnerBookingService } from '@/lib/api/admin/partner-booking';
 import { formatKstDateTime, kstToday } from '@/lib/api/date-serializer';
+import { RESULT_CODES, resultCodeOf } from '@/lib/api/result-codes';
+import type { PageResult } from '@/lib/api/types';
 import {
   BOOKING_STATUSES,
   BOOKING_STATUS_LABEL,
@@ -40,6 +42,8 @@ import {
   type FailedBooking,
 } from '@/lib/partner-booking/actions';
 import type { ApprovalMode } from '@/lib/partner-booking/approval';
+import { partnerBookingKeys } from '@/lib/partner-booking/keys';
+import { refreshSelection, vanishedFromPage, withoutUnavailable } from '@/lib/partner-booking/selection';
 import { holdDaysText } from '@/lib/partner-booking/setting';
 import { holdExpiryText } from '@/lib/partner/hold-expiry';
 import {
@@ -107,6 +111,12 @@ interface ProcessResult {
 const toSelection = (bookings: readonly AdminPartnerBooking[]): BookingSelection =>
   new Map(bookings.map((booking) => [booking.bookingId, booking]));
 
+/** 목록 한 쪽과 그 조건. 같은 조건을 다시 읽었을 때 빠진 고른 부킹을 찾는 데 쓴다. */
+interface SeenPage {
+  data: PageResult<AdminPartnerBooking>;
+  key: string;
+}
+
 const withoutBookings = (selection: BookingSelection, bookingIds: readonly string[]): BookingSelection => {
   const next = new Map(selection);
   for (const bookingId of bookingIds) next.delete(bookingId);
@@ -130,11 +140,51 @@ export default function PartnerBookingManager() {
   const [groupLoading, setGroupLoading] = useState(false);
   const [groupError, setGroupError] = useState('');
   const [result, setResult] = useState<ProcessResult | null>(null);
+  const [seenPage, setSeenPage] = useState<SeenPage | null>(null);
+  const [recheckIds, setRecheckIds] = useState<string[]>([]);
   const filterId = useId();
 
   // 처리한 부킹이 목록에서 빠져 보던 페이지가 없어지면 마지막 페이지로 옮긴다.
   const lastPage = data ? Math.max(0, data.totalPages - 1) : query.page;
   if (query.page > lastPage) setQuery({ ...query, page: lastPage });
+
+  // 목록을 다시 읽으면 고른 부킹을 새 값으로 덮는다(고른 때의 상태로 버튼을 정하지 않게).
+  // 조건을 바꾸는 동안 보이는 앞 목록(isLoading)은 지금 조건의 값이 아니라 건너뛴다.
+  if (data && !isLoading && data !== seenPage?.data) {
+    const key = JSON.stringify(partnerBookingKeys.list(query));
+    const refreshed = refreshSelection(selection, data.content);
+    if (refreshed !== selection) setSelection(refreshed);
+    // 같은 조건을 다시 읽었더니 빠진 고른 부킹은 처리됐거나 상태가 바뀌었을 수 있어 하나씩 다시 읽는다.
+    if (seenPage?.key === key) {
+      const vanished = vanishedFromPage(refreshed, seenPage.data.content.map((booking) => booking.bookingId), data.content);
+      if (vanished.length > 0) setRecheckIds(vanished);
+    }
+    setSeenPage({ data, key });
+  }
+
+  useEffect(() => {
+    if (recheckIds.length === 0) return;
+    let alive = true;
+    void Promise.allSettled(recheckIds.map((bookingId) => AdminPartnerBookingService.detail(bookingId))).then((results) => {
+      if (!alive) return;
+      const fresh = results.flatMap((item) => (item.status === 'fulfilled' ? [item.value.booking] : []));
+      const gone = recheckIds.filter(
+        (_, index) =>
+          results[index].status === 'rejected' &&
+          resultCodeOf((results[index] as PromiseRejectedResult).reason) === RESULT_CODES.BOOKING_NOT_FOUND,
+      );
+      setSelection((current) => refreshSelection(current, fresh, gone));
+      setRecheckIds([]);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [recheckIds]);
+
+  /** 상세에서 읽은 부킹으로 고른 값을 덮는다. */
+  const refreshFromDetail = useCallback((booking: AdminPartnerBooking) => {
+    setSelection((current) => refreshSelection(current, [booking]));
+  }, []);
 
   const selected = [...selection.values()];
   const filtered =
@@ -175,7 +225,7 @@ export default function PartnerBookingManager() {
   };
 
   const onApproved = (origin: Origin, done: ApprovalDone) => {
-    const period = approvalPeriodText(done.values);
+    const period = approvalPeriodText(done.request);
     showResult(origin, {
       label: APPROVAL_MODE_LABEL[done.mode],
       bookings: toSelection(done.bookings),
@@ -342,7 +392,12 @@ export default function PartnerBookingManager() {
         {result && <ProcessResultMessage result={result} />}
         <FormError message={groupError} />
 
-        <SelectionBar selected={selected} onAction={startAction} onClear={() => setSelection(new Map())} />
+        <SelectionBar
+          selected={selected}
+          onAction={startAction}
+          onClear={() => setSelection(new Map())}
+          onClearUnavailable={() => setSelection((current) => withoutUnavailable(current))}
+        />
 
         <QueryState error={error} hasData={data != null} fallback="부킹 목록을 불러오지 못했습니다." onRetry={() => void mutate()}>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -389,7 +444,9 @@ export default function PartnerBookingManager() {
 
       {detailId && (
         <BookingDetailDrawer
+          key={detailId}
           bookingId={detailId}
+          onLoaded={refreshFromDetail}
           notice={detailResult && <ProcessResultMessage result={detailResult} />}
           onClose={() => {
             setDetailId(null);
@@ -576,12 +633,16 @@ function SelectionBar({
   selected,
   onAction,
   onClear,
+  onClearUnavailable,
 }: {
   selected: AdminPartnerBooking[];
   onAction: (action: SelectionAction) => void;
   onClear: () => void;
+  /** 할 수 있는 동작이 없어진(끝난) 부킹만 뺀다. 다른 쪽에서 고른 것은 목록에서 체크를 풀 수 없어서다. */
+  onClearUnavailable: () => void;
 }) {
   const reasonsId = useId();
+  const unavailable = selected.filter((booking) => availableActions(booking.status).length === 0).length;
   const blocked = SELECTION_ACTIONS.map((action) => ({ action, reason: selectionBlockedReason(action, selected) }));
   const reasons = [...new Set(blocked.flatMap(({ reason }) => reason ?? []))];
 
@@ -609,6 +670,15 @@ function SelectionBar({
         {selected.length > 0 && (
           <button type="button" onClick={onClear} className={`${rowActionButton} text-brand-gray-700 hover:bg-brand-gray-100`}>
             모두 빼기
+          </button>
+        )}
+        {unavailable > 0 && (
+          <button
+            type="button"
+            onClick={onClearUnavailable}
+            className={`${rowActionButton} text-brand-gray-700 hover:bg-brand-gray-100`}
+          >
+            처리할 수 없는 {unavailable}건 빼기
           </button>
         )}
       </div>

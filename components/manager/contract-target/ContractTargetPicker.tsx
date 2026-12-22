@@ -39,11 +39,11 @@ export default function ContractTargetPicker({
   const [keyword, setKeyword] = useState('');
   const [creating, setCreating] = useState(false);
   const searched = useDebouncedValue(keyword.trim());
-  const { data, error: listError, isValidating, mutate } = useContractTargets({
-    keyword: searched,
-    status: 'ACTIVE',
-    size: RESULT_SIZE,
-  });
+  // 앞 검색어의 결과를 새 검색어 제목 아래 보이지 않게 앞 목록을 쥐지 않는다(받는 동안은 "찾는 중").
+  const { data, error: listError, isValidating, mutate } = useContractTargets(
+    { keyword: searched, status: 'ACTIVE', size: RESULT_SIZE },
+    { keepPreviousData: false },
+  );
   const revalidate = useRevalidateContractTargets();
 
   const pick = (target: PickedContractTarget) => {
@@ -95,6 +95,11 @@ export default function ContractTargetPicker({
 
       {listError && !data && (
         <QueryError error={listError} fallback="계약 대상을 불러오지 못했습니다." onRetry={() => void mutate()} />
+      )}
+      {!data && !listError && (
+        <p className="text-xs text-brand-gray-500" aria-live="polite">
+          {searched ? `"${searched}" 찾는 중…` : '최근 등록한 대상을 불러오는 중…'}
+        </p>
       )}
       {data && (
         <div className="flex flex-col gap-1">
