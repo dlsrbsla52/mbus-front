@@ -31,17 +31,18 @@ import { SALES_AGENCY_STATUS_LABEL } from '@/lib/api/sales-model';
 import { stopNumberLabel } from '@/lib/api/stop-model';
 import {
   BOOKING_ADMIN_ACTION_LABEL,
+  CONFIRM_ADMIN_ACTION_LABEL,
   actionBlockedReason,
   addGroupToSelection,
-  approvalUpdateBlockedReason,
   availableActions,
+  confirmActionBlockedReason,
   failedBookings,
   toggleBooking,
-  type BookingAdminAction,
+  type AnyBookingAdminAction,
   type BookingSelection,
   type FailedBooking,
 } from '@/lib/partner-booking/actions';
-import type { ApprovalMode } from '@/lib/partner-booking/approval';
+import type { ConfirmMode } from '@/lib/partner-booking/confirm';
 import { partnerBookingKeys } from '@/lib/partner-booking/keys';
 import { refreshSelection, vanishedFromPage, withoutUnavailable } from '@/lib/partner-booking/selection';
 import { holdDaysText } from '@/lib/partner-booking/setting';
@@ -58,11 +59,12 @@ import {
   secondaryButton,
 } from '../sales/shared';
 import { Notice } from '../sales/version/VersionCompare';
-import ApprovalDrawer, { APPROVAL_MODE_LABEL, type ApprovalDone } from './ApprovalDrawer';
-import BookingDetailDrawer from './BookingDetailDrawer';
-import BookingProcessDrawer, { type ProcessAction } from './BookingProcessDrawer';
+import BookingDetailDrawer, { type DetailAction } from './BookingDetailDrawer';
+import BookingProcessDrawer, { PROCESS_ACTION_LABEL, type ProcessAction } from './BookingProcessDrawer';
+import ConfirmDrawer, { CONFIRM_MODE_LABEL, type ConfirmDone } from './ConfirmDrawer';
+import ConfirmNotesDrawer from './ConfirmNotesDrawer';
 import HoldSettingDrawer from './HoldSettingDrawer';
-import { ApprovalSummary, BookingStatusBadge, ZoneJudgementView, approvalPeriodText } from './shared';
+import { BookingStatusBadge, ConfirmationSummary, confirmPeriodText } from './shared';
 
 type BookingQuery = AdminPartnerBookingListParams & { page: number; size: number };
 
@@ -71,35 +73,46 @@ const INITIAL_QUERY: BookingQuery = { status: 'PENDING', page: 0, size: DEFAULT_
 const MAX_PAGE_SIZE = 100;
 const SIZE_OPTIONS = PAGE_SIZE_OPTIONS.filter((size) => size <= MAX_PAGE_SIZE);
 
-/** 고른 부킹에 하는 동작. 승인 정보 수정은 상세에서도 연다. */
-type SelectionAction = BookingAdminAction | 'UPDATE_APPROVAL';
-
-const SELECTION_ACTIONS: SelectionAction[] = ['APPROVE', 'UPDATE_APPROVAL', 'REJECT', 'CANCEL_APPROVAL', 'EXTEND'];
-const SELECTION_ACTION_LABEL: Record<SelectionAction, string> = {
+/** 고른 부킹에 하는 동작. 상태 순서(가부킹 신청 → 가부킹 완료 → 확정)대로 둔다. */
+const SELECTION_ACTIONS: AnyBookingAdminAction[] = [
+  'APPROVE',
+  'REJECT',
+  'CONFIRM',
+  'CANCEL_APPROVAL',
+  'EXTEND',
+  'UPDATE_CONFIRM',
+  'REVERT_CONFIRM',
+];
+const SELECTION_ACTION_LABEL: Record<AnyBookingAdminAction, string> = {
   ...BOOKING_ADMIN_ACTION_LABEL,
-  UPDATE_APPROVAL: APPROVAL_MODE_LABEL.UPDATE,
+  ...CONFIRM_ADMIN_ACTION_LABEL,
 };
-const ACTION_BUTTON: Record<SelectionAction, string> = {
+const ACTION_BUTTON: Record<AnyBookingAdminAction, string> = {
   APPROVE: primaryButton,
-  UPDATE_APPROVAL: secondaryButton,
   REJECT: dangerButton,
+  CONFIRM: primaryButton,
   CANCEL_APPROVAL: dangerButton,
   EXTEND: secondaryButton,
+  UPDATE_CONFIRM: secondaryButton,
+  REVERT_CONFIRM: dangerButton,
 };
 
-const selectionBlockedReason = (action: SelectionAction, bookings: AdminPartnerBooking[]) =>
-  action === 'UPDATE_APPROVAL' ? approvalUpdateBlockedReason(bookings) : actionBlockedReason(action, bookings);
+const selectionBlockedReason = (action: AnyBookingAdminAction, bookings: AdminPartnerBooking[]) =>
+  action === 'CONFIRM' || action === 'UPDATE_CONFIRM' || action === 'REVERT_CONFIRM'
+    ? confirmActionBlockedReason(action, bookings)
+    : actionBlockedReason(action, bookings);
 
 /** 처리를 연 곳. 상세에서 열었으면 결과를 상세 드로어 안에 보인다(목록으로 포커스를 빼앗지 않는다). */
 type Origin = 'list' | 'detail';
 
 /**
  * 처리하는 동작과 대상. 드로어를 연 뒤에 묶음 조회가 끝나도 대상이 바뀌지 않게 연 때의 부킹을 둔다.
- * 승인과 승인 정보 수정은 `ApprovalDrawer`, 나머지는 `BookingProcessDrawer`(건별 결과)가 한다.
+ * 확정과 확정 정보 수정은 `ConfirmDrawer`, 글자 칸 수정은 `ConfirmNotesDrawer`, 나머지는 `BookingProcessDrawer`(건별 결과)가 한다.
  */
 type Processing =
   | { kind: 'process'; action: ProcessAction; bookings: BookingSelection; origin: Origin }
-  | { kind: 'approval'; mode: ApprovalMode; bookings: AdminPartnerBooking[]; origin: Origin };
+  | { kind: 'confirm'; mode: ConfirmMode; bookings: AdminPartnerBooking[]; origin: Origin }
+  | { kind: 'notes'; booking: AdminPartnerBooking; origin: Origin };
 
 interface ProcessResult {
   label: string;
@@ -124,9 +137,9 @@ const withoutBookings = (selection: BookingSelection, bookingIds: readonly strin
 };
 
 /**
- * 최고 관리자의 부킹 관리: 상태·파트너·신청일·정류장·종료일 지남으로 거르고, 여러 건이나 같은 묶음·같은 승인 그룹을 골라
- * 승인·승인 정보 수정·반려·가부킹 취소·기한 변경을 한다. 고른 부킹은 페이지와 조건을 바꿔도 남고, 무엇을 할 수 있는지는
- * `lib/partner-booking/actions.ts` 가 정한다. 맨 위에서 기본 유지 기간을 바꾼다.
+ * 최고 관리자의 부킹 관리: 상태·파트너·신청일·정류장·종료일 지남으로 거르고, 여러 건이나 같은 묶음·같은 확정 그룹을 골라
+ * 승인·반려(가부킹 신청), 확정·가부킹 취소·기한 변경(가부킹 완료), 확정 정보 수정·확정 되돌리기(확정)를 한다. 고른 부킹은
+ * 페이지와 조건을 바꿔도 남고, 무엇을 할 수 있는지는 `lib/partner-booking/actions.ts` 가 정한다. 맨 위에서 기본 유지 기간을 바꾼다.
  */
 export default function PartnerBookingManager() {
   const [query, setQuery] = useState(INITIAL_QUERY);
@@ -198,12 +211,18 @@ export default function PartnerBookingManager() {
     setProcessing(next);
   };
 
-  const startAction = (action: SelectionAction) => {
-    if (action === 'APPROVE' || action === 'UPDATE_APPROVAL') {
-      open({ kind: 'approval', mode: action === 'APPROVE' ? 'APPROVE' : 'UPDATE', bookings: selected, origin: 'list' });
+  const startAction = (action: AnyBookingAdminAction) => {
+    if (action === 'CONFIRM' || action === 'UPDATE_CONFIRM') {
+      open({ kind: 'confirm', mode: action === 'CONFIRM' ? 'CONFIRM' : 'UPDATE', bookings: selected, origin: 'list' });
     } else {
       open({ kind: 'process', action, bookings: selection, origin: 'list' });
     }
+  };
+
+  /** 상세에서 이 부킹 한 건으로 연다. */
+  const startDetailAction = (action: DetailAction, booking: AdminPartnerBooking) => {
+    if (action === 'CONFIRM') open({ kind: 'confirm', mode: 'CONFIRM', bookings: [booking], origin: 'detail' });
+    else open({ kind: 'process', action, bookings: toSelection([booking]), origin: 'detail' });
   };
 
   const showResult = (origin: Origin, next: ProcessResult) => {
@@ -212,7 +231,7 @@ export default function PartnerBookingManager() {
   };
 
   const onProcessed = (target: Extract<Processing, { kind: 'process' }>, response: BookingProcessResponse) => {
-    const label = BOOKING_ADMIN_ACTION_LABEL[target.action];
+    const label = PROCESS_ACTION_LABEL[target.action];
     showResult(target.origin, {
       label,
       bookings: target.bookings,
@@ -224,15 +243,15 @@ export default function PartnerBookingManager() {
     void revalidate();
   };
 
-  const onApproved = (origin: Origin, done: ApprovalDone) => {
-    const period = approvalPeriodText(done.request);
+  const onConfirmed = (origin: Origin, done: ConfirmDone) => {
+    const period = confirmPeriodText(done.request);
     showResult(origin, {
-      label: APPROVAL_MODE_LABEL[done.mode],
+      label: CONFIRM_MODE_LABEL[done.mode],
       bookings: toSelection(done.bookings),
       successMessage:
-        done.mode === 'APPROVE'
-          ? `가부킹 ${done.bookings.length}건을 승인했습니다. 계약 기간 ${period}, 계약 대상 ${done.targetName}`
-          : `가부킹 ${done.bookings.length}건의 승인 정보를 바꿨습니다. 계약 기간 ${period}, 계약 대상 ${done.targetName}`,
+        done.mode === 'CONFIRM'
+          ? `부킹 ${done.bookings.length}건을 확정했습니다. 광고 기간 ${period}, 계약 대상 ${done.targetName}`
+          : `확정 ${done.bookings.length}건의 확정 정보를 바꿨습니다. 광고 기간 ${period}, 계약 대상 ${done.targetName}`,
       failed: [],
     });
     setProcessing(null);
@@ -240,8 +259,19 @@ export default function PartnerBookingManager() {
     void revalidate();
   };
 
+  const onNotesSaved = (origin: Origin, booking: AdminPartnerBooking) => {
+    showResult(origin, {
+      label: '글자 칸 수정',
+      bookings: toSelection([booking]),
+      successMessage: `시안·관리보고일자·교체·비고를 저장했습니다: ${booking.stopName}`,
+      failed: [],
+    });
+    setProcessing(null);
+    void revalidate();
+  };
+
   const selectGroup = async (
-    params: Pick<AdminPartnerBookingListParams, 'bookingGroupId' | 'approvalGroupId' | 'status'>,
+    params: Pick<AdminPartnerBookingListParams, 'bookingGroupId' | 'confirmGroupId' | 'status'>,
     status: BookingStatus,
     what: string,
   ) => {
@@ -297,9 +327,9 @@ export default function PartnerBookingManager() {
     },
     { key: 'status', header: '상태', cell: (booking) => <BookingStatusBadge status={booking.status} /> },
     {
-      key: 'zone',
-      header: <span className="whitespace-nowrap">구역 판정</span>,
-      cell: (booking) => <ZoneJudgementView booking={booking} />,
+      key: 'region',
+      header: '지역',
+      cell: (booking) => <span className="min-w-16 break-words text-sm">{booking.regionName ?? '—'}</span>,
     },
     {
       key: 'agency',
@@ -314,19 +344,30 @@ export default function PartnerBookingManager() {
     },
     {
       key: 'advertiser',
-      header: '광고주',
-      cell: (booking) => <span className="line-clamp-2 min-w-20 break-words">{booking.advertiserName ?? '—'}</span>,
+      header: '병원명',
+      cell: (booking) => <span className="line-clamp-2 min-w-20 break-words">{booking.advertiserName || '—'}</span>,
     },
-    { key: 'desiredStartDate', header: '희망 시작일', cell: (booking) => <DateText value={booking.desiredStartDate} /> },
     {
-      key: 'approval',
-      header: '기간·계약 대상',
-      cell: (booking) => <ApprovalSummary approval={booking.approval} status={booking.status} today={today} />,
+      key: 'desiredStartDate',
+      header: <span className="whitespace-nowrap">희망 시작일</span>,
+      cell: (booking) => (
+        <span className="flex flex-col">
+          <DateText value={booking.desiredStartDate} />
+          {booking.contractMonths !== undefined && (
+            <span className="whitespace-nowrap text-xs tabular-nums text-brand-gray-500">{booking.contractMonths}개월</span>
+          )}
+        </span>
+      ),
+    },
+    {
+      key: 'confirmation',
+      header: '확정 기간·계약 대상',
+      cell: (booking) => <ConfirmationSummary confirmation={booking.confirmation} status={booking.status} today={today} />,
     },
     {
       key: 'holdExpiresAt',
       header: <span className="whitespace-nowrap">만료 일시</span>,
-      cell: (booking) => <DateText value={holdExpiryText(booking)} />,
+      cell: (booking) => <DateText value={booking.status === 'CONFIRMED' ? '—' : holdExpiryText(booking)} />,
     },
     {
       key: 'actions',
@@ -346,15 +387,15 @@ export default function PartnerBookingManager() {
               묶음 고르기
             </button>
           )}
-          {booking.status === 'APPROVED' && booking.approval && (
+          {booking.status === 'CONFIRMED' && booking.confirmation && (
             <button
               type="button"
               onClick={() =>
-                booking.approval &&
-                void selectGroup({ approvalGroupId: booking.approval.groupId, status: 'APPROVED' }, 'APPROVED', '같은 그룹')
+                booking.confirmation &&
+                void selectGroup({ confirmGroupId: booking.confirmation.groupId, status: 'CONFIRMED' }, 'CONFIRMED', '같은 그룹')
               }
               disabled={groupLoading}
-              aria-label={`${booking.stopName} 부킹과 같은 승인 그룹 고르기`}
+              aria-label={`${booking.stopName} 부킹과 같은 확정 그룹 고르기`}
               className={`${rowActionButton} text-brand-blue hover:bg-brand-blue-soft`}
             >
               같은 그룹 고르기
@@ -377,7 +418,7 @@ export default function PartnerBookingManager() {
     <>
       <PageHeader
         title="부킹 관리"
-        description="파트너의 가부킹 신청을 기간·계약 대상과 함께 승인하거나 반려하고, 가부킹 완료의 승인 정보 수정·가부킹 취소와 기한 변경을 처리합니다."
+        description="파트너의 가부킹 신청을 승인하거나 반려하고, 계약 직전에 가부킹 완료를 기간·계약 대상·단가와 함께 확정합니다. 확정 정보 수정과 되돌리기, 가부킹 취소, 기한 변경도 여기서 합니다."
       />
 
       <div className="flex flex-col gap-4">
@@ -452,10 +493,9 @@ export default function PartnerBookingManager() {
             setDetailId(null);
             setDetailResult(null);
           }}
-          onEditApproval={(group) => open({ kind: 'approval', mode: 'UPDATE', bookings: group, origin: 'detail' })}
-          onChangeHold={(booking) =>
-            open({ kind: 'process', action: 'EXTEND', bookings: toSelection([booking]), origin: 'detail' })
-          }
+          onAction={startDetailAction}
+          onEditConfirm={(group) => open({ kind: 'confirm', mode: 'UPDATE', bookings: group, origin: 'detail' })}
+          onEditNotes={(booking) => open({ kind: 'notes', booking, origin: 'detail' })}
         />
       )}
       {/* 상세에서 열면 상세 드로어 위에 겹친다(나중에 열린 것이 위다). */}
@@ -468,13 +508,21 @@ export default function PartnerBookingManager() {
           onFailed={() => void revalidate()}
         />
       )}
-      {processing?.kind === 'approval' && (
-        <ApprovalDrawer
+      {processing?.kind === 'confirm' && (
+        <ConfirmDrawer
           mode={processing.mode}
           bookings={processing.bookings}
           onClose={() => setProcessing(null)}
-          onDone={(done) => onApproved(processing.origin, done)}
+          onDone={(done) => onConfirmed(processing.origin, done)}
           onRemove={(bookingIds) => setSelection((current) => withoutBookings(current, bookingIds))}
+          onFailed={() => void revalidate()}
+        />
+      )}
+      {processing?.kind === 'notes' && (
+        <ConfirmNotesDrawer
+          booking={processing.booking}
+          onClose={() => setProcessing(null)}
+          onSaved={() => onNotesSaved(processing.origin, processing.booking)}
           onFailed={() => void revalidate()}
         />
       )}
@@ -486,11 +534,11 @@ function DateText({ value }: { value: string }) {
   return <span className="whitespace-nowrap text-xs tabular-nums text-brand-gray-700">{value}</span>;
 }
 
-type BookingConditions = Omit<AdminPartnerBookingListParams, 'page' | 'size' | 'bookingGroupId' | 'approvalGroupId'>;
+type BookingConditions = Omit<AdminPartnerBookingListParams, 'page' | 'size' | 'bookingGroupId' | 'confirmGroupId'>;
 
 /**
  * 검색 조건. 상태·파트너·종료일 지남은 고르면 바로, 신청일과 검색어는 "검색"을 누르면 함께 적용한다.
- * 종료일 지남은 가부킹 완료만 해당해 켜면 상태를 가부킹 완료로 바꾼다.
+ * 종료일 지남은 확정만 해당해 켜면 상태를 확정으로 바꾼다.
  */
 function BookingFilter({
   id,
@@ -530,7 +578,7 @@ function BookingFilter({
   const onEndedOnlyChange = (event: ChangeEvent<HTMLInputElement>) => {
     const form = event.target.form;
     const status = form?.elements.namedItem('status');
-    if (event.target.checked && status instanceof HTMLSelectElement) status.value = 'APPROVED';
+    if (event.target.checked && status instanceof HTMLSelectElement) status.value = 'CONFIRMED';
     form?.requestSubmit();
   };
 
@@ -626,8 +674,8 @@ function BookingFilter({
 }
 
 /**
- * 고른 건수와 다섯 동작. 할 수 없는 동작은 끄고 이유를 아래에 보여 준다. 회사가 섞이면 승인과 승인 정보 수정만 꺼진다
- * (반려·가부킹 취소·기한 변경은 회사가 섞여도 된다).
+ * 고른 건수와 일곱 동작. 할 수 없는 동작은 끄고 이유를 아래에 보여 준다. 회사가 섞이면 확정과 확정 정보 수정만 꺼진다
+ * (승인·반려·가부킹 취소·기한 변경·확정 되돌리기는 회사가 섞여도 된다).
  */
 function SelectionBar({
   selected,
@@ -636,7 +684,7 @@ function SelectionBar({
   onClearUnavailable,
 }: {
   selected: AdminPartnerBooking[];
-  onAction: (action: SelectionAction) => void;
+  onAction: (action: AnyBookingAdminAction) => void;
   onClear: () => void;
   /** 할 수 있는 동작이 없어진(끝난) 부킹만 뺀다. 다른 쪽에서 고른 것은 목록에서 체크를 풀 수 없어서다. */
   onClearUnavailable: () => void;
