@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import type { DataTableColumn } from '@/components/common/DataTable';
-import { useChunkUpload } from '@/hooks/manager/stop-grade/useChunkUpload';
+import { type UploadOutcome, useChunkUpload } from '@/hooks/manager/stop-grade/useChunkUpload';
 import { useRevalidateStopGrade } from '@/hooks/manager/stop-grade/useStopGrade';
 import { AdminStopGradeService } from '@/lib/api/admin/stop-grade';
 import type { RouteFileImportResponse, RouteFileRejectedRow, RouteFileStopRow } from '@/lib/api/grade-model';
@@ -34,9 +34,9 @@ export default function RouteStopPanel({ hasCurrentTable, onNext }: { hasCurrent
   const rows = parsed?.ok ? parsed.rows : [];
   const idle = upload.status.phase === 'idle';
 
-  const finish = async (responses: RouteFileImportResponse[] | null) => {
-    if (responses) {
-      setResult(mergeRouteImports(responses));
+  const finish = async ({ done, results }: UploadOutcome<RouteFileImportResponse>) => {
+    if (done) {
+      setResult(mergeRouteImports(results));
       setSheet(null);
     }
     await revalidate();

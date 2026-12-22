@@ -6,7 +6,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog';
 import type { DataTableColumn } from '@/components/common/DataTable';
 import FormField, { TextInput } from '@/components/common/FormField';
 import { PARTNER_BOOKING_NAV, RESERVATION_NAV, SALES_AGENCY_NAV } from '@/constants/navigation';
-import { useChunkUpload } from '@/hooks/manager/stop-grade/useChunkUpload';
+import { type UploadOutcome, useChunkUpload } from '@/hooks/manager/stop-grade/useChunkUpload';
 import { AdminExistingSaleService } from '@/lib/api/admin/existing-sale';
 import {
   EXISTING_SALE_OUTCOME_LABEL,
@@ -17,7 +17,13 @@ import {
 } from '@/lib/api/grade-model';
 import { formatCount } from '@/lib/api/sales-model';
 import { SALE_COLUMNS, parseExcludedRegions, parseSaleRows } from '@/lib/stop-grade/parse';
-import { countByOutcome, mergeSaleResponses, saleRowsToCreate, salesWithActiveBooking } from '@/lib/stop-grade/sale';
+import {
+  countByOutcome,
+  mergeSaleResponses,
+  saleCreateActions,
+  saleRowsToCreate,
+  salesWithActiveBooking,
+} from '@/lib/stop-grade/sale';
 import { FormError, SectionHeading, SuccessMessage, primaryButton } from '../sales/shared';
 import { Notice } from '../sales/version/VersionCompare';
 import { CountList, RowsDetails, StopName, UploadProgress } from './shared';
@@ -118,7 +124,10 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
   const [preview, setPreview] = useState<{ rows: ExistingSaleRow[]; results: ExistingSaleResult[] } | null>(null);
   /** 이름이 다른 줄 가운데 같은 정류장으로 확인한 것. 확인 결과(`preview.results`)의 배열 자리다. */
   const [confirmed, setConfirmed] = useState<ReadonlySet<number>>(new Set());
+  /** 넣은 결과. 넣기가 멈췄으면 그때까지 넣은 결과이고, 줄 순서가 어긋나 합치지 못했으면 `null`이다. */
   const [created, setCreated] = useState<ExistingSaleResponse | null>(null);
+  /** 지금 확인 결과로 넣기가 한 번이라도 멈췄다. 넣기 진행을 지워도 남고, 다시 확인을 마쳐야 지운다. */
+  const [interrupted, setInterrupted] = useState(false);
   const [asking, setAsking] = useState(false);
   const [actionError, setActionError] = useState('');
   const checking = useChunkUpload<ExistingSaleRow, ExistingSaleResponse>();
@@ -128,18 +137,22 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
   const parsed = useMemo(() => (sheet ? parseSaleRows(sheet.text, excludedRegions) : null), [sheet, excludedRegions]);
   const rows = parsed?.ok ? parsed.rows : [];
   const rowsToCreate = preview ? saleRowsToCreate(preview.rows, preview.results, confirmed) : [];
-  const idle = checking.status.phase === 'idle' && creating.status.phase === 'idle';
+  const createActions = preview ? saleCreateActions({ phase: creating.status.phase, interrupted }) : [];
+  /** 보내는 중이거나, 넣기가 멈춘 뒤 다시 확인하기 전에는 자료와 확인 표시를 바꾸지 못한다. */
+  const editable = checking.status.phase === 'idle' && creating.status.phase === 'idle' && !interrupted;
 
   /** 자료나 제외할 값이 바뀌면 앞서 확인한 결과는 쓰지 않는다. */
   const discardResults = () => {
     setPreview(null);
     setConfirmed(new Set());
     setCreated(null);
+    setInterrupted(false);
     setActionError('');
   };
 
-  const finishPreview = (responses: ExistingSaleResponse[] | null) => {
-    if (!responses) return;
+  /** 확인을 마치면 새 결과로 넣을 줄과 이름 확인을 다시 고른다. 넣기가 멈췄던 표시도 여기서 지운다. */
+  const finishPreview = ({ done, results: responses }: UploadOutcome<ExistingSaleResponse>) => {
+    if (!done) return;
     const merged = mergeOrNull(responses);
     if (!merged) {
       setActionError('확인 결과의 줄 순서가 보낸 줄과 맞지 않습니다. 다시 확인해 주세요.');
@@ -150,18 +163,32 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
       return;
     }
     setPreview({ rows, results: merged.results });
+    setConfirmed(new Set());
+    setCreated(null);
+    setInterrupted(false);
   };
 
-  const finishCreate = (responses: ExistingSaleResponse[] | null) => {
-    if (!responses) return;
+  /**
+   * 넣기를 마친 뒤. 모두 넣었으면 자료를 비우고 결과를 보여 준다.
+   * 중간에 멈췄거나 결과의 줄 순서가 어긋났으면 이미 넣은 줄이 있을 수 있으므로, 그때까지 넣은 결과를 보여 주고 다시 확인부터 받는다.
+   */
+  const finishCreate = ({ done, results: responses }: UploadOutcome<ExistingSaleResponse>) => {
     const merged = mergeOrNull(responses);
-    discardResults();
-    if (!merged) {
-      setActionError('넣기는 끝났지만 결과의 줄 순서가 보낸 줄과 맞지 않아 줄별 결과를 보여 줄 수 없습니다. 다시 확인해 넣은 줄을 살펴 주세요.');
+    if (done && merged) {
+      discardResults();
+      setSheet(null);
+      setCreated(merged);
       return;
     }
-    setSheet(null);
     setCreated(merged);
+    setInterrupted(true);
+  };
+
+  /** 같은 자료로 다시 확인한다. 끝날 때까지 앞선 확인 결과와 멈춘 표시는 그대로 두어 넣기가 다시 나오지 않게 한다. */
+  const recheck = async () => {
+    creating.reset();
+    setActionError('');
+    finishPreview(await checking.start(rows, AdminExistingSaleService.preview));
   };
 
   const toggle = (position: number) => {
@@ -180,7 +207,7 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
       {!hasCurrentTable && (
         <Notice tone="warning">적용 중인 등급표가 없습니다. 판매 목록의 정류장은 등급표에서 찾으므로 2단계를 먼저 마쳐 주세요.</Notice>
       )}
-      {created && <CreatedResult response={created} />}
+      {created && !interrupted && <CreatedResult response={created} />}
 
       <FormField
         label="제외할 지역 구분"
@@ -195,7 +222,7 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
         <TextInput
           id="sale-excluded-regions"
           value={excludedText}
-          disabled={!idle}
+          disabled={!editable}
           autoComplete="off"
           onChange={(event) => {
             setExcludedText(event.target.value);
@@ -213,7 +240,7 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
           discardResults();
         }}
         failure={parsed?.ok === false ? parsed : null}
-        disabled={!idle}
+        disabled={!editable}
       >
         {parsed?.ok && (
           <>
@@ -256,10 +283,10 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
         onReset={checking.reset}
       />
 
-      {preview && (
-        <PreviewResult results={preview.results} createCount={rowsToCreate.length} confirmed={confirmed} onToggle={toggle} disabled={!idle} />
+      {preview && !interrupted && (
+        <PreviewResult results={preview.results} createCount={rowsToCreate.length} confirmed={confirmed} onToggle={toggle} disabled={!editable} />
       )}
-      {preview && creating.status.phase === 'idle' && (
+      {createActions.includes('CREATE') && (
         <div>
           <button
             type="button"
@@ -271,14 +298,27 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
           </button>
         </div>
       )}
-      <UploadProgress
-        status={creating.status}
-        label="넣기"
-        busyLabel="넣는 중"
-        unit="줄"
-        onResume={async () => finishCreate(await creating.resume())}
-        onReset={creating.reset}
-      />
+      <UploadProgress status={creating.status} label="넣기" busyLabel="넣는 중" unit="줄" />
+      {interrupted && (
+        <div className="flex flex-col gap-3">
+          {created ? (
+            <CreatedResult response={created} interrupted />
+          ) : (
+            <Notice tone="warning">
+              넣은 결과의 줄 순서가 보낸 줄과 맞지 않아 줄별 결과를 보여 줄 수 없습니다. 이미 넣은 줄이 있을 수 있으니 다시 확인한 뒤 남은 줄을
+              넣어 주세요.
+            </Notice>
+          )}
+          {createActions.includes('RECHECK') && checking.status.phase === 'idle' && (
+            <div className="flex flex-wrap items-center gap-3">
+              <button type="button" onClick={() => void recheck()} className={primaryButton}>
+                다시 확인하기
+              </button>
+              <p className="text-sm text-brand-gray-600">같은 자료로 다시 확인합니다. 넣을 줄과 이름 확인은 새 결과로 다시 고릅니다.</p>
+            </div>
+          )}
+        </div>
+      )}
 
       <ConfirmDialog
         open={asking}
@@ -287,6 +327,7 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
         confirmLabel="넣기"
         onConfirm={async () => {
           setAsking(false);
+          setActionError('');
           finishCreate(await creating.start(rowsToCreate, AdminExistingSaleService.create));
         }}
         onCancel={() => setAsking(false)}
@@ -389,12 +430,25 @@ function PreviewResult({
   );
 }
 
-/** 넣은 결과. 확인한 뒤에 계약이 생긴 정류장처럼 빠진 줄이 있으면 이유와 함께 보여 준다. */
-function CreatedResult({ response }: { response: ExistingSaleResponse }) {
+/**
+ * 넣은 결과. 확인한 뒤에 계약이 생긴 정류장처럼 빠진 줄이 있으면 이유와 함께 보여 준다.
+ * `interrupted`면 넣기가 멈추기 전까지 넣은 결과이고, 남은 줄은 다시 확인한 뒤 넣는다고 알린다.
+ */
+function CreatedResult({ response, interrupted = false }: { response: ExistingSaleResponse; interrupted?: boolean }) {
   const skipped = response.results.filter((sale) => sale.outcome !== 'CREATED');
   return (
     <div className="flex flex-col gap-3">
-      <SuccessMessage message={`기존 판매분 ${formatCount(response.createdCount, '줄')}을 넣었습니다.`} />
+      {interrupted ? (
+        <Notice tone="warning">
+          <p className="font-semibold">넣기가 멈추기 전까지 기존 판매분 {formatCount(response.createdCount, '줄')}을 넣었습니다.</p>
+          <p>
+            남은 줄은 이어서 넣지 않습니다. 다시 확인하면 이미 넣은 줄은 &lsquo;{EXISTING_SALE_OUTCOME_LABEL.ALREADY_SOLD}&rsquo;으로 나오고 남은
+            줄만 넣을 수 있습니다.
+          </p>
+        </Notice>
+      ) : (
+        <SuccessMessage message={`기존 판매분 ${formatCount(response.createdCount, '줄')}을 넣었습니다.`} />
+      )}
       <CountList
         items={[
           { label: '넣은 줄', value: response.createdCount, unit: '줄', tone: 'success' },
@@ -411,13 +465,15 @@ function CreatedResult({ response }: { response: ExistingSaleResponse }) {
         defaultOpen
       />
       <ActiveBookings results={response.results} />
-      <Notice tone="info">
-        판매분을 모두 넣었으면 이제{' '}
-        <Link href={SALES_AGENCY_NAV.href} className="font-semibold text-brand-blue underline">
-          {SALES_AGENCY_NAV.label}
-        </Link>{' '}
-        메뉴에서 파트너 계정을 만들 수 있습니다.
-      </Notice>
+      {!interrupted && (
+        <Notice tone="info">
+          판매분을 모두 넣었으면 이제{' '}
+          <Link href={SALES_AGENCY_NAV.href} className="font-semibold text-brand-blue underline">
+            {SALES_AGENCY_NAV.label}
+          </Link>{' '}
+          메뉴에서 파트너 계정을 만들 수 있습니다.
+        </Notice>
+      )}
     </div>
   );
 }

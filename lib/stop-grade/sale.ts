@@ -5,7 +5,6 @@ import {
   type ExistingSaleResult,
   type ExistingSaleRow,
 } from '../api/grade-model';
-import { notImplemented } from '../not-implemented';
 
 /**
  * 나눠 보낸 응답을 합친다. 개수는 더하고, `index`는 묶음마다 0부터 오므로 `묶음 순번 × chunkSize`를 더해 전체 순번으로 바꾼다.
@@ -78,6 +77,8 @@ export interface SaleCreateState {
  * 넣기가 한 번이라도 멈췄으면(지금 멈춰 있거나 `interrupted`) 이어서 넣지 않고 확인부터 다시 받는다: `['RECHECK']`.
  * 그 밖에는 `['CREATE']`.
  */
-export function saleCreateActions(state: SaleCreateState): SaleCreateAction[] {
-  return notImplemented(state);
+export function saleCreateActions({ phase, interrupted }: SaleCreateState): SaleCreateAction[] {
+  if (phase === 'sending') return [];
+  if (phase === 'stopped' || interrupted) return ['RECHECK'];
+  return ['CREATE'];
 }

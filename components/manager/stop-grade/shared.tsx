@@ -87,7 +87,7 @@ export function RowsDetails<T>({
   );
 }
 
-/** 나눠 보내는 동안의 진행과, 멈췄을 때 이어서 보내는 버튼. */
+/** 나눠 보내는 동안의 진행과, 멈췄을 때 이어서 보내는 버튼. 버튼은 받은 동작만 둔다. */
 export function UploadProgress({
   status,
   label,
@@ -102,8 +102,10 @@ export function UploadProgress({
   /** "올리는 중", "넣는 중"처럼 적는다. */
   busyLabel: string;
   unit: string;
-  onResume: () => void;
-  onReset: () => void;
+  /** 멈춘 묶음부터 이어서 보낸다. 없으면 이어서 하기 버튼을 두지 않는다(판매분 넣기는 이어서 넣지 않는다). */
+  onResume?: () => void;
+  /** 진행을 지운다. 없으면 그만두기 버튼을 두지 않는다. */
+  onReset?: () => void;
 }) {
   const { phase, sentRows, totalRows, error } = status;
   if (phase === 'idle') return null;
@@ -125,15 +127,21 @@ export function UploadProgress({
       </div>
       {phase === 'stopped' && (
         <>
-          <FormError message={errorText(error, '서버에 보내지 못했습니다. 잠시 뒤 이어서 해 주세요.')} />
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={onResume} className={primaryButton}>
-              남은 {formatCount(totalRows - sentRows, unit)} 이어서 하기
-            </button>
-            <button type="button" onClick={onReset} className={secondaryButton}>
-              그만두기
-            </button>
-          </div>
+          <FormError message={errorText(error, onResume ? '서버에 보내지 못했습니다. 잠시 뒤 이어서 해 주세요.' : '서버에 보내지 못했습니다.')} />
+          {(onResume || onReset) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {onResume && (
+                <button type="button" onClick={onResume} className={primaryButton}>
+                  남은 {formatCount(totalRows - sentRows, unit)} 이어서 하기
+                </button>
+              )}
+              {onReset && (
+                <button type="button" onClick={onReset} className={secondaryButton}>
+                  그만두기
+                </button>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>
