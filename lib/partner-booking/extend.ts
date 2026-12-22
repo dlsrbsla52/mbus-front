@@ -28,14 +28,20 @@ export function holdExpiresAtFromInput(value: string): string | null {
   return toApiOffsetDateTime(match[1], `${match[2]}:00`);
 }
 
-/** 칸의 `min`. 가장 늦은 만료 일시와 `now` 중 늦은 쪽의 다음 분을 한국 시간 `YYYY-MM-DDTHH:mm`으로 준다(14:05:00과 14:05:30 모두 14:06). */
+/**
+ * 기한 변경 칸의 `min`. `now`의 다음 분을 한국 시간 `YYYY-MM-DDTHH:mm`으로 준다(14:05:00과 14:05:30 모두 14:06).
+ * 지금 만료 일시보다 앞도 고를 수 있으므로(앞당기기) 고른 부킹의 만료 일시는 보지 않는다.
+ */
 export function minExtendInput(bookings: readonly HasHold[], now: Date): string {
   const latest = latestHoldExpiresAt(bookings);
   const from = Math.max(now.getTime(), latest ? Date.parse(latest) : 0);
   return toKstInput((Math.floor(from / MINUTE_MS) + 1) * MINUTE_MS);
 }
 
-/** 연장 일시 오류. 문제가 없으면 `null`. 날짜가 아니거나, `now` 이하이거나, 고른 부킹의 가장 늦은 만료 일시와 같거나 앞이면 오류다. */
+/**
+ * 기한 변경 일시 오류. 문제가 없으면 `null`. 날짜가 아니거나 `now` 이하이면 오류다.
+ * 고른 부킹의 만료 일시보다 앞(앞당기기), 같음, 뒤(미루기) 모두 된다. 만료 일시가 없어도(만료 없음) 같다.
+ */
 export function validateExtendAt(bookings: readonly HasHold[], holdExpiresAt: string, now: Date): string | null {
   const time = Date.parse(holdExpiresAt);
   if (Number.isNaN(time)) return '연장할 일시를 고르세요.';

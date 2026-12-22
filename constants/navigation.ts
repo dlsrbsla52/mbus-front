@@ -204,6 +204,18 @@ export const STOP_GRADE_NAV = {
   requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
 } satisfies ManagerNavItem;
 
+/**
+ * 계약 대상(병원 등) 등록·검색·조회. 가부킹 완료 때 고르는 대상이다.
+ * FE-6에서 화면을 만들 때 `MANAGER_NAV`의 "예약·계약" 묶음에 넣는다.
+ */
+export const CONTRACT_TARGET_NAV = {
+  label: "계약 대상",
+  href: "/manager/contract-target",
+  icon: "Building2",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
 export const MANAGER_NAV: ManagerNavGroup[] = [
   {
     title: "운영",

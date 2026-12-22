@@ -1,0 +1,20 @@
+import type { ContractTargetListParams } from '../api/contract-target-model';
+import { notImplemented } from '../not-implemented';
+
+export const CONTRACT_TARGET_KEY_ROOT = 'admin-contract-target';
+
+export type ContractTargetKey = readonly [typeof CONTRACT_TARGET_KEY_ROOT, string, ...(string | number)[]];
+
+/**
+ * 계약 대상 화면과 승인 드로어의 대상 검색이 함께 쓰는 키. 규칙은 `partnerKeys`와 같다.
+ * 모든 조건(검색어, 상태, 페이지, 크기)이 키에 들어간다. 검색어는 앞뒤 공백을 빼고, 없는 값은 `''`, `page`를 생략하면 0, `size`를 생략하면 20과 같은 키다.
+ */
+export const contractTargetKeys = {
+  list: (params: ContractTargetListParams): ContractTargetKey => notImplemented(params),
+  detail: (id: string): ContractTargetKey => notImplemented(id),
+};
+
+/** 계약 대상 키면 참. 등록·수정 뒤 목록과 상세를 모두 다시 읽는다. 문자열, `null`, 빈 배열, 다른 화면의 키는 거짓이다. */
+export function isContractTargetKey(key: unknown): boolean {
+  return notImplemented(key);
+}
