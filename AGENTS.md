@@ -74,7 +74,7 @@ npm run test:unit
 - 로그인은 백엔드의 HttpOnly 세션 쿠키로만 유지한다. 프론트는 토큰을 다루지 않고, `localStorage`나 `sessionStorage`에 로그인 정보를 저장하지 않는다.
 - 모든 요청에 `X-Site: user|admin` 헤더를 보낸다(`lib/api/client.ts`가 붙인다). 백엔드가 어느 로그인 쿠키를 쓸지 정하고 CSRF도 막는다. 없으면 403(`A0032`)이다.
 - **에러 코드가 `A0031`일 때만 로그아웃한다**(`isLoginRequired`). 비밀번호 불일치(401)나 서버 장애(503)로 로그아웃시키지 않는다.
-- 에러 코드가 `A0034`이면 비밀번호를 바꾸기 전까지 다른 API를 쓸 수 없는 새 관리자다. 로그아웃시키지 않고 비밀번호 변경 화면(`/manager/password`)으로 보낸다(`hooks/usePasswordChangeRedirect.ts`).
+- 에러 코드가 `A0034`이면 비밀번호를 바꾸기 전까지 다른 API를 쓸 수 없는 계정이다(관리자가 만든 계정, 비밀번호를 초기화한 회원). 로그아웃시키지 않고 비밀번호 변경 화면(관리자 사이트 `/manager/password`, 일반 사이트 `/mypage/password`)으로 보낸다(`hooks/usePasswordChangeRedirect.ts`).
 - 로그인 뒤 돌아갈 주소(`?next=`)는 `lib/auth/next-path.ts`의 `safeNextPath`로만 확인한다. 문자열 앞부분만 비교하지 않는다.
 - 아이디·비밀번호·이메일의 길이와 형식은 `lib/auth/validation.ts`에서 관리하고 백엔드 한도와 맞춘다.
 - 인증 API는 사이트별로 나뉜다(`lib/auth/site.ts`의 `AUTH_PATHS`). 일반 사이트는 `/api/v1/auth/{login,logout}`, 관리자 사이트(`/manager` 경로 또는 `NEXT_PUBLIC_ADMIN_HOST`)는 `/api/v1/auth/admin/{login,logout}`이다. 관리자 계정은 일반 로그인을 할 수 없고, `/api/v1/admin/**`는 관리자 사이트 로그인으로만 호출된다.
