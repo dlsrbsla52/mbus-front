@@ -22,8 +22,8 @@ export const isAdminPath = (pathname: string | null | undefined): boolean =>
 /**
  * 현재 브라우저 위치의 인증 사이트.
  *
- * 관리자 호스트(`NEXT_PUBLIC_ADMIN_HOST`)에서는 `proxy.ts` 가 내부적으로 `/manager/*` 로 rewrite 하므로
- * 브라우저 주소에는 `/manager` 가 없을 수 있다. 그래서 호스트를 먼저 보고, 그다음 경로를 본다.
+ * 지금은 관리자 화면을 www 의 `/manager` 로 쓰고 `NEXT_PUBLIC_ADMIN_HOST` 를 비운다.
+ * 관리자 호스트를 따로 두면 주소에 `/manager` 가 없을 수 있어 호스트를 먼저 보고, 그다음 경로를 본다.
  */
 export const currentAuthSite = (): AuthSite => {
   if (typeof window === 'undefined') return 'user';
