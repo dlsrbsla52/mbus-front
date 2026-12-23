@@ -149,6 +149,8 @@ export interface Member {
   phoneNumber?: string;
   memberType: MemberType;
   status: MemberStatus;
+  /** 비밀번호를 바꾸기 전까지 다른 API를 쓸 수 없는지. */
+  passwordChangeRequired?: boolean;
   businessNumber?: string;
   permissions: Permission[];
   emailVerified: boolean;
@@ -163,6 +165,7 @@ interface MemberResponseRaw {
   phoneNumber?: string;
   memberType: MemberType;
   status: MemberStatus;
+  passwordChangeRequired?: boolean;
   businessNumber?: string;
   emailVerified?: boolean;
   createdAt?: string;

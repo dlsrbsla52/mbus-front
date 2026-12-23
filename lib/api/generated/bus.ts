@@ -4953,6 +4953,11 @@ export interface components {
              */
             status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "WITHDRAWN";
             /**
+             * @description 비밀번호를 바꿔야 다른 API를 쓸 수 있는지
+             * @example false
+             */
+            passwordChangeRequired: boolean;
+            /**
              * @description 기업회원 사업자 등록번호
              * @example 123-45-67890
              */

@@ -13,7 +13,7 @@ interface AuthState {
   user: Member | null;
   isBootstrapped: boolean;
   userFetchError: string | null;
-  /** 비밀번호를 바꾸기 전까지 다른 API를 쓸 수 없는 상태(A0034). 최고 관리자가 만든 관리자가 처음 로그인하면 이 상태다. */
+  /** 비밀번호를 바꾸기 전까지 다른 API를 쓸 수 없는 상태(A0034). 관리자가 만든 계정이나 비밀번호를 초기화한 회원이 로그인하면 이 상태다. */
   passwordChangeRequired: boolean;
 
   startSession: (site: AuthSite) => void;
@@ -35,7 +35,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
 
   startSession: (sessionSite) =>
     set({ sessionSite, user: null, userFetchError: null, passwordChangeRequired: false }),
-  setUser: (user) => set({ user, userFetchError: null }),
+  setUser: (user) =>
+    set({ user, userFetchError: null, ...(user.passwordChangeRequired ? { passwordChangeRequired: true } : {}) }),
   setBootstrapped: (value) => set({ isBootstrapped: value }),
   setUserFetchError: (message) => set({ userFetchError: message }),
   setPasswordChangeRequired: (value) => set({ passwordChangeRequired: value }),
