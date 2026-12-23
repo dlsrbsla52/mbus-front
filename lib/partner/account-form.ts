@@ -1,6 +1,7 @@
 import * as z from 'zod';
 import type { MemberStatus } from '../api/member';
 import type { PartnerAccountCreateInput } from '../api/partner-model';
+import type { SalesAgency } from '../api/sales-model';
 import { RESULT_CODES, resultCodeOf } from '../api/result-codes';
 import { EMAIL_MAX_LENGTH, EMAIL_TOO_LONG, newPasswordSchema } from '../auth/validation';
 
@@ -87,4 +88,19 @@ export function availableAccountActions(status: MemberStatus): PartnerAccountAct
 /** 회원 역할 설정 화면에 보일 역할. 이름이 `PARTNER`인 것만 빼고 순서는 그대로 둔다. */
 export function assignableRoles<T extends { name: string }>(roles: readonly T[]): T[] {
   return roles.filter((role) => role.name !== 'PARTNER');
+}
+
+/** 계정을 만들 때 고르는 파트너 한 줄. */
+export interface AccountPartnerOption {
+  id: string;
+  label: string;
+  inactive: boolean;
+}
+
+/** 계정을 연결할 파트너 선택지. 거래 중인 파트너가 먼저이고 각각 이름순이다. 거래 중지된 파트너도 고를 수 있고 이름 뒤에 표시한다. */
+export function accountPartnerOptions(agencies: readonly Pick<SalesAgency, 'id' | 'name' | 'status'>[]): AccountPartnerOption[] {
+  return agencies
+    .map(({ id, name, status }) => ({ id, name, inactive: status === 'INACTIVE' }))
+    .sort((a, b) => Number(a.inactive) - Number(b.inactive) || a.name.localeCompare(b.name, 'ko'))
+    .map(({ id, name, inactive }) => ({ id, label: inactive ? `${name} (거래 중지)` : name, inactive }));
 }

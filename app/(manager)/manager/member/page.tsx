@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import useSWR from 'swr';
 import { useState } from 'react';
 import PageHeader from '@/components/common/PageHeader';
@@ -8,6 +9,9 @@ import Pagination from '@/components/common/Pagination';
 import PageSizeSelect, { DEFAULT_PAGE_SIZE } from '@/components/common/PageSizeSelect';
 import EmptyState from '@/components/common/EmptyState';
 import Modal from '@/components/common/Modal';
+import PartnerAccountCreateDrawer, { type PartnerAccountCreated } from '@/components/manager/sales/agency/PartnerAccountCreateDrawer';
+import { SALES_AGENCY_NAV, salesAgencyHref } from '@/constants/navigation';
+import { useNavItemAccess } from '@/hooks/useNavItemAccess';
 import {
   AdminMemberService,
   MEMBER_TYPE_LABEL,
@@ -101,6 +105,9 @@ export default function ManagerMemberPage() {
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [showPartnerCreate, setShowPartnerCreate] = useState(false);
+  const [partnerCreated, setPartnerCreated] = useState<PartnerAccountCreated | null>(null);
+  const canCreatePartner = useNavItemAccess(SALES_AGENCY_NAV);
 
   const { data: result, isLoading: loading, error: listError, mutate: load } = useSWR(
     ['admin-member-search', tab, page, pageSize, applied] as const,
@@ -328,7 +335,19 @@ export default function ManagerMemberPage() {
           )}
         </div>
 
-        <div className="ml-auto flex items-end gap-3">
+        <div className="ml-auto flex flex-wrap items-end gap-3">
+          {canCreatePartner && (
+            <button
+              type="button"
+              onClick={() => {
+                setPartnerCreated(null);
+                setShowPartnerCreate(true);
+              }}
+              className="rounded-md border border-brand-blue bg-white px-4 py-2 text-sm font-semibold text-brand-blue hover:bg-brand-blue-soft"
+            >
+              + 파트너 계정 만들기
+            </button>
+          )}
           {tab === 'admin' && (
             <button
               type="button"
@@ -344,6 +363,15 @@ export default function ManagerMemberPage() {
           />
         </div>
       </form>
+
+      {partnerCreated && (
+        <p role="status" className="rounded-md border border-success/30 bg-success-soft px-3 py-2 text-sm text-success-strong">
+          {partnerCreated.message} 파트너 계정은 이 목록에 나오지 않습니다.{' '}
+          <Link href={salesAgencyHref(partnerCreated.agencyId)} className="font-semibold underline">
+            파트너 상세에서 보기
+          </Link>
+        </p>
+      )}
 
       {error && <ErrorBox message={error} />}
 
@@ -383,6 +411,16 @@ export default function ManagerMemberPage() {
         <CreateAdminModal
           onClose={() => setShowCreate(false)}
           onCreated={() => { setShowCreate(false); load(); }}
+        />
+      )}
+
+      {showPartnerCreate && (
+        <PartnerAccountCreateDrawer
+          onClose={() => setShowPartnerCreate(false)}
+          onCreated={(created) => {
+            setShowPartnerCreate(false);
+            setPartnerCreated(created);
+          }}
         />
       )}
     </>
