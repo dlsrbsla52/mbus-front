@@ -178,7 +178,7 @@ export default function BookingRequestDrawer({
       description={
         results === null
           ? `희망 시작일 ${startDate}부터 고른 정류장을 신청합니다. 신청하면 가부킹 신청 상태로 정류장이 잡힙니다.`
-          : `희망 시작일 ${startDate}로 신청한 결과입니다.`
+          : `희망 시작일이 ${startDate}인 신청의 결과입니다.`
       }
       footer={
         results === null ? (
