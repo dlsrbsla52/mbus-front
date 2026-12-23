@@ -10,6 +10,7 @@ import { stopNumberLabel } from '@/lib/api/stop-model';
 import {
   CONFIRM_NOTE_FIELDS,
   CONFIRM_NOTE_MAX_LENGTH,
+  confirmNotesErrorMessage,
   confirmNotesFormValues,
   toConfirmNotesRequest,
   validateConfirmNotes,
@@ -65,9 +66,10 @@ export default function ConfirmNotesDrawer({
       onSaved();
     } catch (e) {
       setServerError(
-        resultCodeOf(e)
-          ? extractApiError(e, '글자 칸을 저장하지 못했습니다.')
-          : '저장 결과를 확인하지 못했습니다. 창을 닫고 상세에서 값을 확인한 뒤 다시 시도하세요.',
+        confirmNotesErrorMessage(e) ??
+          (resultCodeOf(e)
+            ? extractApiError(e, '글자 칸을 저장하지 못했습니다.')
+            : '저장 결과를 확인하지 못했습니다. 창을 닫고 상세에서 값을 확인한 뒤 다시 시도하세요.'),
       );
       setSaving(false);
       onFailed();

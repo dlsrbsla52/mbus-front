@@ -27,7 +27,7 @@ import {
   type BookingProcessResponse,
   type BookingStatus,
 } from '@/lib/api/partner-model';
-import { SALES_AGENCY_STATUS_LABEL } from '@/lib/api/sales-model';
+import { SALES_AGENCY_STATUS_LABEL, formatWon } from '@/lib/api/sales-model';
 import { stopNumberLabel } from '@/lib/api/stop-model';
 import {
   BOOKING_ADMIN_ACTION_LABEL,
@@ -42,7 +42,7 @@ import {
   type BookingSelection,
   type FailedBooking,
 } from '@/lib/partner-booking/actions';
-import type { ConfirmMode } from '@/lib/partner-booking/confirm';
+import { confirmGroupIdsOf, confirmUpdateTargets, type ConfirmMode } from '@/lib/partner-booking/confirm';
 import { partnerBookingKeys } from '@/lib/partner-booking/keys';
 import { refreshSelection, vanishedFromPage, withoutUnavailable } from '@/lib/partner-booking/selection';
 import { holdDaysText } from '@/lib/partner-booking/setting';
@@ -119,6 +119,8 @@ interface ProcessResult {
   bookings: BookingSelection;
   successMessage: string;
   failed: FailedBooking[];
+  /** 처리는 됐지만 확인할 것(확인 단계와 다른 단가로 저장된 부킹 등). */
+  warnings?: string[];
 }
 
 const toSelection = (bookings: readonly AdminPartnerBooking[]): BookingSelection =>
@@ -152,6 +154,7 @@ export default function PartnerBookingManager() {
   const [detailResult, setDetailResult] = useState<ProcessResult | null>(null);
   const [groupLoading, setGroupLoading] = useState(false);
   const [groupError, setGroupError] = useState('');
+  const [groupNotice, setGroupNotice] = useState('');
   const [result, setResult] = useState<ProcessResult | null>(null);
   const [seenPage, setSeenPage] = useState<SeenPage | null>(null);
   const [recheckIds, setRecheckIds] = useState<string[]>([]);
@@ -208,14 +211,44 @@ export default function PartnerBookingManager() {
     if (next.origin === 'list') setResult(null);
     else setDetailResult(null);
     setGroupError('');
+    setGroupNotice('');
     setProcessing(next);
   };
 
   const startAction = (action: AnyBookingAdminAction) => {
-    if (action === 'CONFIRM' || action === 'UPDATE_CONFIRM') {
-      open({ kind: 'confirm', mode: action === 'CONFIRM' ? 'CONFIRM' : 'UPDATE', bookings: selected, origin: 'list' });
-    } else {
-      open({ kind: 'process', action, bookings: selection, origin: 'list' });
+    if (action === 'UPDATE_CONFIRM') void openConfirmUpdate(selected);
+    else if (action === 'CONFIRM') open({ kind: 'confirm', mode: 'CONFIRM', bookings: selected, origin: 'list' });
+    else open({ kind: 'process', action, bookings: selection, origin: 'list' });
+  };
+
+  /**
+   * 목록에서 "확정 정보 수정"을 열기 전에 고른 확정의 확정 그룹을 다시 읽는다(상세에서 여는 것과 같게). 그사이 확정 정보나 상태가
+   * 바뀐 부킹이 있으면 열지 않고 다시 읽은 목록을 보게 한다. 열 때는 다시 읽은 값으로 연다.
+   */
+  const openConfirmUpdate = async (bookings: AdminPartnerBooking[]) => {
+    setResult(null);
+    setGroupError('');
+    setGroupNotice('');
+    setGroupLoading(true);
+    try {
+      const groups = await Promise.all(
+        confirmGroupIdsOf(bookings).map((confirmGroupId) =>
+          AdminPartnerBookingService.list({ confirmGroupId, status: 'CONFIRMED', size: MAX_PAGE_SIZE }),
+        ),
+      );
+      const reread = groups.flatMap((page) => page.content);
+      setSelection((current) => refreshSelection(current, reread));
+      const targets = confirmUpdateTargets(bookings, reread);
+      if (targets) {
+        open({ kind: 'confirm', mode: 'UPDATE', bookings: targets, origin: 'list' });
+        return;
+      }
+      setGroupNotice('그사이 고른 부킹의 확정 정보나 상태가 바뀌었습니다. 다시 읽은 목록을 확인한 뒤 수정하세요.');
+      void revalidate();
+    } catch (e) {
+      setGroupError(errorText(e, '고른 부킹을 다시 읽지 못했습니다.'));
+    } finally {
+      setGroupLoading(false);
     }
   };
 
@@ -253,6 +286,10 @@ export default function PartnerBookingManager() {
           ? `부킹 ${done.bookings.length}건을 확정했습니다. 광고 기간 ${period}, 계약 대상 ${done.targetName}`
           : `확정 ${done.bookings.length}건의 확정 정보를 바꿨습니다. 광고 기간 ${period}, 계약 대상 ${done.targetName}`,
       failed: [],
+      warnings: done.priceMismatches.map(
+        ({ stopName, shown, saved }) =>
+          `${stopName}: 확인 화면의 단가 ${formatWon(shown)}와 다른 ${formatWon(saved)}으로 저장됐습니다. 그사이 단가가 바뀌었을 수 있으니 상세에서 확인하고 필요하면 확정 정보를 수정하세요.`,
+      ),
     });
     setProcessing(null);
     setSelection((current) => withoutBookings(current, done.bookings.map((booking) => booking.bookingId)));
@@ -432,9 +469,11 @@ export default function PartnerBookingManager() {
 
         {result && <ProcessResultMessage result={result} />}
         <FormError message={groupError} />
+        <div role="status">{groupNotice && <Notice tone="warning">{groupNotice}</Notice>}</div>
 
         <SelectionBar
           selected={selected}
+          busy={groupLoading}
           onAction={startAction}
           onClear={() => setSelection(new Map())}
           onClearUnavailable={() => setSelection((current) => withoutUnavailable(current))}
@@ -679,11 +718,14 @@ function BookingFilter({
  */
 function SelectionBar({
   selected,
+  busy,
   onAction,
   onClear,
   onClearUnavailable,
 }: {
   selected: AdminPartnerBooking[];
+  /** 고른 부킹을 다시 읽는 중. 동작 버튼을 잠근다. */
+  busy: boolean;
   onAction: (action: AnyBookingAdminAction) => void;
   onClear: () => void;
   /** 할 수 있는 동작이 없어진(끝난) 부킹만 뺀다. 다른 쪽에서 고른 것은 목록에서 체크를 풀 수 없어서다. */
@@ -707,7 +749,7 @@ function SelectionBar({
           <button
             key={action}
             type="button"
-            disabled={reason !== null}
+            disabled={busy || reason !== null}
             aria-describedby={reason !== null ? reasonsId : undefined}
             onClick={() => onAction(action)}
             className={ACTION_BUTTON[action]}
@@ -753,6 +795,15 @@ function ProcessResultMessage({ result }: { result: ProcessResult }): ReactNode 
   return (
     <div ref={ref} tabIndex={-1} className="flex flex-col gap-2 focus:outline-none">
       <SuccessMessage message={result.successMessage} />
+      {result.warnings && result.warnings.length > 0 && (
+        <Notice tone="warning">
+          <ul className="flex flex-col gap-1">
+            {result.warnings.map((warning) => (
+              <li key={warning}>{warning}</li>
+            ))}
+          </ul>
+        </Notice>
+      )}
       {result.failed.length > 0 && (
         <Notice tone="danger">
           <p className="font-semibold">

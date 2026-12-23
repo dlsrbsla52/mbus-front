@@ -20,22 +20,32 @@ import { approvalFieldError, selectionWithoutFailures, type ApprovalFailureRow }
 import {
   CONFIRM_NOTE_FIELDS,
   CONFIRM_NOTE_MAX_LENGTH,
+  confirmEndDateAfterStartChange,
   confirmFailureRows,
+  confirmRegionHint,
+  confirmRegionView,
   confirmTargetKeyword,
+  currentUnitPrices,
   fillConfirmItems,
   initialConfirmForm,
   initialConfirmUpdateForm,
+  isBaseUnitPrice,
+  isComputedConfirmEndDate,
+  nextAutoUnitPrices,
   sameConfirmRequest,
+  shownUnitPrices,
   toConfirmRequest,
   toConfirmUpdateRequest,
+  unitPriceMismatches,
   validateConfirmForm,
+  withoutBaseUnitPrices,
   type ConfirmField,
   type ConfirmFormErrors,
   type ConfirmFormValues,
   type ConfirmItemValues,
   type ConfirmMode,
+  type UnitPriceMismatch,
 } from '@/lib/partner-booking/confirm';
-import { parseWonAmount } from '@/lib/won-amount';
 import { Notice } from '../sales/version/VersionCompare';
 import {
   FormError,
@@ -69,12 +79,16 @@ const MODE_TEXT: Record<ConfirmMode, { rejected: string; error: string; unknown:
 
 type ConfirmRequest = BookingConfirmInput | BookingConfirmUpdateInput;
 
-/** 확정하거나 고친 결과. 드로어를 닫고 목록에 알린다. `request`는 실제로 보낸 요청이다. */
+/**
+ * 확정하거나 고친 결과. 드로어를 닫고 목록에 알린다. `request`는 실제로 보낸 요청이다.
+ * `priceMismatches`는 확정 응답에 저장된 단가가 확인 단계에서 보인 단가와 다른 부킹이다(그사이 단가가 바뀌었다).
+ */
 export interface ConfirmDone {
   mode: ConfirmMode;
   bookings: AdminPartnerBooking[];
   request: ConfirmRequest;
   targetName: string;
+  priceMismatches: UnitPriceMismatch[];
 }
 
 /** 확인한 요청. 확인 단계와 저장은 이 값만 쓴다(`sameConfirmRequest`로 지금 입력과 견준다). */
@@ -96,10 +110,13 @@ const ITEM_FIELD_ORDER = ['unitPrice', ...CONFIRM_NOTE_FIELDS] as const;
 
 const itemFieldId = (formId: string, bookingId: string, field: string) => `${formId}-${bookingId}-${field}`;
 
-/** 검사를 지난 입력으로 만든 요청. 검사에 걸리면 `null`(요청을 만들지 않는다). */
-function requestOf(mode: ConfirmMode, values: ConfirmFormValues): ConfirmRequest | null {
+/**
+ * 검사를 지난 입력으로 만든 요청. 검사에 걸리면 `null`(요청을 만들지 않는다).
+ * 사람이 넣은 단가가 기준 단가(확정은 자동 단가, 수정은 지금 단가)와 같으면 보내지 않는다(`withoutBaseUnitPrices`).
+ */
+function requestOf(mode: ConfirmMode, values: ConfirmFormValues, basePrices: ReadonlyMap<string, number>): ConfirmRequest | null {
   if (Object.keys(validateConfirmForm(mode, values)).length > 0) return null;
-  return mode === 'CONFIRM' ? toConfirmRequest(values) : toConfirmUpdateRequest(values);
+  return withoutBaseUnitPrices(mode === 'CONFIRM' ? toConfirmRequest(values) : toConfirmUpdateRequest(values), basePrices);
 }
 
 function factsOfConfirmation(bookings: readonly AdminPartnerBooking[]): Map<string, ItemFacts> {
@@ -165,6 +182,10 @@ export default function ConfirmDrawer({
   const [target, setTarget] = useState<PickedContractTarget | null>(initial.target);
   const [facts, setFacts] = useState<Map<string, ItemFacts>>(() =>
     mode === 'UPDATE' ? factsOfConfirmation(initialBookings) : new Map(),
+  );
+  // 단가를 견줄 기준. 확정은 미리 확인이 준 자동 단가, 수정은 지금 단가다. 같은 값을 넣으면 보내지 않는다.
+  const [basePrices, setBasePrices] = useState<Map<string, number>>(() =>
+    mode === 'UPDATE' ? currentUnitPrices(initialBookings) : new Map(),
   );
   const [errors, setErrors] = useState<ConfirmFormErrors>({});
   const [validated, setValidated] = useState(false);
@@ -234,6 +255,7 @@ export default function ConfirmDrawer({
   const fill = (response: Pick<BookingConfirmResponse, 'items'>) => {
     if (response.items.length === 0) return;
     setFacts((current) => new Map([...current, ...response.items.map((item) => [item.bookingId, item] as const)]));
+    if (confirming) setBasePrices((current) => nextAutoUnitPrices(current, response));
     setValues((current) => ({ ...current, items: fillConfirmItems(current.items, response) }));
   };
 
@@ -281,7 +303,7 @@ export default function ConfirmDrawer({
     setValidated(true);
     setErrors(invalid);
     if (focusFirstError(invalid)) return;
-    const request = requestOf(mode, values);
+    const request = requestOf(mode, values, basePrices);
     if (!request) return;
     setServerError('');
     setNotice('');
@@ -295,7 +317,7 @@ export default function ConfirmDrawer({
     setBusy(true);
     try {
       const response = await AdminPartnerBookingService.checkConfirm(request as BookingConfirmInput);
-      const current = requestOf(mode, latest.current);
+      const current = requestOf(mode, latest.current, basePrices);
       if (!current || !sameConfirmRequest(request, current)) {
         backToInput(CHANGED_WHILE_CHECKING);
         return;
@@ -319,7 +341,7 @@ export default function ConfirmDrawer({
     if (!checked) return;
     setServerError('');
     // 확인한 요청만 보낸다. 지금 입력이 다르면 보내지 않고 다시 확인받는다.
-    const current = requestOf(mode, values);
+    const current = requestOf(mode, values, basePrices);
     if (!current || !sameConfirmRequest(checked.request, current)) {
       backToInput(CHANGED_AFTER_CHECK);
       return;
@@ -332,7 +354,14 @@ export default function ConfirmDrawer({
         : await AdminPartnerBookingService.updateConfirm(request);
       if (response.confirmed) {
         const sent = new Set(request.bookingIds);
-        onDone({ mode, bookings: bookings.filter((booking) => sent.has(booking.bookingId)), request, targetName });
+        onDone({
+          mode,
+          bookings: bookings.filter((booking) => sent.has(booking.bookingId)),
+          request,
+          targetName,
+          // 확인 단계에 보인 단가와 저장된 단가가 다르면 결과에 알린다(수정 응답은 items가 비어 견주지 않는다).
+          priceMismatches: unitPriceMismatches(shownUnitPrices(request, facts), response),
+        });
         return;
       }
       fill(response);
@@ -366,7 +395,16 @@ export default function ConfirmDrawer({
     );
 
   const startDefaulted = confirming && values.contractStartDate !== '' && values.contractStartDate === initial.values.contractStartDate;
-  const endDefaulted = confirming && values.contractEndDate !== '' && values.contractEndDate === initial.values.contractEndDate;
+  // 계산한 종료일일 때만 "계약 개월 수로 계산해 채웠습니다"를 보인다(사람이 고친 값이면 보이지 않는다).
+  const endComputed = confirming && isComputedConfirmEndDate(values, bookings);
+
+  /** 시작일을 바꾸면 고치지 않은 종료일을 새 시작일과 계약 개월 수로 다시 계산한다(확정만. 수정은 정해 둔 종료일을 그대로 둔다). */
+  const changeStartDate = (contractStartDate: string) =>
+    change({
+      ...values,
+      contractStartDate,
+      ...(confirming ? { contractEndDate: confirmEndDateAfterStartChange(values, contractStartDate, bookings) } : {}),
+    });
 
   return (
     <Drawer
@@ -443,7 +481,7 @@ export default function ConfirmDrawer({
                       value={values.contractStartDate}
                       max="9999-12-31"
                       className="tabular-nums"
-                      onChange={(event) => change({ ...values, contractStartDate: event.target.value })}
+                      onChange={(event) => changeStartDate(event.target.value)}
                     />
                   </FormField>
                   <FormField
@@ -452,7 +490,7 @@ export default function ConfirmDrawer({
                     required
                     error={errors.contractEndDate}
                     hint={`무료로 더 주는 달까지 포함한, 광고가 내려가는 날입니다(이날 포함).${
-                      endDefaulted ? ' 계약 개월 수로 계산해 채웠습니다.' : ''
+                      endComputed ? ' 계약 개월 수로 계산해 채웠습니다.' : ''
                     }`}
                   >
                     <TextInput
@@ -483,6 +521,7 @@ export default function ConfirmDrawer({
                   bookings={bookings}
                   items={values.items}
                   facts={facts}
+                  basePrices={basePrices}
                   errors={errors.items}
                   failedIds={new Set(failure?.rows.map((row) => row.bookingId))}
                   headingRef={targetsRef}
@@ -519,6 +558,7 @@ function ItemFields({
   bookings,
   items,
   facts,
+  basePrices,
   errors,
   failedIds,
   headingRef,
@@ -531,6 +571,8 @@ function ItemFields({
   bookings: AdminPartnerBooking[];
   items: ConfirmItemValues[];
   facts: ReadonlyMap<string, ItemFacts>;
+  /** 단가를 견줄 기준(확정은 자동 단가, 수정은 지금 단가). 같은 값을 넣으면 보내지 않는다고 알린다. */
+  basePrices: ReadonlyMap<string, number>;
   errors: ConfirmFormErrors['items'];
   failedIds: ReadonlySet<string>;
   headingRef: RefObject<HTMLHeadingElement | null>;
@@ -604,7 +646,17 @@ function ItemFields({
                   label={`단가(월, 원) · ${booking.stopName}`}
                   htmlFor={itemFieldId(formId, item.bookingId, 'unitPrice')}
                   error={itemErrors.unitPrice}
-                  hint={item.unitPriceEdited ? '넣은 단가를 씁니다. 비우면 자동 단가로 돌아갑니다.' : undefined}
+                  hint={
+                    !item.unitPriceEdited
+                      ? undefined
+                      : isBaseUnitPrice(item.unitPrice, basePrices.get(item.bookingId))
+                        ? confirming
+                          ? '자동 단가와 같아 따로 보내지 않습니다.'
+                          : '지금 단가와 같아 바꾸지 않습니다.'
+                        : confirming
+                          ? '넣은 단가를 씁니다. 비우면 자동 단가로 돌아갑니다.'
+                          : '넣은 단가로 바꿉니다. 비우면 지금 단가를 둡니다.'
+                  }
                 >
                   <TextInput
                     id={itemFieldId(formId, item.bookingId, 'unitPrice')}
@@ -620,7 +672,7 @@ function ItemFields({
                 <FormField
                   label={`지역 · ${booking.stopName}`}
                   htmlFor={itemFieldId(formId, item.bookingId, 'regionName')}
-                  hint={item.regionEdited ? '정류장에 지역이 있으면 정류장의 지역을 씁니다.' : undefined}
+                  hint={confirmRegionHint(mode, item.regionEdited)}
                 >
                   <TextInput
                     id={itemFieldId(formId, item.bookingId, 'regionName')}
@@ -770,6 +822,8 @@ function ConfirmStep({
     });
   }
   const byId = new Map(bookings.map((booking) => [booking.bookingId, booking]));
+  // 보낸 요청에 단가가 있으면 직접 입력, 없으면 미리 확인(수정은 지금 확정 정보)의 단가다. 확정 응답의 단가와 견줄 때도 같은 값을 쓴다.
+  const shown = shownUnitPrices(request, facts);
 
   return (
     <div className="flex flex-col gap-4">
@@ -825,7 +879,8 @@ function ConfirmStep({
               .map((item) => {
                 const booking = byId.get(item.bookingId);
                 const fact = facts.get(item.bookingId);
-                const manual = item.unitPriceEdited ? parseWonAmount(item.unitPrice) : null;
+                const price = shown.get(item.bookingId);
+                const region = confirmRegionView(mode, item, fact?.regionName);
                 return (
                   <tr key={item.bookingId}>
                     <td className="px-3 py-2">
@@ -834,15 +889,12 @@ function ConfirmStep({
                     </td>
                     <td className="px-3 py-2">{fact?.grade ?? '—'}</td>
                     <td className="px-3 py-2 text-right">
-                      {manual !== null ? (
-                        <UnitPriceText unitPrice={manual} source="MANUAL" />
-                      ) : fact?.unitPrice !== undefined ? (
-                        <UnitPriceText unitPrice={fact.unitPrice} source={fact.unitPriceSource} />
-                      ) : (
-                        '—'
-                      )}
+                      {price ? <UnitPriceText unitPrice={price.unitPrice} source={price.source} /> : '—'}
                     </td>
-                    <td className="px-3 py-2 break-words">{(item.regionEdited ? item.regionName.trim() : fact?.regionName) || '—'}</td>
+                    <td className="px-3 py-2 break-words">
+                      {region.regionName ?? '—'}
+                      {region.notice && <p className="mt-0.5 text-xs text-warning-strong">{region.notice}</p>}
+                    </td>
                   </tr>
                 );
               })}
