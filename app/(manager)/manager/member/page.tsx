@@ -10,6 +10,7 @@ import PageSizeSelect, { DEFAULT_PAGE_SIZE } from '@/components/common/PageSizeS
 import EmptyState from '@/components/common/EmptyState';
 import Modal from '@/components/common/Modal';
 import PartnerMemberList from '@/components/manager/member/PartnerMemberList';
+import ResetPasswordPanel from '@/components/manager/member/ResetPasswordPanel';
 import PartnerAccountCreateDrawer, { type PartnerAccountCreated } from '@/components/manager/sales/agency/PartnerAccountCreateDrawer';
 import { SALES_AGENCY_NAV, salesAgencyHref } from '@/constants/navigation';
 import { usePartnerMembersRefresh } from '@/hooks/manager/usePartnerMembers';
@@ -25,6 +26,8 @@ import {
 } from '@/lib/api/member';
 import { toApiOffsetDateTime } from '@/lib/api/date-serializer';
 import { extractApiError } from '@/lib/api/result-codes';
+import { memberPasswordResetAccess } from '@/lib/auth/member-password-reset';
+import { passwordPathFor } from '@/lib/auth/site';
 import { EMAIL_MAX_LENGTH, newPasswordSchema } from '@/lib/auth/validation';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -442,6 +445,8 @@ export default function ManagerMemberPage() {
 
 // ─── 회원 상세 모달 ───────────────────────────────────────────────────────────
 
+type MemberAction = 'suspend' | 'unsuspend' | 'logout' | 'resetPassword';
+
 function MemberDetailModal({
   memberId,
   onClose,
@@ -451,24 +456,28 @@ function MemberDetailModal({
   onClose: () => void;
   onUpdated: () => void;
 }) {
-  const [activeAction, setActiveAction] = useState<'suspend' | 'unsuspend' | 'logout' | null>(null);
-  const [loggedOut, setLoggedOut] = useState(false);
+  const [activeAction, setActiveAction] = useState<MemberAction | null>(null);
+  const [doneMessage, setDoneMessage] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const { data, isLoading: loading, error: queryError, mutate: loadDetail } = useSWR(
     ['admin-member-detail', memberId] as const,
     ([, id]) => Promise.all([AdminMemberService.fullDetail(id), AdminMemberService.statusHistory(id)]),
   );
   const [detail, history] = data ?? [null, []];
+  const myId = useAuthStore((s) => s.user?.id);
+  const resetAccess = detail
+    ? memberPasswordResetAccess({ id: memberId, memberType: detail.memberType, status: detail.status }, myId)
+    : 'unavailable';
   const error = queryError && extractApiError(queryError, '회원 정보를 불러오지 못했습니다.');
 
-  const toggleAction = (action: 'suspend' | 'unsuspend' | 'logout') => {
-    setLoggedOut(false);
+  const toggleAction = (action: MemberAction) => {
+    setDoneMessage('');
     setActiveAction(activeAction === action ? null : action);
   };
 
-  const handleLogoutDone = () => {
+  const handleSessionsEnded = (message: string) => {
     setActiveAction(null);
-    setLoggedOut(true);
+    setDoneMessage(message);
   };
 
   const handleActionDone = () => {
@@ -599,11 +608,35 @@ function MemberDetailModal({
               >
                 강제 로그아웃
               </button>
+              {resetAccess !== 'unavailable' && (
+                <button
+                  type="button"
+                  onClick={() => toggleAction('resetPassword')}
+                  disabled={resetAccess === 'self'}
+                  aria-describedby={resetAccess === 'self' ? 'reset-password-self' : undefined}
+                  className={`rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    activeAction === 'resetPassword'
+                      ? 'border-red-500 bg-red-500 text-white'
+                      : 'border-red-300 bg-white text-red-600 enabled:hover:bg-red-50'
+                  }`}
+                >
+                  비밀번호 초기화
+                </button>
+              )}
+              {resetAccess === 'self' && (
+                <p id="reset-password-self" className="w-full text-xs text-brand-gray-500">
+                  본인 비밀번호는 초기화할 수 없습니다.{' '}
+                  <Link href={passwordPathFor('admin')} className="text-brand-blue hover:underline">
+                    비밀번호 변경
+                  </Link>
+                  을 이용하세요.
+                </p>
+              )}
             </div>
           )}
-          {loggedOut && (
+          {doneMessage && (
             <p role="status" className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-              모든 기기에서 로그아웃했습니다.
+              {doneMessage}
             </p>
           )}
 
@@ -625,7 +658,18 @@ function MemberDetailModal({
             <ForceLogoutPanel
               memberId={memberId}
               loginId={detail.loginId}
-              onDone={handleLogoutDone}
+              onDone={() => handleSessionsEnded('모든 기기에서 로그아웃했습니다.')}
+              onCancel={() => setActiveAction(null)}
+            />
+          )}
+          {activeAction === 'resetPassword' && (
+            <ResetPasswordPanel
+              memberId={memberId}
+              loginId={detail.loginId}
+              suspended={detail.status === 'SUSPENDED'}
+              onDone={() =>
+                handleSessionsEnded('비밀번호를 초기화하고 모든 기기에서 로그아웃했습니다. 임시 비밀번호를 회원에게 직접 알려 주세요.')
+              }
               onCancel={() => setActiveAction(null)}
             />
           )}

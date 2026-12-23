@@ -290,6 +290,10 @@ export const AdminMemberService = {
   forceLogout: (memberId: string): Promise<null> =>
     unwrap<null>(api.post(`/api/v1/admin/members/${memberId}/logout`)),
 
+  /** POST /api/v1/admin/members/{memberId}/temporary-password — 비밀번호 초기화. 다음 로그인에서 바꿔야 한다. */
+  resetPassword: (memberId: string, password: string): Promise<null> =>
+    unwrap<null>(api.post(`/api/v1/admin/members/${memberId}/temporary-password`, { password })),
+
   /** POST /api/v1/admin/members — 어드민 멤버 생성 */
   createAdmin: (data: CreateAdminMemberRequest): Promise<AdminCreatedMember> =>
     unwrap<AdminCreatedMember>(api.post('/api/v1/admin/members', data)),

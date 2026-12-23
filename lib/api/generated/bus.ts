@@ -1431,6 +1431,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/members/{memberId}/temporary-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 회원 비밀번호 초기화
+         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 합니다. 정지 상태는 풀리지 않습니다. 본인(A0064)과 탈퇴 회원(A0013)은 거절됩니다.
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/members/{memberId}/logout": {
         parameters: {
             query?: never;
@@ -4009,6 +4029,11 @@ export interface components {
             code: string;
             message: string;
             data?: components["schemas"]["AdminMemberResponse"] | null;
+        };
+        /** @description 회원 비밀번호 초기화 요청 DTO */
+        ResetMemberPasswordRequest: {
+            /** @description 임시 비밀번호 (영문·숫자·특수문자 포함 8~72자) */
+            password: string;
         };
         /** @description 관리자 계약 생성 요청 */
         CreateAdminContractRequest: {
@@ -8256,6 +8281,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAdminMemberResponse"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetMemberPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
         };
