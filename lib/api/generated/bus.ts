@@ -32,6 +32,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sales/zone/{zoneId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 판매 구역 이름 바꾸기
+         * @description 없는 구역은 A0056, 이름이 겹치면 A0061.
+         */
+        put: operations["rename"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sales/agency/{agencyId}": {
         parameters: {
             query?: never;
@@ -46,6 +66,46 @@ export interface paths {
          * @description 이름과 거래 상태를 모두 보낸다.
          */
         put: operations["updateAgency"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sales/agency/{agencyId}/accounts/{memberId}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 파트너 계정 정지 해제
+         * @description 이 회사의 파트너 계정이 아니면 A0051이다.
+         */
+        put: operations["unsuspend"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sales/agency/{agencyId}/accounts/{memberId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 파트너 계정 정지
+         * @description 정지하면 모든 세션이 끝난다. 이 회사의 파트너 계정이 아니면 A0051이다.
+         */
+        put: operations["suspend"];
         post?: never;
         delete?: never;
         options?: never;
@@ -106,6 +166,74 @@ export interface paths {
          * @description 특정 예약에 담당 어드민을 배정 또는 변경합니다.
          */
         put: operations["assignReservation"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/{bookingId}/confirm-notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 확정 글자 칸 수정
+         * @description 시안·관리보고일자·교체·비고 네 칸을 보낸 값으로 바꾸고 빠진 칸은 비운다. 확정이 아니면 R0006.
+         */
+        put: operations["updateConfirmNotes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/setting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 부킹 설정 조회
+         * @description 저장한 적이 없으면 만료 없음이다.
+         */
+        get: operations["findSetting"];
+        /**
+         * 부킹 설정 변경
+         * @description noExpiry가 참이면 만료 없음, 아니면 defaultHoldDays(1~365)가 있어야 한다. 이미 있는 부킹의 만료 일시는 바뀌지 않는다.
+         */
+        put: operations["updateSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/contract-targets/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 계약 대상 상세
+         * @description 사용 중지된 대상도 돌려준다. 없으면 R0018.
+         */
+        get: operations["find"];
+        /**
+         * 계약 대상 수정
+         * @description 모든 칸을 새 값으로 바꾼다(빠진 칸은 비운다). 사용 중지는 status를 INACTIVE로 바꾼다. 없으면 R0018.
+         */
+        put: operations["update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -200,7 +328,7 @@ export interface paths {
          * 포트폴리오 수정
          * @description 이미지를 바꾸면 이전 이미지는 저장소에서 지운다.
          */
-        put: operations["update"];
+        put: operations["update_1"];
         post?: never;
         /**
          * 포트폴리오 삭제
@@ -248,7 +376,7 @@ export interface paths {
          * 공지사항 수정
          * @description 목록에서 빠진 이미지는 저장소에서 지운다.
          */
-        put: operations["update_1"];
+        put: operations["update_2"];
         post?: never;
         /** 공지사항 삭제 */
         delete: operations["delete_1"];
@@ -286,7 +414,7 @@ export interface paths {
         };
         get?: never;
         /** FAQ 수정 */
-        put: operations["update_2"];
+        put: operations["update_3"];
         post?: never;
         /** FAQ 삭제 */
         delete: operations["delete_2"];
@@ -407,6 +535,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/partner/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 부킹 목록
+         * @description 동료가 신청한 것까지 우리 회사 부킹을 최신순으로 돌려준다.
+         */
+        get: operations["findBookings"];
+        put?: never;
+        /**
+         * 부킹 신청
+         * @description 정류장마다 선착순으로 잡고 정류장별 결과를 요청 순서로 돌려준다. 부킹할 수 있는 정류장이 하나도 없으면 bookingGroupId가 없다.
+         */
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/member/modify": {
         parameters: {
             query?: never;
@@ -480,7 +632,7 @@ export interface paths {
          * 온라인 문의 접수
          * @description 개인정보 수집·이용 동의(privacyAgreed=true)가 있어야 접수된다.
          */
-        post: operations["create"];
+        post: operations["create_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -747,6 +899,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/stop/route-file/stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 노선정류소 올리기
+         * @description DB에 없는 정류장만 넣는다. 한 번에 1~1,000줄(S0026). 형식이 틀린 줄은 이유 코드와 함께 돌려주고 나머지는 넣는다.
+         */
+        post: operations["importRouteFileStops"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/stop/register/bulk": {
         parameters: {
             query?: never;
@@ -781,6 +953,138 @@ export interface paths {
          * @description 정류소에 단가를 신규 등록합니다.
          */
         post: operations["createStopPrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stop/grade-tables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 등급표 목록
+         * @description 만든 순서의 반대(최신순)로 준다.
+         */
+        get: operations["getGradeTables"];
+        put?: never;
+        /**
+         * 등급표 만들기
+         * @description 줄이 없는 준비 중(DRAFT) 등급표를 만든다.
+         */
+        post: operations["createGradeTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stop/grade-tables/{id}/stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 등급표 줄 올리기
+         * @description 준비 중(DRAFT)인 등급표에만 올릴 수 있다(S0024). 같은 줄 번호는 덮어쓴다. 한 번에 1~1,000줄(S0026).
+         */
+        post: operations["appendGradeRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stop/grade-tables/{id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 등급표 적용
+         * @description 준비 중(DRAFT)이거나 적용 중(CURRENT)인 등급표만 적용한다. 막는 오류가 있거나 지난 등급표면 409(S0025). 적용 중인 등급표를 다시 적용하면 그사이 DB에 생긴 정류장만 더 등록한다.
+         */
+        post: operations["activateGradeTable"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stop/grade-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 등급별 단가 목록
+         * @description 모든 단가를 오늘(한국 날짜) 기준 상태와 함께 준다. 등급마다 적용 중(CURRENT)은 하나이고, 앞날은 SCHEDULED, 지난 것은 SUPERSEDED다.
+         */
+        get: operations["getGradePrices"];
+        put?: never;
+        /**
+         * 등급별 단가 등록
+         * @description 적용 시작일은 오늘(한국 날짜)부터, 금액은 0보다 큰 정수 원이다(400 00260). 같은 등급과 시작일이 있으면 409(S0028).
+         */
+        post: operations["createGradePrice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sales/zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 판매 구역 목록
+         * @description date(yyyy-MM-dd)를 생략하면 오늘(한국 날짜). 지역은 date에 적용 중이거나 그 뒤에 시작하는 것만 나온다.
+         */
+        get: operations["findZones"];
+        put?: never;
+        /**
+         * 판매 구역 만들기
+         * @description PARTNER면 agencyId가 필수이고, 다른 종류에는 agencyId를 넣을 수 없다(A0059). 이름이 겹치면 A0061.
+         */
+        post: operations["create_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sales/zone/{zoneId}/districts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 구역에 지역 넣기
+         * @description 시도 2자리 또는 시군구 5자리 코드를 한 번에 1~50개 넣는다. 모두 넣거나 하나도 넣지 않는다. 같은 기간에 다른 구역(상위·하위 포함)이나 같은 요청 안에서 겹치면 A0058, 사용 중이 아닌 코드는 A0060.
+         */
+        post: operations["addDistricts"];
         delete?: never;
         options?: never;
         head?: never;
@@ -835,6 +1139,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/sales/agency/{agencyId}/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 파트너 계정 목록 조회
+         * @description 회사에 연결된 계정을 만든 순서로 돌려준다. 이메일과 전화번호가 나오므로 건수만 감사 기록한다.
+         */
+        get: operations["findAccounts"];
+        put?: never;
+        /**
+         * 파트너 계정 만들기
+         * @description 첫 로그인 뒤 비밀번호를 바꾸기 전까지는 비밀번호 변경만 할 수 있다. 응답에 비밀번호는 없다.
+         */
+        post: operations["createAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sales/agency/{agencyId}/accounts/{memberId}/temporary-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 임시 비밀번호 다시 발급
+         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 한다. 정지 상태는 풀리지 않는다.
+         */
+        post: operations["reissuePassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sales/agency/{agencyId}/accounts/{memberId}/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 파트너 계정 강제 로그아웃
+         * @description 계정은 정지되지 않는다. 이 회사의 파트너 계정이 아니면 A0051이다.
+         */
+        post: operations["logout_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reservation/reservations/{reservationId}/complete-to-contract": {
         parameters: {
             query?: never;
@@ -849,6 +1217,190 @@ export interface paths {
          * @description 예약을 상담 완료(COMPLETED) 처리하고 연계된 광고 계약(Contract)을 신규 생성합니다.
          */
         post: operations["completeReservationToContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 반려
+         * @description 가부킹 신청을 건별로 반려한다. 사유는 필수이고 파트너에게 보인다.
+         */
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 기한 변경
+         * @description 가부킹 신청·완료의 만료 일시를 건별로 바꾼다. noExpiry가 참이면 만료 없음, 아니면 holdExpiresAt이 있어야 한다(둘 다 있거나 없으면 400).
+         */
+        post: operations["changeHold"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 확정
+         * @description 같은 회사의 가부킹 완료를 한 그룹으로 모두 확정하거나 하나도 확정하지 않는다. 걸린 건은 confirmed=false와 failures로 모두 돌려준다. 단가는 요청 → 정류장 예외 단가 → 오늘 적용되는 등급별 단가 순서다.
+         */
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/confirm/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 확정 정보 수정
+         * @description 고른 확정만 새 그룹으로 옮겨 기간·대상·부킹일·납부 방식과 단가·지역을 고친다. 계약 겹침만 다시 보고 items는 비어 있다.
+         */
+        post: operations["updateConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/confirm/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 확정 되돌리기
+         * @description 건별로 가부킹 완료로 되돌린다. 정류장은 계속 잡혀 있고 만료는 없다. 사유는 필수다.
+         */
+        post: operations["revertConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/confirm/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 확정 미리 확인
+         * @description 저장하지 않고 확정과 같은 확인을 한다. confirmed는 확정할 수 있는지이고 items는 서버가 정한 등급·단가·지역이다.
+         */
+        post: operations["checkConfirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/cancel-approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 가부킹 취소
+         * @description 가부킹 완료를 건별로 취소해 정류장을 푼다. 사유는 필수이고 파트너에게 보인다.
+         */
+        post: operations["cancelApproval"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 가부킹 승인
+         * @description 건별로 처리하고 결과는 요청 순서다. 없음(R0017) → 가부킹 신청이 아님(R0006) → 거래 중지(A0063) → 등급 없음(R0015) 순서로 하나만 준다.
+         */
+        post: operations["approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/contract-targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 계약 대상 목록
+         * @description keyword는 이름·주소(공백과 영문 대소문자 무시)·사업자등록번호(하이픈 무시)의 일부, status는 ACTIVE|INACTIVE(그 밖은 400). 최근 등록순이고 page는 0부터, size는 1~100으로 맞춘다.
+         */
+        get: operations["search"];
+        put?: never;
+        /**
+         * 계약 대상 등록
+         * @description 이름만 있으면 된다. 같은 이름·사업자등록번호가 있어도 새로 등록한다. 이름·주소는 줄바꿈과 앞뒤 공백을, 메모는 앞뒤 공백을 빼고 저장한다. 사업자등록번호는 비우거나 하이픈을 뺀 숫자 10자리여야 한다(그 밖은 400). 빈 문자열은 비운 것으로 본다.
+         */
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -941,6 +1493,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/contract/existing-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 기존 판매분 넣기
+         * @description 넣을 수 있는 줄만 넣는 날 0시부터 종료일 23:59:59까지의 0원 계약으로 넣는다. 겹치는 계약이 있으면 ALREADY_SOLD이고 부킹이 잡힌 정류장도 넣고 hasActiveBooking을 켠다. 이름이 다른 줄은 confirmed를 켜야 넣는다. 한 번에 1~1,000줄(00260).
+         */
+        post: operations["importAll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/contract/existing-sales/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 기존 판매분 미리보기
+         * @description 아무것도 저장하지 않고 줄마다 결과(READY 등)를 요청 순서대로 준다. 한 번에 1~1,000줄(00260).
+         */
+        post: operations["preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/content/portfolio": {
         parameters: {
             query?: never;
@@ -958,7 +1550,7 @@ export interface paths {
          * 포트폴리오 등록
          * @description 업로드를 마친 이미지 키로 등록한다. 새 항목은 목록 맨 앞에 온다.
          */
-        post: operations["create_1"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -979,7 +1571,7 @@ export interface paths {
         get: operations["list_1"];
         put?: never;
         /** 공지사항 등록 */
-        post: operations["create_2"];
+        post: operations["create_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1023,7 +1615,7 @@ export interface paths {
          * FAQ 등록
          * @description 목록 맨 뒤에 추가한다.
          */
-        post: operations["create_3"];
+        post: operations["create_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1149,7 +1741,7 @@ export interface paths {
         };
         /**
          * 정류소 목록/조회
-         * @description 식별자(pk/stopId/arsNo/stopName) 중 하나가 있으면 해당 기준으로 조회한다(우선순위 pk → stopId → arsNo → stopName). stopId는 9자리 표준 정류소 ID(단건), arsNo는 5자리 정류장 번호(겹칠 수 있어 여러 건)다. 식별자가 없으면 전체 정류소를 페이지네이션으로 반환하며, keyword(정류소명·표준 ID·정류장 번호 부분 일치)와 stopsType(정류소 유형)으로 필터링할 수 있다.
+         * @description 식별자(pk/stopId/arsNo/stopName) 중 하나가 있으면 해당 기준으로 조회한다(우선순위 pk → stopId → arsNo → stopName). stopId는 9자리 표준 정류소 ID(단건), arsNo는 5자리 정류장 번호(겹칠 수 있어 여러 건)다. 식별자가 없으면 전체 정류소를 페이지네이션으로 반환하며, keyword(정류소명·표준 ID·정류장 번호 부분 일치)와 stopsType(정류소 유형)으로 필터링할 수 있고, bookableOnly=true면 식별자 조회와 목록 모두 부킹할 수 있는 정류소(관리 중이고 적용 중인 등급표에 등급이 있는 곳)만 준다. 식별자로 찾은 정류소가 부킹할 수 없으면 빈 목록이다.
          */
         get: operations["getBusStop"];
         put?: never;
@@ -1169,7 +1761,7 @@ export interface paths {
         };
         /**
          * 지도 영역 내 정류소 조회
-         * @description 카카오맵 `map.getBounds()` 의 남서/북동 좌표로 영역 내 정류소 마커를 조회한다. 기본 상한 1,000건(최대 2,000건)이며, 상한을 넘으면 truncated=true 로 알린다. stopsType 을 주면 해당 유형만 조회한다.
+         * @description 카카오맵 `map.getBounds()` 의 남서/북동 좌표로 영역 내 정류소 마커를 조회한다. 기본 상한 1,000건(최대 2,000건)이며, 상한을 넘으면 truncated=true 로 알린다. stopsType 을 주면 해당 유형만, bookableOnly=true 면 부킹할 수 있는 정류소만 조회한다.
          */
         get: operations["getStopsInBounds"];
         put?: never;
@@ -1216,6 +1808,110 @@ export interface paths {
          * @description 로그인한 사용자의 예약 목록을 페이지 단위로 조회합니다.
          */
         get: operations["getMyReservations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stops": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 정류장 찾기
+         * @description 부킹할 수 있는 정류장만 이름순으로 돌려준다. 개월 수가 있으면 [시작일, 시작일 + 개월 수)와 겹치는 계약만 BOOKED로 본다.
+         */
+        get: operations["findStops"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/stops/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 정류장 확인
+         * @description 9자리 정류장 ID나 4·5자리 번호와 정확히 맞는 부킹 가능 정류장. 번호가 같은 정류장이 여럿이면 모두 돌려주고, 없으면 빈 목록이다.
+         */
+        get: operations["checkStop"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 정보
+         * @description 회사의 동시 부킹 한도와 사용 수, 이 직원이 마지막 신청에 쓴 담당자(lastContact)를 돌려준다.
+         */
+        get: operations["getMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/bookings/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 부킹 상세
+         * @description 다른 회사의 부킹이거나 없으면 404(R0017)이다. 이력에 처리한 관리자는 없다.
+         */
+        get: operations["findBooking"];
+        put?: never;
+        post?: never;
+        /**
+         * 부킹 취소
+         * @description 가부킹 신청만 취소할 수 있다(아니면 400 R0004). 다른 회사의 부킹이거나 없으면 404(R0017)이다.
+         */
+        delete: operations["cancel"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/partner/booking-board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 부킹 현황판
+         * @description 잡혀 있는 정류장마다 정류장 ID, 번호, 이름과 우리 회사 것인지만 돌려준다.
+         */
+        get: operations["findBoard"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1485,6 +2181,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/stop/managed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 관리 대상 정류장 목록
+         * @description keyword(이름·정류장 ID·정류장 번호 부분 일치)와 grade(SSA|SA|A|B)로 거른다. 등급이 없거나 지역이 비면 그 칸이 빠진다.
+         */
+        get: operations["getManagedStops"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stop/grade-tables/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 등급표 확인 보고서
+         * @description 등급별 수, 적용을 막는 오류, DB에 없거나 코드가 다르거나 이름만 다른 정류장을 준다. 목록은 각각 200건까지이고 개수는 전체다.
+         */
+        get: operations["getGradeReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sales/sellers": {
         parameters: {
             query?: never;
@@ -1537,6 +2273,46 @@ export interface paths {
          * @description 특정 예약의 상세 정보와 상담 로그 전체를 함께 조회합니다.
          */
         get: operations["getReservationDetailForAdmin"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 부킹 목록
+         * @description 신청한 때의 최신순. status는 부킹 상태 이름(그 밖은 400), createdFrom·createdTo는 신청일(한국 날짜, 양 끝 포함), endedOnly는 확정 종료일이 오늘보다 앞인 확정만. page는 0부터, size는 1~100으로 맞춘다.
+         */
+        get: operations["search_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reservation/partner-bookings/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 부킹 상세
+         * @description 이력은 오래된 것부터이고 처리한 사람의 이름이 나온다. 자동 만료는 SYSTEM이다. 없거나 회원 예약이면 R0017.
+         */
+        get: operations["findBooking_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1880,6 +2656,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/stop/grade-tables/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 등급표 삭제
+         * @description 준비 중(DRAFT)인 등급표만 지울 수 있다(S0024).
+         */
+        delete: operations["deleteGradeTable"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/stop/grade-prices/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 등급별 단가 삭제
+         * @description 적용 시작일이 오늘 이후인 단가만 지운다. 어제 이전에 시작했으면 409(S0029), 없으면 404(S0030).
+         */
+        delete: operations["deleteGradePrice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/sales/zone/{zoneId}/districts/{districtId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 구역에서 지역 빼기
+         * @description effectiveTo(yyyy-MM-dd)는 마지막 적용일이다. 시작일보다 앞이면 배정을 지운다. 그 구역에 없는 배정은 A0062, 늘려서 겹치면 A0058.
+         */
+        delete: operations["endDistrict"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sales/seller/{memberId}/type/{periodId}": {
         parameters: {
             query?: never;
@@ -1995,6 +2831,35 @@ export interface components {
              */
             updatedAt: string;
         };
+        RenameSalesZoneRequest: {
+            name: string;
+        };
+        ApiResponseSalesZone: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["SalesZone"] | null;
+        };
+        SalesZone: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            zoneType: "PARTNER" | "STAFF" | "COMMON";
+            /** Format: uuid */
+            agencyId?: string | null;
+            agencyName?: string | null;
+            districts: components["schemas"]["SalesZoneDistrict"][];
+        };
+        SalesZoneDistrict: {
+            /** Format: uuid */
+            id: string;
+            regionCode: string;
+            regionName: string;
+            /** Format: date */
+            effectiveFrom: string;
+            /** Format: date */
+            effectiveTo?: string | null;
+        };
         UpdateSalesAgencyRequest: {
             /** @description 대행사 이름(앞뒤 공백 제거, 100자 이하, 중복 불가) */
             name: string;
@@ -2024,13 +2889,29 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
-        UpdateReservationStatusRequest: {
-            status: string;
-            note?: string | null;
+        /** @description 회원 정지 해제 요청 DTO */
+        UnsuspendMemberRequest: {
+            /**
+             * @description 정지 해제 사유
+             * @example 경고 조치 완료 후 해제
+             */
+            reason: string;
         };
         ApiResponseUnit: {
             code: string;
             message: string;
+        };
+        /** @description 회원 정지 요청 DTO */
+        SuspendMemberRequest: {
+            /**
+             * @description 정지 사유
+             * @example 이용약관 위반 — 부적절한 콘텐츠 게시
+             */
+            reason: string;
+        };
+        UpdateReservationStatusRequest: {
+            status: string;
+            note?: string | null;
         };
         ExtendHoldRequest: {
             /** Format: date-time */
@@ -2040,21 +2921,85 @@ export interface components {
             /** Format: uuid */
             assigneeId: string;
         };
-        /** @description 회원 정지 해제 요청 DTO */
-        UnsuspendMemberRequest: {
-            /**
-             * @description 정지 해제 사유
-             * @example 경고 조치 완료 후 해제
-             */
-            reason: string;
+        UpdatePartnerBookingConfirmNotesRequest: {
+            creativeNote?: string | null;
+            reportNote?: string | null;
+            replacementNote?: string | null;
+            note?: string | null;
         };
-        /** @description 회원 정지 요청 DTO */
-        SuspendMemberRequest: {
-            /**
-             * @description 정지 사유
-             * @example 이용약관 위반 — 부적절한 콘텐츠 게시
-             */
-            reason: string;
+        AdminBookingConfirmation: {
+            /** Format: uuid */
+            groupId: string;
+            /** Format: uuid */
+            contractTargetId: string;
+            contractTargetName: string;
+            /** Format: date */
+            bookingDate: string;
+            /** Format: date */
+            contractStartDate: string;
+            /** Format: date */
+            contractEndDate: string;
+            /** @description MONTHLY | LUMP_SUM */
+            paymentType: string;
+            grade: string;
+            unitPrice: number;
+            /** @description MANUAL | STOP | GRADE */
+            unitPriceSource: string;
+            regionName?: string | null;
+            creativeNote?: string | null;
+            reportNote?: string | null;
+            replacementNote?: string | null;
+            note?: string | null;
+        };
+        ApiResponseAdminBookingConfirmation: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["AdminBookingConfirmation"] | null;
+        };
+        UpdatePartnerBookingSettingRequest: {
+            noExpiry?: boolean | null;
+            /** Format: int32 */
+            defaultHoldDays?: number | null;
+        };
+        ApiResponsePartnerBookingSetting: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PartnerBookingSetting"] | null;
+        };
+        PartnerBookingSetting: {
+            noExpiry: boolean;
+            /** Format: int32 */
+            defaultHoldDays?: number | null;
+        };
+        UpdateContractTargetRequest: {
+            /** @description 줄바꿈과 앞뒤 공백을 뺀 뒤 1~100자 */
+            name: string;
+            /** @description 비우거나 숫자 10자리. 하이픈은 빼고 저장한다 */
+            businessNo?: string | null;
+            /** @description 줄바꿈과 앞뒤 공백을 뺀 뒤 200자까지. 비면 비운 것으로 저장한다 */
+            address?: string | null;
+            /** @description 앞뒤 공백을 뺀 뒤 500자까지. 비면 비운 것으로 저장한다 */
+            memo?: string | null;
+            /** @description ACTIVE | INACTIVE */
+            status: string;
+        };
+        ApiResponseContractTarget: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["ContractTarget"] | null;
+        };
+        ContractTarget: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description 하이픈 없는 숫자 10자리 */
+            businessNo?: string | null;
+            address?: string | null;
+            memo?: string | null;
+            /** @description ACTIVE | INACTIVE */
+            status: string;
+            /** Format: date-time */
+            createdAt: string;
         };
         UpdateContractStatusRequest: {
             /**
@@ -2350,6 +3295,44 @@ export interface components {
             /** @description 실패 사유 (실패 시) */
             message?: string | null;
         };
+        CreatePartnerBookingRequest: {
+            stopIds: string[];
+            /** Format: date */
+            desiredStartDate: string;
+            /** Format: int32 */
+            contractMonths: number;
+            advertiserName: string;
+            contactName: string;
+            contactPhone: string;
+            /** Format: email */
+            contactEmail: string;
+            memo?: string | null;
+        };
+        ApiResponsePartnerBookingCreateResponse: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PartnerBookingCreateResponse"] | null;
+        };
+        PartnerBookingCreateResponse: {
+            /** Format: uuid */
+            bookingGroupId?: string | null;
+            /** Format: int32 */
+            successCount: number;
+            /** Format: int32 */
+            failureCount: number;
+            results: components["schemas"]["PartnerBookingCreateResult"][];
+        };
+        PartnerBookingCreateResult: {
+            /** Format: uuid */
+            stopId: string;
+            success: boolean;
+            /** Format: uuid */
+            bookingId?: string | null;
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+            errorCode?: string | null;
+            message?: string | null;
+        };
         /** @description 회원 정보 수정 요청 */
         MemberModifyRequest: {
             /**
@@ -2454,7 +3437,7 @@ export interface components {
              * @example MEMBER
              * @enum {string}
              */
-            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
             /**
              * @description 비즈니스 회원 전용 사업자등록번호
              * @example 123-45-67890
@@ -2548,6 +3531,34 @@ export interface components {
              */
             stopsType: string;
         };
+        ImportRouteFileStopsRequest: {
+            rows: components["schemas"]["RouteFileStopRow"][];
+        };
+        RouteFileStopRow: {
+            stopId?: string | null;
+            arsNo?: string | null;
+            stopName?: string | null;
+            xCrd?: string | null;
+            yCrd?: string | null;
+        };
+        ApiResponseRouteFileImportResponse: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["RouteFileImportResponse"] | null;
+        };
+        RouteFileImportResponse: {
+            /** Format: int32 */
+            insertedCount: number;
+            /** Format: int32 */
+            existingCount: number;
+            /** Format: int32 */
+            rejectedCount: number;
+            rejected: components["schemas"]["RouteFileRejectedRow"][];
+        };
+        RouteFileRejectedRow: {
+            stopId?: string | null;
+            reason: string;
+        };
         ApiResponseStopBulkRegisterResponse: {
             code: string;
             message: string;
@@ -2595,6 +3606,124 @@ export interface components {
              */
             unitPrice: number;
         };
+        CreateGradeTableRequest: {
+            /**
+             * Format: date
+             * @description 기준일(yyyy-MM-dd)
+             */
+            baseDate: string;
+            /**
+             * Format: int32
+             * @description 올릴 줄 수
+             */
+            declaredCount: number;
+            memo?: string | null;
+        };
+        ApiResponseGradeTable: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["GradeTable"] | null;
+        };
+        GradeTable: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date */
+            baseDate: string;
+            status: string;
+            /** Format: int32 */
+            declaredCount: number;
+            /** Format: int32 */
+            rowCount: number;
+            memo?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            activatedAt?: string | null;
+        };
+        AppendGradeRowsRequest: {
+            rows: components["schemas"]["GradeTableRow"][];
+        };
+        GradeTableRow: {
+            /** Format: int32 */
+            lineNo: number;
+            stopId?: string | null;
+            arsNo?: string | null;
+            stopName?: string | null;
+            grade?: string | null;
+        };
+        ApiResponseGradeTableRowsResponse: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["GradeTableRowsResponse"] | null;
+        };
+        GradeTableRowsResponse: {
+            /** Format: int32 */
+            receivedCount: number;
+            /** Format: int32 */
+            rowCount: number;
+        };
+        ApiResponseGradeActivateResponse: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["GradeActivateResponse"] | null;
+        };
+        GradeActivateResponse: {
+            /** Format: int32 */
+            registeredCount: number;
+            /** Format: int32 */
+            unregisteredCount: number;
+        };
+        CreateGradePriceRequest: {
+            /** @description 등급(SSA|SA|A|B) */
+            grade: string;
+            /**
+             * Format: date
+             * @description 적용 시작일(yyyy-MM-dd). 오늘(한국 날짜)부터
+             */
+            effectiveFrom: string;
+            /** @description 월 단가(원). 0보다 큰 정수 원 */
+            monthlyPrice: number;
+        };
+        ApiResponseGradePrice: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["GradePrice"] | null;
+        };
+        GradePrice: {
+            /** Format: uuid */
+            id: string;
+            grade: string;
+            /** Format: date */
+            effectiveFrom: string;
+            monthlyPrice: number;
+            state: string;
+            /** Format: uuid */
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        CreateSalesZoneRequest: {
+            name: string;
+            /**
+             * @description 구역 종류 (PARTNER | STAFF | COMMON)
+             * @enum {string}
+             */
+            zoneType: "PARTNER" | "STAFF" | "COMMON";
+            /**
+             * Format: uuid
+             * @description 파트너 회사 ID. PARTNER면 필수, 아니면 비운다
+             */
+            agencyId?: string | null;
+        };
+        AddSalesZoneDistrictsRequest: {
+            /** @description 시도 2자리 또는 시군구 5자리 코드 1~50개 */
+            regionCodes: string[];
+            /**
+             * Format: date
+             * @description 적용 시작일(yyyy-MM-dd, 포함)
+             */
+            effectiveFrom: string;
+        };
         CreateSellerTypePeriodRequest: {
             /**
              * @description 판매자 유형 (SALARIED | INCENTIVE)
@@ -2640,6 +3769,43 @@ export interface components {
             /** @description 대행사 이름(앞뒤 공백 제거, 100자 이하, 중복 불가) */
             name: string;
         };
+        CreatePartnerAccountRequest: {
+            /** @description 로그인 아이디 (4~50자, 영문·숫자·언더스코어) */
+            loginId: string;
+            /** @description 첫 비밀번호 (영문·숫자·특수문자 포함 8~72자) */
+            password: string;
+            /**
+             * Format: email
+             * @description 이메일 주소
+             */
+            email: string;
+            /** @description 핸드폰 번호 (숫자만) */
+            phoneNumber: string;
+            /** @description 직원 이름 (10자 이하) */
+            memberName: string;
+        };
+        ApiResponsePartnerAccount: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PartnerAccount"] | null;
+        };
+        PartnerAccount: {
+            /** Format: uuid */
+            memberId: string;
+            loginId: string;
+            memberName: string;
+            email: string;
+            phoneNumber: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "WITHDRAWN";
+            passwordChangeRequired: boolean;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ReissuePartnerPasswordRequest: {
+            /** @description 임시 비밀번호 (영문·숫자·특수문자 포함 8~72자) */
+            password: string;
+        };
         CompleteToContractRequest: {
             contractName: string;
             totalAmount: number;
@@ -2651,6 +3817,141 @@ export interface components {
             /** Format: date-time */
             contractEndDate: string;
             note?: string | null;
+        };
+        RejectPartnerBookingsRequest: {
+            bookingIds: string[];
+            reason: string;
+        };
+        ApiResponseBookingProcessResponse: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["BookingProcessResponse"] | null;
+        };
+        BookingProcessResponse: {
+            /** Format: int32 */
+            successCount: number;
+            /** Format: int32 */
+            failureCount: number;
+            results: components["schemas"]["BookingProcessResult"][];
+        };
+        BookingProcessResult: {
+            /** Format: uuid */
+            bookingId: string;
+            success: boolean;
+            errorCode?: string | null;
+            message?: string | null;
+        };
+        ChangePartnerBookingHoldRequest: {
+            bookingIds: string[];
+            noExpiry?: boolean | null;
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+        };
+        ConfirmPartnerBookingItem: {
+            /** Format: uuid */
+            bookingId: string;
+            unitPrice?: number | null;
+            regionName?: string | null;
+            creativeNote?: string | null;
+            reportNote?: string | null;
+            replacementNote?: string | null;
+            note?: string | null;
+        };
+        ConfirmPartnerBookingsRequest: {
+            bookingIds: string[];
+            /** Format: uuid */
+            contractTargetId: string;
+            /** Format: date */
+            bookingDate: string;
+            /** Format: date */
+            contractStartDate: string;
+            /** Format: date */
+            contractEndDate: string;
+            /** @description MONTHLY | LUMP_SUM */
+            paymentType: string;
+            items?: components["schemas"]["ConfirmPartnerBookingItem"][] | null;
+        };
+        ApiResponseBookingConfirmResponse: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["BookingConfirmResponse"] | null;
+        };
+        BookingConfirmConflict: {
+            /** Format: uuid */
+            contractId: string;
+            contractorName: string;
+            /** Format: date */
+            startDate: string;
+            /** Format: date */
+            endDate: string;
+        };
+        BookingConfirmFailure: {
+            /** Format: uuid */
+            bookingId: string;
+            stopName?: string | null;
+            errorCode: string;
+            message: string;
+            conflicts: components["schemas"]["BookingConfirmConflict"][];
+        };
+        BookingConfirmItem: {
+            /** Format: uuid */
+            bookingId: string;
+            arsNo?: string | null;
+            stopName: string;
+            grade?: string | null;
+            unitPrice?: number | null;
+            /** @description MANUAL | STOP | GRADE */
+            unitPriceSource?: string | null;
+            regionName?: string | null;
+        };
+        BookingConfirmResponse: {
+            confirmed: boolean;
+            /** Format: uuid */
+            confirmGroupId?: string | null;
+            items: components["schemas"]["BookingConfirmItem"][];
+            failures: components["schemas"]["BookingConfirmFailure"][];
+        };
+        UpdatePartnerBookingConfirmItem: {
+            /** Format: uuid */
+            bookingId: string;
+            unitPrice?: number | null;
+            regionName?: string | null;
+        };
+        UpdatePartnerBookingConfirmRequest: {
+            bookingIds: string[];
+            /** Format: uuid */
+            contractTargetId: string;
+            /** Format: date */
+            bookingDate: string;
+            /** Format: date */
+            contractStartDate: string;
+            /** Format: date */
+            contractEndDate: string;
+            /** @description MONTHLY | LUMP_SUM */
+            paymentType: string;
+            items?: components["schemas"]["UpdatePartnerBookingConfirmItem"][] | null;
+        };
+        RevertPartnerBookingConfirmsRequest: {
+            bookingIds: string[];
+            reason: string;
+        };
+        CancelPartnerBookingApprovalsRequest: {
+            bookingIds: string[];
+            reason: string;
+        };
+        ApprovePartnerBookingsRequest: {
+            bookingIds: string[];
+            reason?: string | null;
+        };
+        CreateContractTargetRequest: {
+            /** @description 줄바꿈과 앞뒤 공백을 뺀 뒤 1~100자 */
+            name: string;
+            /** @description 비우거나 숫자 10자리. 하이픈은 빼고 저장한다 */
+            businessNo?: string | null;
+            /** @description 줄바꿈과 앞뒤 공백을 뺀 뒤 200자까지. 비면 비운 것으로 저장한다 */
+            address?: string | null;
+            /** @description 앞뒤 공백을 뺀 뒤 500자까지. 비면 비운 것으로 저장한다 */
+            memo?: string | null;
         };
         /** @description 어드민 멤버 생성 요청 DTO */
         CreateAdminMemberRequest: {
@@ -2680,7 +3981,7 @@ export interface components {
              * @example ADMIN_USER
              * @enum {string}
              */
-            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
             /**
              * @description 회원 이름
              * @example 홍길동
@@ -2702,7 +4003,7 @@ export interface components {
              * @description 부여된 어드민 회원 유형
              * @enum {string}
              */
-            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
         };
         ApiResponseAdminMemberResponse: {
             code: string;
@@ -2955,6 +4256,39 @@ export interface components {
              * @description 등록 일시
              */
             createdAt: string;
+        };
+        ExistingSaleRequest: {
+            rows: components["schemas"]["ExistingSaleRow"][];
+        };
+        ExistingSaleRow: {
+            arsNo?: string | null;
+            stopName?: string | null;
+            endDate?: string | null;
+            confirmed?: boolean | null;
+        };
+        ApiResponseExistingSaleResponse: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["ExistingSaleResponse"] | null;
+        };
+        ExistingSaleResponse: {
+            /** Format: int32 */
+            readyCount: number;
+            /** Format: int32 */
+            createdCount: number;
+            results: components["schemas"]["ExistingSaleResult"][];
+        };
+        ExistingSaleResult: {
+            /** Format: int32 */
+            index: number;
+            arsNo?: string | null;
+            stopName?: string | null;
+            endDate?: string | null;
+            /** @enum {string} */
+            outcome: "READY" | "CREATED" | "NAME_DIFFERENT" | "NOT_FOUND" | "AMBIGUOUS" | "NOT_REGISTERED" | "ALREADY_SOLD" | "ENDED" | "INVALID" | "DUPLICATED";
+            matchedStopName?: string | null;
+            standardStopId?: string | null;
+            hasActiveBooking: boolean;
         };
         /** @description 이미지 업로드 URL 발급 요청 */
         AdminImageUploadRequest: {
@@ -3287,7 +4621,7 @@ export interface components {
              * @example VILLAGE_BUS
              * @enum {string}
              */
-            stopsType: "VILLAGE_BUS" | "ROADSIDE_ALL_DAY" | "ROADSIDE_TIMED" | "CENTER_LANE" | "GENERAL_LANE" | "HANGANG_DOCK";
+            stopsType: "VILLAGE_BUS" | "ROADSIDE_ALL_DAY" | "ROADSIDE_TIMED" | "CENTER_LANE" | "GENERAL_LANE" | "HANGANG_DOCK" | "UNCLASSIFIED";
         };
         ApiResponseMyReservationDetailResponse: {
             code: string;
@@ -3297,7 +4631,7 @@ export interface components {
         /** @description 상담 진행 단계 */
         MyReservationConsultationStep: {
             /** @enum {string} */
-            status: "PENDING" | "CONSULTING" | "COMPLETED" | "CANCELLED" | "REJECTED" | "EXPIRED";
+            status: "PENDING" | "CONSULTING" | "APPROVED" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "REJECTED" | "EXPIRED";
             /** Format: date-time */
             createdAt: string;
         };
@@ -3326,7 +4660,7 @@ export interface components {
              * @description 현재 상태
              * @enum {string}
              */
-            status: "PENDING" | "CONSULTING" | "COMPLETED" | "CANCELLED" | "REJECTED" | "EXPIRED";
+            status: "PENDING" | "CONSULTING" | "APPROVED" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "REJECTED" | "EXPIRED";
             /**
              * Format: date-time
              * @description 선점 만료 일시 — 진행 중(PENDING/CONSULTING)일 때만 값이 있다
@@ -3375,7 +4709,7 @@ export interface components {
              * @description 현재 상태
              * @enum {string}
              */
-            status: "PENDING" | "CONSULTING" | "COMPLETED" | "CANCELLED" | "REJECTED" | "EXPIRED";
+            status: "PENDING" | "CONSULTING" | "APPROVED" | "CONFIRMED" | "COMPLETED" | "CANCELLED" | "REJECTED" | "EXPIRED";
             /**
              * Format: date-time
              * @description 선점 만료 일시 — 진행 중(PENDING/CONSULTING)일 때만 값이 있다
@@ -3399,6 +4733,153 @@ export interface components {
         };
         PageResultMyReservationResponse: {
             items: components["schemas"]["MyReservationResponse"][];
+            /** Format: int64 */
+            totalCnt: number;
+            /** Format: int32 */
+            pageRows: number;
+            /** Format: int32 */
+            pageNum: number;
+        };
+        ApiResponsePageResultPartnerStop: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PageResultPartnerStop"] | null;
+        };
+        PageResultPartnerStop: {
+            items: components["schemas"]["PartnerStop"][];
+            /** Format: int64 */
+            totalCnt: number;
+            /** Format: int32 */
+            pageRows: number;
+            /** Format: int32 */
+            pageNum: number;
+        };
+        PartnerStop: {
+            /** Format: uuid */
+            stopId: string;
+            standardStopId: string;
+            arsNo?: string | null;
+            stopName: string;
+            /** @description AVAILABLE | BOOKED | OURS */
+            state: string;
+            ourBooking?: components["schemas"]["PartnerStopBooking"] | null;
+        };
+        PartnerStopBooking: {
+            /** Format: uuid */
+            bookingId: string;
+            status: string;
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+        };
+        ApiResponseListPartnerStop: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PartnerStop"][] | null;
+        };
+        ApiResponsePartnerMe: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PartnerMe"] | null;
+        };
+        PartnerContact: {
+            contactName: string;
+            contactPhone: string;
+            contactEmail: string;
+        };
+        PartnerMe: {
+            /** Format: uuid */
+            memberId: string;
+            loginId: string;
+            memberName: string;
+            /** Format: uuid */
+            agencyId: string;
+            agencyName: string;
+            /** Format: int32 */
+            bookingLimit: number;
+            /** Format: int64 */
+            bookingCount: number;
+            lastContact?: components["schemas"]["PartnerContact"] | null;
+        };
+        ApiResponsePageResultPartnerBooking: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PageResultPartnerBooking"] | null;
+        };
+        PageResultPartnerBooking: {
+            items: components["schemas"]["PartnerBooking"][];
+            /** Format: int64 */
+            totalCnt: number;
+            /** Format: int32 */
+            pageRows: number;
+            /** Format: int32 */
+            pageNum: number;
+        };
+        PartnerBooking: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            bookingGroupId: string;
+            /** Format: uuid */
+            stopId: string;
+            arsNo?: string | null;
+            stopName: string;
+            status: string;
+            /** Format: date */
+            desiredStartDate: string;
+            /** Format: int32 */
+            contractMonths?: number | null;
+            advertiserName: string;
+            contactName?: string | null;
+            contactPhone?: string | null;
+            contactEmail?: string | null;
+            memo?: string | null;
+            requesterName: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+            decisionReason?: string | null;
+            confirmation?: components["schemas"]["PartnerBookingConfirmation"] | null;
+        };
+        PartnerBookingConfirmation: {
+            /** Format: date */
+            contractStartDate: string;
+            /** Format: date */
+            contractEndDate: string;
+            contractTargetName: string;
+        };
+        ApiResponsePartnerBookingDetail: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PartnerBookingDetail"] | null;
+        };
+        PartnerBookingDetail: {
+            booking: components["schemas"]["PartnerBooking"];
+            history: components["schemas"]["PartnerBookingHistory"][];
+        };
+        PartnerBookingHistory: {
+            action: string;
+            reason?: string | null;
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+            actorType: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ApiResponsePageResultBookingBoardStop: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PageResultBookingBoardStop"] | null;
+        };
+        BookingBoardStop: {
+            /** Format: uuid */
+            stopId: string;
+            arsNo?: string | null;
+            stopName: string;
+            ours: boolean;
+        };
+        PageResultBookingBoardStop: {
+            items: components["schemas"]["BookingBoardStop"][];
             /** Format: int64 */
             totalCnt: number;
             /** Format: int32 */
@@ -3439,7 +4920,7 @@ export interface components {
              * @example MEMBER
              * @enum {string}
              */
-            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
             /**
              * @description 회원 계정 상태
              * @example ACTIVE
@@ -3675,7 +5156,7 @@ export interface components {
              * @description 회원 유형
              * @enum {string}
              */
-            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
             /**
              * @description 계정 상태
              * @enum {string}
@@ -3820,6 +5301,85 @@ export interface components {
             message: string;
             data?: components["schemas"]["AdminStopBoundsResponse"] | null;
         };
+        ApiResponsePageResultManagedStop: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PageResultManagedStop"] | null;
+        };
+        ManagedStop: {
+            /** Format: uuid */
+            stopId: string;
+            standardStopId: string;
+            arsNo?: string | null;
+            stopName: string;
+            grade?: string | null;
+            status: string;
+            regionName?: string | null;
+        };
+        PageResultManagedStop: {
+            items: components["schemas"]["ManagedStop"][];
+            /** Format: int64 */
+            totalCnt: number;
+            /** Format: int32 */
+            pageRows: number;
+            /** Format: int32 */
+            pageNum: number;
+        };
+        ApiResponseListGradeTable: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["GradeTable"][] | null;
+        };
+        ApiResponseGradeReport: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["GradeReport"] | null;
+        };
+        GradeBlockingError: {
+            type: string;
+            /** Format: int32 */
+            lineNo?: number | null;
+            stopId?: string | null;
+            arsNo?: string | null;
+            stopName?: string | null;
+            message: string;
+        };
+        GradeReport: {
+            table: components["schemas"]["GradeTable"];
+            countsByGrade: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            blockingErrorCount: number;
+            blockingErrors: components["schemas"]["GradeBlockingError"][];
+            /** Format: int32 */
+            missingCount: number;
+            missingStops: components["schemas"]["GradeStopIssue"][];
+            /** Format: int32 */
+            codeMismatchCount: number;
+            codeMismatches: components["schemas"]["GradeStopIssue"][];
+            /** Format: int32 */
+            nameDifferenceCount: number;
+            nameDifferences: components["schemas"]["GradeStopIssue"][];
+            canActivate: boolean;
+        };
+        GradeStopIssue: {
+            stopId: string;
+            arsNo: string;
+            stopName: string;
+            currentArsNo?: string | null;
+            currentStopName?: string | null;
+        };
+        ApiResponseListGradePrice: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["GradePrice"][] | null;
+        };
+        ApiResponseListSalesZone: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["SalesZone"][] | null;
+        };
         ApiResponsePageResultSellerListResponse: {
             code: string;
             message: string;
@@ -3851,7 +5411,7 @@ export interface components {
              * @description 회원 유형
              * @enum {string}
              */
-            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
             /**
              * @description 계정 상태
              * @enum {string}
@@ -3899,6 +5459,11 @@ export interface components {
             code: string;
             message: string;
             data?: components["schemas"]["SalesAgencyResponse"][] | null;
+        };
+        ApiResponseListPartnerAccount: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PartnerAccount"][] | null;
         };
         AdminReservationView: {
             /** Format: uuid */
@@ -3970,6 +5535,94 @@ export interface components {
             message: string;
             data?: components["schemas"]["AdminReservationDetail"] | null;
         };
+        AdminPartnerBooking: {
+            /** Format: uuid */
+            bookingId: string;
+            /** Format: uuid */
+            bookingGroupId: string;
+            /** Format: uuid */
+            agencyId: string;
+            agencyName: string;
+            /** Format: uuid */
+            requesterId: string;
+            requesterName: string;
+            /** Format: uuid */
+            stopId: string;
+            standardStopId: string;
+            arsNo?: string | null;
+            stopName: string;
+            xCrd?: string | null;
+            yCrd?: string | null;
+            salesGrade?: string | null;
+            regionName?: string | null;
+            status: string;
+            /** Format: date */
+            desiredStartDate: string;
+            /** Format: int32 */
+            contractMonths?: number | null;
+            advertiserName: string;
+            contactName?: string | null;
+            contactPhone?: string | null;
+            contactEmail?: string | null;
+            memo?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+            decisionReason?: string | null;
+            confirmation?: components["schemas"]["AdminBookingConfirmation"] | null;
+        };
+        ApiResponsePageResultAdminPartnerBooking: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PageResultAdminPartnerBooking"] | null;
+        };
+        PageResultAdminPartnerBooking: {
+            items: components["schemas"]["AdminPartnerBooking"][];
+            /** Format: int64 */
+            totalCnt: number;
+            /** Format: int32 */
+            pageRows: number;
+            /** Format: int32 */
+            pageNum: number;
+        };
+        AdminPartnerBookingDetail: {
+            booking: components["schemas"]["AdminPartnerBooking"];
+            history: components["schemas"]["AdminPartnerBookingHistory"][];
+        };
+        AdminPartnerBookingHistory: {
+            action: string;
+            fromStatus?: string | null;
+            toStatus: string;
+            reason?: string | null;
+            /** Format: date-time */
+            holdExpiresAt?: string | null;
+            actorType: string;
+            /** Format: uuid */
+            actorId?: string | null;
+            actorName?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ApiResponseAdminPartnerBookingDetail: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["AdminPartnerBookingDetail"] | null;
+        };
+        ApiResponsePageResultContractTarget: {
+            code: string;
+            message: string;
+            data?: components["schemas"]["PageResultContractTarget"] | null;
+        };
+        PageResultContractTarget: {
+            items: components["schemas"]["ContractTarget"][];
+            /** Format: int64 */
+            totalCnt: number;
+            /** Format: int32 */
+            pageRows: number;
+            /** Format: int32 */
+            pageNum: number;
+        };
         /** @description 시도·시군구 지역 */
         AdminRegionResponse: {
             /** @description 법정동코드 앞 2자리(시도) 또는 5자리(시군구) */
@@ -4003,7 +5656,7 @@ export interface components {
              * @description 회원 유형
              * @enum {string}
              */
-            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
             /**
              * @description 계정 상태
              * @enum {string}
@@ -4048,7 +5701,7 @@ export interface components {
              * @description 회원 유형
              * @enum {string}
              */
-            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+            memberType: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
             /**
              * @description 계정 상태
              * @enum {string}
@@ -4514,6 +6167,32 @@ export interface operations {
             };
         };
     };
+    rename: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameSalesZoneRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSalesZone"];
+                };
+            };
+        };
+    };
     findAgency: {
         parameters: {
             query?: never;
@@ -4558,6 +6237,60 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseSalesAgencyResponse"];
+                };
+            };
+        };
+    };
+    unsuspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agencyId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnsuspendMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    suspend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agencyId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuspendMemberRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
         };
@@ -4636,6 +6369,124 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    updateConfirmNotes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePartnerBookingConfirmNotesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminBookingConfirmation"];
+                };
+            };
+        };
+    };
+    findSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePartnerBookingSetting"];
+                };
+            };
+        };
+    };
+    updateSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePartnerBookingSettingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePartnerBookingSetting"];
+                };
+            };
+        };
+    };
+    find: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseContractTarget"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateContractTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseContractTarget"];
                 };
             };
         };
@@ -4766,7 +6617,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    update_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -4860,7 +6711,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -4934,7 +6785,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -5174,6 +7025,59 @@ export interface operations {
             };
         };
     };
+    findBookings: {
+        parameters: {
+            query?: {
+                /** @description 정류장 이름·번호 검색어 */
+                keyword?: string;
+                /** @description 부킹 상태(PENDING, APPROVED, CONFIRMED 등) */
+                status?: string;
+                /** @description 0-base 페이지 번호 */
+                page?: number;
+                /** @description 페이지 크기 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultPartnerBooking"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePartnerBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePartnerBookingCreateResponse"];
+                };
+            };
+        };
+    };
     modify: {
         parameters: {
             query?: never;
@@ -5246,7 +7150,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -5574,6 +7478,30 @@ export interface operations {
             };
         };
     };
+    importRouteFileStops: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRouteFileStopsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseRouteFileImportResponse"];
+                };
+            };
+        };
+    };
     registerBulk: {
         parameters: {
             query?: never;
@@ -5614,6 +7542,214 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseStopPriceResponse"];
+                };
+            };
+        };
+    };
+    getGradeTables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListGradeTable"];
+                };
+            };
+        };
+    };
+    createGradeTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGradeTableRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGradeTable"];
+                };
+            };
+        };
+    };
+    appendGradeRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppendGradeRowsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGradeTableRowsResponse"];
+                };
+            };
+        };
+    };
+    activateGradeTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGradeActivateResponse"];
+                };
+            };
+        };
+    };
+    getGradePrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListGradePrice"];
+                };
+            };
+        };
+    };
+    createGradePrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateGradePriceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGradePrice"];
+                };
+            };
+        };
+    };
+    findZones: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListSalesZone"];
+                };
+            };
+        };
+    };
+    create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSalesZoneRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSalesZone"];
+                };
+            };
+        };
+    };
+    addDistricts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                zoneId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSalesZoneDistrictsRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSalesZone"];
                 };
             };
         };
@@ -5712,6 +7848,104 @@ export interface operations {
             };
         };
     };
+    findAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agencyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListPartnerAccount"];
+                };
+            };
+        };
+    };
+    createAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agencyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePartnerAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePartnerAccount"];
+                };
+            };
+        };
+    };
+    reissuePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agencyId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReissuePartnerPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    logout_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agencyId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
     completeReservationToContract: {
         parameters: {
             query?: never;
@@ -5734,6 +7968,247 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectPartnerBookingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBookingProcessResponse"];
+                };
+            };
+        };
+    };
+    changeHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePartnerBookingHoldRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBookingProcessResponse"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPartnerBookingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBookingConfirmResponse"];
+                };
+            };
+        };
+    };
+    updateConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePartnerBookingConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBookingConfirmResponse"];
+                };
+            };
+        };
+    };
+    revertConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevertPartnerBookingConfirmsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBookingProcessResponse"];
+                };
+            };
+        };
+    };
+    checkConfirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPartnerBookingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBookingConfirmResponse"];
+                };
+            };
+        };
+    };
+    cancelApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelPartnerBookingApprovalsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBookingProcessResponse"];
+                };
+            };
+        };
+    };
+    approve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovePartnerBookingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseBookingProcessResponse"];
+                };
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                status?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultContractTarget"];
+                };
+            };
+        };
+    };
+    create_3: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateContractTargetRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseContractTarget"];
                 };
             };
         };
@@ -5904,6 +8379,54 @@ export interface operations {
             };
         };
     };
+    importAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExistingSaleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExistingSaleResponse"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExistingSaleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseExistingSaleResponse"];
+                };
+            };
+        };
+    };
     list: {
         parameters: {
             query?: {
@@ -5929,7 +8452,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -5978,7 +8501,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -6046,7 +8569,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -6289,6 +8812,7 @@ export interface operations {
                 arsNo?: string;
                 keyword?: string;
                 stopsType?: string;
+                bookableOnly?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -6318,6 +8842,7 @@ export interface operations {
                 neLng: string;
                 limit?: number;
                 stopsType?: string;
+                bookableOnly?: boolean;
             };
             header?: never;
             path?: never;
@@ -6401,6 +8926,155 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePageResultMyReservationResponse"];
+                };
+            };
+        };
+    };
+    findStops: {
+        parameters: {
+            query: {
+                /** @description 정류장 이름·번호 검색어 */
+                keyword?: string;
+                /** @description 희망 시작일(오늘 이후) */
+                startDate: string;
+                /** @description 계약 개월 수(1~60) */
+                contractMonths?: number;
+                /** @description 0-base 페이지 번호 */
+                page?: number;
+                /** @description 페이지 크기 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultPartnerStop"];
+                };
+            };
+        };
+    };
+    checkStop: {
+        parameters: {
+            query: {
+                /** @description 9자리 정류장 ID 또는 4·5자리 정류장 번호 */
+                code: string;
+                /** @description 희망 시작일(오늘 이후) */
+                startDate: string;
+                /** @description 계약 개월 수(1~60) */
+                contractMonths?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListPartnerStop"];
+                };
+            };
+        };
+    };
+    getMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePartnerMe"];
+                };
+            };
+        };
+    };
+    findBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePartnerBookingDetail"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    findBoard: {
+        parameters: {
+            query?: {
+                /** @description 정류장 이름·번호 검색어 */
+                keyword?: string;
+                /** @description 0-base 페이지 번호 */
+                page?: number;
+                /** @description 페이지 크기 */
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultBookingBoardStop"];
                 };
             };
         };
@@ -6653,7 +9327,7 @@ export interface operations {
             query?: {
                 keyword?: string;
                 status?: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "WITHDRAWN";
-                type?: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+                type?: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
                 businessNumber?: string;
                 createdFrom?: string;
                 createdTo?: string;
@@ -6733,6 +9407,53 @@ export interface operations {
             };
         };
     };
+    getManagedStops: {
+        parameters: {
+            query?: {
+                keyword?: string;
+                grade?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultManagedStop"];
+                };
+            };
+        };
+    };
+    getGradeReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseGradeReport"];
+                };
+            };
+        };
+    };
     findSellers: {
         parameters: {
             query?: {
@@ -6807,6 +9528,59 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAdminReservationDetail"];
+                };
+            };
+        };
+    };
+    search_1: {
+        parameters: {
+            query?: {
+                status?: string;
+                agencyId?: string;
+                bookingGroupId?: string;
+                keyword?: string;
+                createdFrom?: string;
+                createdTo?: string;
+                confirmGroupId?: string;
+                endedOnly?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePageResultAdminPartnerBooking"];
+                };
+            };
+        };
+    };
+    findBooking_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminPartnerBookingDetail"];
                 };
             };
         };
@@ -7150,7 +9924,7 @@ export interface operations {
             query?: {
                 keyword?: string;
                 status?: "ACTIVE" | "INACTIVE" | "SUSPENDED" | "WITHDRAWN";
-                type?: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER";
+                type?: "MEMBER" | "BUSINESS" | "ADMIN_USER" | "ADMIN_MASTER" | "ADMIN_DEVELOPER" | "PARTNER";
                 createdFrom?: string;
                 createdTo?: string;
                 page?: number;
@@ -7211,6 +9985,75 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    deleteGradeTable: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    deleteGradePrice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    endDistrict: {
+        parameters: {
+            query: {
+                effectiveTo: string;
+            };
+            header?: never;
+            path: {
+                zoneId: string;
+                districtId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseSalesZone"];
                 };
             };
         };
