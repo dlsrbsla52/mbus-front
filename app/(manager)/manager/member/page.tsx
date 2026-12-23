@@ -9,8 +9,10 @@ import Pagination from '@/components/common/Pagination';
 import PageSizeSelect, { DEFAULT_PAGE_SIZE } from '@/components/common/PageSizeSelect';
 import EmptyState from '@/components/common/EmptyState';
 import Modal from '@/components/common/Modal';
+import PartnerMemberList from '@/components/manager/member/PartnerMemberList';
 import PartnerAccountCreateDrawer, { type PartnerAccountCreated } from '@/components/manager/sales/agency/PartnerAccountCreateDrawer';
 import { SALES_AGENCY_NAV, salesAgencyHref } from '@/constants/navigation';
+import { usePartnerMembersRefresh } from '@/hooks/manager/usePartnerMembers';
 import { useNavItemAccess } from '@/hooks/useNavItemAccess';
 import {
   AdminMemberService,
@@ -26,7 +28,7 @@ import { EMAIL_MAX_LENGTH, newPasswordSchema } from '@/lib/auth/validation';
 import { useAuthStore } from '@/store/useAuthStore';
 
 
-type Tab = 'admin' | 'user';
+type Tab = 'admin' | 'user' | 'partner';
 
 /** 검색 버튼으로 확정된 조회 조건. 입력 중인 값과 분리해서 보관한다. */
 type AppliedFilters = {
@@ -107,10 +109,11 @@ export default function ManagerMemberPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [showPartnerCreate, setShowPartnerCreate] = useState(false);
   const [partnerCreated, setPartnerCreated] = useState<PartnerAccountCreated | null>(null);
-  const canCreatePartner = useNavItemAccess(SALES_AGENCY_NAV);
+  const canManagePartner = useNavItemAccess(SALES_AGENCY_NAV);
+  const refreshPartnerMembers = usePartnerMembersRefresh();
 
   const { data: result, isLoading: loading, error: listError, mutate: load } = useSWR(
-    ['admin-member-search', tab, page, pageSize, applied] as const,
+    tab === 'partner' ? null : (['admin-member-search', tab, page, pageSize, applied] as const),
     ([, tab, page, pageSize, applied]) => {
       const params = {
         page,
@@ -218,16 +221,29 @@ export default function ManagerMemberPage() {
     },
   ];
 
+  const partnerCreateButton = canManagePartner && (
+    <button
+      type="button"
+      onClick={() => {
+        setPartnerCreated(null);
+        setShowPartnerCreate(true);
+      }}
+      className="rounded-md border border-brand-blue bg-white px-4 py-2 text-sm font-semibold text-brand-blue hover:bg-brand-blue-soft"
+    >
+      + 파트너 계정 만들기
+    </button>
+  );
+
   return (
     <>
       <PageHeader
         title="회원 관리"
-        description="관리자·일반 회원을 검색하고 상태를 관리합니다."
+        description="관리자·일반·파트너 회원을 검색하고 상태를 관리합니다."
       />
 
       {/* 탭 */}
       <div className="flex gap-0 rounded-lg border border-brand-gray-200 bg-brand-gray-50 p-1 w-fit">
-        {([['admin', '관리자 회원'], ['user', '일반 회원']] as [Tab, string][]).map(([t, label]) => (
+        {([['admin', '관리자 회원'], ['user', '일반 회원'], ...(canManagePartner ? [['partner', '파트너 회원']] : [])] as [Tab, string][]).map(([t, label]) => (
           <button
             key={t}
             type="button"
@@ -243,159 +259,153 @@ export default function ManagerMemberPage() {
         ))}
       </div>
 
-      {/* 필터 바 */}
-      <form onSubmit={onSearch} className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">검색어</label>
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="이름·아이디·이메일"
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none w-48"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">상태</label>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
-          >
-            <option value="">전체</option>
-            {ALL_STATUSES.map((s) => (
-              <option key={s} value={s}>{MEMBER_STATUS_LABEL[s]}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">유형</label>
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
-          >
-            <option value="">전체</option>
-            {typeOptions.map((t) => (
-              <option key={t} value={t}>{MEMBER_TYPE_LABEL[t]}</option>
-            ))}
-          </select>
-        </div>
-
-        {tab === 'user' && (
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-semibold text-brand-gray-600">사업자번호</label>
-            <input
-              type="text"
-              value={businessNumber}
-              onChange={(e) => setBusinessNumber(e.target.value)}
-              placeholder="000-00-00000"
-              className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none w-36"
-            />
-          </div>
-        )}
-
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">가입일(부터)</label>
-          <input
-            type="date"
-            value={createdFrom}
-            onChange={(e) => setCreatedFrom(e.target.value)}
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">가입일(까지)</label>
-          <input
-            type="date"
-            value={createdTo}
-            onChange={(e) => setCreatedTo(e.target.value)}
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
-          />
-        </div>
-
-        <div className="flex items-end gap-2">
-          <button
-            type="submit"
-            className="rounded-md bg-brand-black px-4 py-2 text-sm font-semibold text-white hover:opacity-80"
-          >
-            검색
-          </button>
-          {(hasDraft || hasFilter) && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="text-xs text-brand-gray-500 hover:underline"
-            >
-              초기화
-            </button>
-          )}
-        </div>
-
-        <div className="ml-auto flex flex-wrap items-end gap-3">
-          {canCreatePartner && (
-            <button
-              type="button"
-              onClick={() => {
-                setPartnerCreated(null);
-                setShowPartnerCreate(true);
-              }}
-              className="rounded-md border border-brand-blue bg-white px-4 py-2 text-sm font-semibold text-brand-blue hover:bg-brand-blue-soft"
-            >
-              + 파트너 계정 만들기
-            </button>
-          )}
-          {tab === 'admin' && (
-            <button
-              type="button"
-              onClick={() => setShowCreate(true)}
-              className="rounded-md bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:opacity-80"
-            >
-              + 관리자 계정 만들기
-            </button>
-          )}
-          <PageSizeSelect
-            value={pageSize}
-            onChange={(s) => { setPage(0); setPageSize(s); }}
-          />
-        </div>
-      </form>
-
       {partnerCreated && (
         <p role="status" className="rounded-md border border-success/30 bg-success-soft px-3 py-2 text-sm text-success-strong">
-          {partnerCreated.message} 파트너 계정은 이 목록에 나오지 않습니다.{' '}
+          {partnerCreated.message}{' '}
           <Link href={salesAgencyHref(partnerCreated.agencyId)} className="font-semibold underline">
             파트너 상세에서 보기
           </Link>
         </p>
       )}
 
-      {error && <ErrorBox message={error} />}
+      {tab === 'partner' ? (
+        <PartnerMemberList renderStatus={(status) => <StatusBadge status={status} />} actions={partnerCreateButton} />
+      ) : (
+        <>
+          <form onSubmit={onSearch} className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">검색어</label>
+              <input
+                type="text"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="이름·아이디·이메일"
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none w-48"
+              />
+            </div>
 
-      <DataTable
-        columns={columns}
-        rows={result?.content ?? []}
-        rowKey={(r) => r.memberId}
-        loading={loading}
-        onRowClick={(r) => setSelectedId(r.memberId)}
-        empty={
-          <EmptyState
-            title="회원이 없습니다."
-            description={hasFilter ? '검색 조건을 변경하거나 초기화해보세요.' : '아직 등록된 회원이 없습니다.'}
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">상태</label>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
+              >
+                <option value="">전체</option>
+                {ALL_STATUSES.map((s) => (
+                  <option key={s} value={s}>{MEMBER_STATUS_LABEL[s]}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">유형</label>
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
+              >
+                <option value="">전체</option>
+                {typeOptions.map((t) => (
+                  <option key={t} value={t}>{MEMBER_TYPE_LABEL[t]}</option>
+                ))}
+              </select>
+            </div>
+
+            {tab === 'user' && (
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-semibold text-brand-gray-600">사업자번호</label>
+                <input
+                  type="text"
+                  value={businessNumber}
+                  onChange={(e) => setBusinessNumber(e.target.value)}
+                  placeholder="000-00-00000"
+                  className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none w-36"
+                />
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">가입일(부터)</label>
+              <input
+                type="date"
+                value={createdFrom}
+                onChange={(e) => setCreatedFrom(e.target.value)}
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">가입일(까지)</label>
+              <input
+                type="date"
+                value={createdTo}
+                onChange={(e) => setCreatedTo(e.target.value)}
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-end gap-2">
+              <button
+                type="submit"
+                className="rounded-md bg-brand-black px-4 py-2 text-sm font-semibold text-white hover:opacity-80"
+              >
+                검색
+              </button>
+              {(hasDraft || hasFilter) && (
+                <button
+                  type="button"
+                  onClick={onReset}
+                  className="text-xs text-brand-gray-500 hover:underline"
+                >
+                  초기화
+                </button>
+              )}
+            </div>
+
+            <div className="ml-auto flex flex-wrap items-end gap-3">
+              {partnerCreateButton}
+              {tab === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(true)}
+                  className="rounded-md bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:opacity-80"
+                >
+                  + 관리자 계정 만들기
+                </button>
+              )}
+              <PageSizeSelect
+                value={pageSize}
+                onChange={(s) => { setPage(0); setPageSize(s); }}
+              />
+            </div>
+          </form>
+
+          {error && <ErrorBox message={error} />}
+
+          <DataTable
+            columns={columns}
+            rows={result?.content ?? []}
+            rowKey={(r) => r.memberId}
+            loading={loading}
+            onRowClick={(r) => setSelectedId(r.memberId)}
+            empty={
+              <EmptyState
+                title="회원이 없습니다."
+                description={hasFilter ? '검색 조건을 변경하거나 초기화해보세요.' : '아직 등록된 회원이 없습니다.'}
+              />
+            }
           />
-        }
-      />
 
-      {result && (
-        <div className="flex items-center justify-between text-xs text-brand-gray-500">
-          <span>
-            전체 {result.totalElements.toLocaleString()}명 · {result.page + 1} / {result.totalPages}페이지
-          </span>
-          <Pagination page={result.page} totalPages={result.totalPages} onChange={setPage} />
-        </div>
+          {result && (
+            <div className="flex items-center justify-between text-xs text-brand-gray-500">
+              <span>
+                전체 {result.totalElements.toLocaleString()}명 · {result.page + 1} / {result.totalPages}페이지
+              </span>
+              <Pagination page={result.page} totalPages={result.totalPages} onChange={setPage} />
+            </div>
+          )}
+        </>
       )}
 
       {selectedId && (
@@ -420,6 +430,8 @@ export default function ManagerMemberPage() {
           onCreated={(created) => {
             setShowPartnerCreate(false);
             setPartnerCreated(created);
+            onTabChange('partner');
+            void refreshPartnerMembers();
           }}
         />
       )}
