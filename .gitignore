@@ -55,3 +55,7 @@ next-env.d.ts
 *.xlsx
 *.xls
 *.tsv
+
+# 배포 설정과 이력 (scripts/deploy-web.sh)
+/deploy/web.env
+/deploy/web-history.log
