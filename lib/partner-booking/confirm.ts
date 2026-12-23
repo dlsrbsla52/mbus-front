@@ -1,13 +1,14 @@
 import type {
   BookingConfirmInput,
+  BookingConfirmItem,
   BookingConfirmResponse,
   BookingConfirmUpdateInput,
   BookingConfirmUpdateItemInput,
   ConfirmNotesInput,
 } from '../api/booking-confirm-model';
-import type { AdminBookingConfirmation, AdminPartnerBooking } from '../api/partner-model';
+import type { AdminBookingConfirmation, AdminPartnerBooking, UnitPriceSource } from '../api/partner-model';
 import { isValidLocalDate } from '../api/date-serializer';
-import { RESULT_CODES } from '../api/result-codes';
+import { RESULT_CODES, resultCodeOf } from '../api/result-codes';
 import type { PaymentPlan } from '../api/sales-model';
 import { bookingErrorMessage } from '../partner/messages';
 import { parseWonAmount } from '../won-amount';
@@ -310,6 +311,209 @@ export function toConfirmNotesRequest(values: ConfirmNotesValues): ConfirmNotesI
     if (value) request[field] = value;
   }
   return request;
+}
+
+// ── 시작일을 바꿀 때의 종료일
+
+/**
+ * 확정 드로어에서 시작일을 바꿀 때의 종료일. 지금 종료일이 비었거나 앞 시작일과 계약 개월 수로 계산한 값(`defaultConfirmEndDate`)이면
+ * 사람이 고치지 않은 것으로 보고 새 시작일로 다시 계산한다(개월 수가 서로 다르거나 없거나 새 시작일이 날짜가 아니면 `''`).
+ * 그 밖의 값(사람이 고친 종료일)은 그대로 둔다.
+ */
+export function confirmEndDateAfterStartChange(
+  previous: Pick<ConfirmFormValues, 'contractStartDate' | 'contractEndDate'>,
+  nextStartDate: string,
+  bookings: readonly Pick<AdminPartnerBooking, 'contractMonths'>[],
+): string {
+  const computed = defaultConfirmEndDate(previous.contractStartDate, bookings);
+  const untouched = previous.contractEndDate === '' || previous.contractEndDate === computed;
+  return untouched ? defaultConfirmEndDate(nextStartDate, bookings) : previous.contractEndDate;
+}
+
+/**
+ * 종료일이 지금 시작일과 계약 개월 수로 계산한 값인지. 종료일 칸의 "계약 개월 수로 계산해 채웠습니다"는 이때만 보인다.
+ * 종료일이 비었거나 계산할 수 없으면(개월 수가 서로 다르거나 없거나 시작일이 날짜가 아님) 거짓이다.
+ */
+export function isComputedConfirmEndDate(
+  values: Pick<ConfirmFormValues, 'contractStartDate' | 'contractEndDate'>,
+  bookings: readonly Pick<AdminPartnerBooking, 'contractMonths'>[],
+): boolean {
+  return values.contractEndDate !== '' && values.contractEndDate === defaultConfirmEndDate(values.contractStartDate, bookings);
+}
+
+// ── 지역
+
+/**
+ * 지역 칸의 안내. 사람이 넣었을 때만 있다. 확정은 정류장에 지역이 있으면 정류장 지역이 먼저라 그렇게 알리고,
+ * 수정은 넣은 지역이 지금 지역을 덮으므로 "넣은 지역으로 바꿉니다"라고 알린다. 넣지 않았으면 `undefined`.
+ */
+export function confirmRegionHint(mode: ConfirmMode, regionEdited: boolean): string | undefined {
+  if (!regionEdited) return undefined;
+  return mode === 'CONFIRM' ? '정류장에 지역이 있으면 정류장의 지역을 씁니다.' : '넣은 지역으로 바꿉니다.';
+}
+
+/** 확인 단계에 보일 지역과 안내. 보일 지역이 없으면 `regionName` 칸이, 안내가 없으면 `notice` 칸이 없다. */
+export interface ConfirmRegionView {
+  regionName?: string;
+  notice?: string;
+}
+
+/**
+ * 확인 단계에 보일 지역.
+ * - 확정: 미리 확인이 준 지역(`checkedRegion`, 실제로 저장될 값)을 보인다. 사람이 넣은 지역(앞뒤 공백을 뺀 값)이 있고 그와 다르면
+ *   `notice`로 "정류장 지역을 씁니다"를 알린다(정류장에 지역이 있으면 그 지역이 먼저다). `checkedRegion`이 없으면 알리지 않는다.
+ * - 수정: 사람이 넣은 지역이 지금 지역을 덮으므로 넣은 값(앞뒤 공백을 뺀 값), 넣지 않았으면 `checkedRegion`(지금 지역)을 보인다. 안내는 없다.
+ */
+export function confirmRegionView(
+  mode: ConfirmMode,
+  item: Pick<ConfirmItemValues, 'regionName' | 'regionEdited'>,
+  checkedRegion: string | undefined,
+): ConfirmRegionView {
+  const typed = item.regionEdited ? item.regionName.trim() : '';
+  if (mode === 'UPDATE') {
+    const regionName = typed || checkedRegion;
+    return regionName ? { regionName } : {};
+  }
+  if (!checkedRegion) return {};
+  return typed && typed !== checkedRegion
+    ? { regionName: checkedRegion, notice: `정류장 지역을 씁니다(넣은 지역: ${typed}).` }
+    : { regionName: checkedRegion };
+}
+
+// ── 단가: 기준과 같은 값은 보내지 않는다
+
+/** 수정의 단가 기준(부킹 ID → 원): 확정 정보가 있는 부킹의 지금 단가(`confirmation.unitPrice`). */
+export function currentUnitPrices(bookings: readonly Pick<AdminPartnerBooking, 'bookingId' | 'confirmation'>[]): Map<string, number> {
+  return new Map(
+    bookings.flatMap(({ bookingId, confirmation }) => (confirmation ? [[bookingId, confirmation.unitPrice] as const] : [])),
+  );
+}
+
+/**
+ * 미리 확인 응답으로 확정의 단가 기준(자동 단가)을 고친다. 출처가 `MANUAL`이 아닌 건은 응답의 단가로 바꾸고(단가가 없으면 기준을 지운다),
+ * `MANUAL`인 건은 자동 단가를 알 수 없어 앞 기준을 그대로 둔다. 응답에 없는 부킹도 그대로 둔다. 받은 기준은 바꾸지 않는다(새 Map).
+ */
+export function nextAutoUnitPrices(
+  base: ReadonlyMap<string, number>,
+  response: Pick<BookingConfirmResponse, 'items'>,
+): Map<string, number> {
+  const next = new Map(base);
+  for (const { bookingId, unitPrice, unitPriceSource } of response.items) {
+    if (unitPriceSource === 'MANUAL') continue;
+    if (unitPrice === undefined) next.delete(bookingId);
+    else next.set(bookingId, unitPrice);
+  }
+  return next;
+}
+
+/** 단가 칸의 글자가 기준 단가와 같은 값인지(`parseWonAmount`로 읽어 견준다). 기준이 없거나 글자를 읽을 수 없으면 거짓. */
+export function isBaseUnitPrice(text: string, base: number | undefined): boolean {
+  return base !== undefined && parseWonAmount(text) === base;
+}
+
+/**
+ * 요청에서 기준 단가와 같은 단가를 뺀다. 건마다 `unitPrice`가 기준(확정은 자동 단가, 수정은 지금 단가)과 같으면 그 칸을 지우고
+ * (서버가 자동 값이나 지금 값을 쓴다), 다르거나 기준이 없으면 그대로 둔다. 다른 칸과 순서는 그대로다. 받은 요청은 바꾸지 않는다.
+ */
+export function withoutBaseUnitPrices<T extends BookingConfirmInput | BookingConfirmUpdateInput>(
+  request: T,
+  base: ReadonlyMap<string, number>,
+): T {
+  return {
+    ...request,
+    items: request.items.map((item) => {
+      if (item.unitPrice === undefined || base.get(item.bookingId) !== item.unitPrice) return item;
+      const next = { ...item };
+      delete next.unitPrice;
+      return next;
+    }),
+  };
+}
+
+// ── 확인 단계의 단가와 저장된 단가
+
+/** 확인 단계에 보인 단가와 출처. */
+export interface ShownUnitPrice {
+  unitPrice: number;
+  source?: UnitPriceSource;
+}
+
+/**
+ * 확인 단계에 보일 건별 단가. 요청에 단가가 있으면 그 값(출처 `MANUAL`), 없으면 `checked`(확정은 미리 확인 응답, 수정은 지금 확정 정보)의
+ * 단가와 출처. 둘 다 없으면 그 부킹은 결과에 없다. 요청의 부킹만, 요청 순서대로 담는다.
+ */
+export function shownUnitPrices(
+  request: BookingConfirmInput | BookingConfirmUpdateInput,
+  checked: ReadonlyMap<string, Pick<BookingConfirmItem, 'unitPrice' | 'unitPriceSource'>>,
+): Map<string, ShownUnitPrice> {
+  const shown = new Map<string, ShownUnitPrice>();
+  for (const { bookingId, unitPrice } of request.items) {
+    if (unitPrice !== undefined) {
+      shown.set(bookingId, { unitPrice, source: 'MANUAL' });
+      continue;
+    }
+    const fact = checked.get(bookingId);
+    if (fact?.unitPrice !== undefined) {
+      shown.set(bookingId, { unitPrice: fact.unitPrice, ...(fact.unitPriceSource ? { source: fact.unitPriceSource } : {}) });
+    }
+  }
+  return shown;
+}
+
+/** 확인 단계와 다른 단가로 저장된 부킹 하나. */
+export interface UnitPriceMismatch {
+  bookingId: string;
+  stopName: string;
+  shown: number;
+  saved: number;
+}
+
+/**
+ * 확정 응답에 저장된 단가가 확인 단계에서 보인 단가와 다른 건. 응답 `items` 순서대로, 정류장 이름은 응답의 `stopName`.
+ * 응답에 단가가 없거나 보인 단가가 없는 건은 견주지 않는다. 같으면 빈 목록이다.
+ */
+export function unitPriceMismatches(
+  shown: ReadonlyMap<string, Pick<ShownUnitPrice, 'unitPrice'>>,
+  response: Pick<BookingConfirmResponse, 'items'>,
+): UnitPriceMismatch[] {
+  return response.items.flatMap(({ bookingId, stopName, unitPrice }) => {
+    const before = shown.get(bookingId)?.unitPrice;
+    return unitPrice !== undefined && before !== undefined && unitPrice !== before
+      ? [{ bookingId, stopName, shown: before, saved: unitPrice }]
+      : [];
+  });
+}
+
+// ── 글자 칸 수정의 오류
+
+/**
+ * 글자 칸 수정이 거절된 오류의 문구. `R0006`(확정이 아님)이면 "확정 상태가 아니라 고칠 수 없습니다."(서버 문구는 회원 예약용이다).
+ * 다른 오류와 `null`은 `null`이다(화면이 서버 문구나 기본 문구를 쓴다).
+ */
+export function confirmNotesErrorMessage(error: unknown): string | null {
+  return resultCodeOf(error) === RESULT_CODES.BOOKING_INVALID_STATE ? '확정 상태가 아니라 고칠 수 없습니다.' : null;
+}
+
+// ── 목록에서 확정 정보 수정을 열 때
+
+/** 고른 확정들의 확정 그룹 ID. 처음 나온 순서대로, 겹치지 않게. 확정 정보가 없는 부킹은 건너뛴다. */
+export function confirmGroupIdsOf(bookings: readonly Pick<AdminPartnerBooking, 'confirmation'>[]): string[] {
+  return [...new Set(bookings.flatMap(({ confirmation }) => (confirmation ? [confirmation.groupId] : [])))];
+}
+
+/**
+ * 목록에서 "확정 정보 수정"으로 열 부킹. 고른 확정의 확정 그룹들을 다시 읽은 목록(`reread`)에서 고른 부킹을 고른 순서대로 새 값으로 준다.
+ * 하나라도 다시 읽은 목록에 없거나 확정(`CONFIRMED`)이 아니면 `null`이다(그사이 확정 정보나 상태가 바뀌었다). 고른 것이 없어도 `null`.
+ * 받은 값은 바꾸지 않는다.
+ */
+export function confirmUpdateTargets(
+  selected: readonly Pick<AdminPartnerBooking, 'bookingId'>[],
+  reread: readonly AdminPartnerBooking[],
+): AdminPartnerBooking[] | null {
+  if (selected.length === 0) return null;
+  const fresh = new Map(reread.filter((booking) => booking.status === 'CONFIRMED').map((booking) => [booking.bookingId, booking]));
+  const targets = selected.map(({ bookingId }) => fresh.get(bookingId));
+  return targets.every((booking) => booking !== undefined) ? (targets as AdminPartnerBooking[]) : null;
 }
 
 /** 값이 모두 같으면 그 값, 다르거나 없는(`undefined`) 값이 있거나 목록이 비었으면 `undefined`. */
