@@ -250,21 +250,21 @@ export function AgencyRateOverview({
   return (
     <OverviewCard
       id="overview-agency-rates"
-      title="대행사 수수료율"
-      description="대행사 판매분에는 대행사마다 고정 수수료율 하나를 씁니다."
-      links={<ManageLink href={SALES_AGENCY_NAV.href}>대행사 관리</ManageLink>}
+      title="파트너 수수료율"
+      description="파트너 판매분에는 파트너마다 고정 수수료율 하나를 씁니다."
+      links={<ManageLink href={SALES_AGENCY_NAV.href}>파트너 관리</ManageLink>}
     >
-      <AreaState label="대행사 수수료율" loading={loading} error={error} onRetry={onRetry}>
+      <AreaState label="파트너 수수료율" loading={loading} error={error} onRetry={onRetry}>
         <dl className="grid grid-cols-2 gap-3">
           <div className="rounded-md bg-brand-gray-50 px-3 py-2">
-            <dt className="text-xs text-brand-gray-500">수수료율 등록 대행사</dt>
+            <dt className="text-xs text-brand-gray-500">수수료율 등록 파트너</dt>
             <dd className="text-2xl font-black tabular-nums text-brand-black">
               {summary.activeWithRateCount}
               <span className="ml-1 text-sm font-normal text-brand-gray-500">/ {summary.activeCount}곳</span>
             </dd>
           </div>
           <div className="rounded-md bg-brand-gray-50 px-3 py-2">
-            <dt className="text-xs text-brand-gray-500">수수료율 미등록 대행사</dt>
+            <dt className="text-xs text-brand-gray-500">수수료율 미등록 파트너</dt>
             <dd
               className={`text-2xl font-black tabular-nums ${summary.activeWithoutRate.length ? 'text-warning-strong' : 'text-brand-black'}`}
             >
@@ -274,10 +274,10 @@ export function AgencyRateOverview({
           </div>
         </dl>
         {statuses.length === 0 ? (
-          <p className="text-sm text-brand-gray-500">등록된 대행사가 없습니다.</p>
+          <p className="text-sm text-brand-gray-500">등록된 파트너가 없습니다.</p>
         ) : summary.activeWithoutRate.length > 0 ? (
           <div>
-            <h3 className="text-xs font-semibold text-brand-gray-600">수수료율 미등록 대행사(판매분 정산 보류)</h3>
+            <h3 className="text-xs font-semibold text-brand-gray-600">수수료율 미등록 파트너(판매분 정산 보류)</h3>
             <ul className="mt-1 flex flex-wrap gap-1.5">
               {summary.activeWithoutRate.map(({ agency }) => (
                 <li key={agency.id}>
@@ -292,7 +292,7 @@ export function AgencyRateOverview({
             </ul>
           </div>
         ) : (
-          <p className="text-sm text-brand-gray-600">거래 중인 대행사 모두 조회 날짜에 적용되는 수수료율이 있습니다.</p>
+          <p className="text-sm text-brand-gray-600">거래 중인 파트너 모두 조회 날짜에 적용되는 수수료율이 있습니다.</p>
         )}
         <UpcomingList
           items={[...summary.upcoming]

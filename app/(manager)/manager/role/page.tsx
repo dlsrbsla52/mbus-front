@@ -11,6 +11,7 @@ import {
 } from '@/lib/api/admin/authorization';
 import { AdminMemberService, type AdminMemberRow } from '@/lib/api/member';
 import { extractApiError } from '@/lib/api/result-codes';
+import { assignableRoles } from '@/lib/partner/account-form';
 
 export default function ManagerRolePage() {
   return (
@@ -44,7 +45,8 @@ function MemberRolePanel() {
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    AuthorizationService.listRoles().then((roles) => {
+    AuthorizationService.listRoles().then((list) => {
+      const roles = assignableRoles(list);
       setAllRoles(roles);
       const withId = roles.filter((r) => r.id);
       if (!withId.length) return;

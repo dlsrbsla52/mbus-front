@@ -43,7 +43,7 @@ export default function ReservationNewPage() {
 
   const { data: stops, isLoading: stopsLoading, error: stopQueryError } = useSWR(
     step === 1 ? ['reservation-stop-options', stopPage, submittedKeyword] as const : null,
-    ([, page, keyword]) => StopService.list({ page, size: 10, ...(keyword ? { keyword } : {}) }),
+    ([, page, keyword]) => StopService.list({ page, size: 10, bookableOnly: true, ...(keyword ? { keyword } : {}) }),
   );
   const stopsError = stopQueryError && extractApiError(stopQueryError, '정류장 목록을 불러오지 못했습니다.');
 

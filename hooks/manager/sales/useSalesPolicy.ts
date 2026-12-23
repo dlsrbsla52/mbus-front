@@ -3,8 +3,10 @@
 import useSWR from 'swr';
 import { useMemo } from 'react';
 import { AdminCommissionRateService } from '@/lib/api/admin/commission-rate';
+import { AdminPartnerAccountService } from '@/lib/api/admin/partner-account';
 import { AdminPricingPolicyService } from '@/lib/api/admin/pricing-policy';
 import { AdminSalesAgencyService, AdminSellerService, AdminSellerTypeService } from '@/lib/api/admin/sales';
+import { AdminSalesZoneService } from '@/lib/api/admin/zone';
 import { isValidLocalDate, kstToday } from '@/lib/api/date-serializer';
 import {
   SELLER_TYPES,
@@ -66,6 +68,14 @@ export function useRateTableVersions() {
 
 /** 대행사 목록(거래 중지 포함). 정렬은 화면이 정한다. */
 export const useSalesAgencies = () => useSWR(salesKeys.agencies(), listAgencies);
+
+/** 대행사 하나의 로그인 계정 목록. */
+export const useAgencyAccounts = (agencyId: string) =>
+  useSWR(salesKeys.agencyAccounts(agencyId), ([, , id]) => AdminPartnerAccountService.list(id));
+
+/** 조회 날짜(YYYY-MM-DD)의 판매 구역 목록. 날짜가 올바르지 않으면 읽지 않는다. */
+export const useSalesZones = (date: string) =>
+  useSWR(isValidLocalDate(date) ? salesKeys.zones(date) : null, ([, , day]) => AdminSalesZoneService.list(day));
 
 /**
  * 판매자 목록(기준일 유형·다음 기간·취소할 수 있는 기간). 조건이 모두 키에 들어가고, 기간 등록·취소(`SELLER_TYPE`) 뒤에는

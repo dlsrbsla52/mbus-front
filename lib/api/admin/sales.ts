@@ -32,13 +32,13 @@ const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
   p.then((res) => res.data.data);
 
 /**
- * 대행사(파트너사) 관리. 대행사는 로그인 계정이 없는 조직 데이터다.
+ * 대행사(파트너사) 관리. 직원의 로그인 계정은 `partner-account.ts` 의 `AdminPartnerAccountService` 로 관리한다.
  * `ADMIN_MASTER`·`ADMIN_DEVELOPER` + `MANAGE` 전용.
  */
 export const AdminSalesAgencyService = {
   /** `GET /api/v1/admin/sales/agency` — 대행사 목록(거래 중지 포함). */
   list: (): Promise<SalesAgency[]> =>
-    unwrap<SalesAgencyRaw[]>(api.get(AGENCY_PATH)).then((list) => requireList(list, '대행사').map(toSalesAgency)),
+    unwrap<SalesAgencyRaw[]>(api.get(AGENCY_PATH)).then((list) => requireList(list, '파트너').map(toSalesAgency)),
 
   /** `GET /api/v1/admin/sales/agency/{agencyId}` — 대행사 하나. */
   detail: (agencyId: string): Promise<SalesAgency> =>

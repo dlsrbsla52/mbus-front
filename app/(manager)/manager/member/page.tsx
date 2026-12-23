@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import useSWR from 'swr';
 import { useState } from 'react';
 import PageHeader from '@/components/common/PageHeader';
@@ -8,6 +9,12 @@ import Pagination from '@/components/common/Pagination';
 import PageSizeSelect, { DEFAULT_PAGE_SIZE } from '@/components/common/PageSizeSelect';
 import EmptyState from '@/components/common/EmptyState';
 import Modal from '@/components/common/Modal';
+import PartnerMemberList from '@/components/manager/member/PartnerMemberList';
+import ResetPasswordPanel from '@/components/manager/member/ResetPasswordPanel';
+import PartnerAccountCreateDrawer, { type PartnerAccountCreated } from '@/components/manager/sales/agency/PartnerAccountCreateDrawer';
+import { SALES_AGENCY_NAV, salesAgencyHref } from '@/constants/navigation';
+import { usePartnerMembersRefresh } from '@/hooks/manager/usePartnerMembers';
+import { useNavItemAccess } from '@/hooks/useNavItemAccess';
 import {
   AdminMemberService,
   MEMBER_TYPE_LABEL,
@@ -17,12 +24,15 @@ import {
   type MemberSearchItem,
   type CreateAdminMemberRequest,
 } from '@/lib/api/member';
+import { toApiOffsetDateTime } from '@/lib/api/date-serializer';
 import { extractApiError } from '@/lib/api/result-codes';
+import { memberPasswordResetAccess } from '@/lib/auth/member-password-reset';
+import { passwordPathFor } from '@/lib/auth/site';
 import { EMAIL_MAX_LENGTH, newPasswordSchema } from '@/lib/auth/validation';
 import { useAuthStore } from '@/store/useAuthStore';
 
 
-type Tab = 'admin' | 'user';
+type Tab = 'admin' | 'user' | 'partner';
 
 /** 검색 버튼으로 확정된 조회 조건. 입력 중인 값과 분리해서 보관한다. */
 type AppliedFilters = {
@@ -101,9 +111,13 @@ export default function ManagerMemberPage() {
   const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
+  const [showPartnerCreate, setShowPartnerCreate] = useState(false);
+  const [partnerCreated, setPartnerCreated] = useState<PartnerAccountCreated | null>(null);
+  const canManagePartner = useNavItemAccess(SALES_AGENCY_NAV);
+  const refreshPartnerMembers = usePartnerMembersRefresh();
 
   const { data: result, isLoading: loading, error: listError, mutate: load } = useSWR(
-    ['admin-member-search', tab, page, pageSize, applied] as const,
+    tab === 'partner' ? null : (['admin-member-search', tab, page, pageSize, applied] as const),
     ([, tab, page, pageSize, applied]) => {
       const params = {
         page,
@@ -112,8 +126,8 @@ export default function ManagerMemberPage() {
         ...(applied.status ? { status: applied.status as MemberStatus } : {}),
         ...(applied.type ? { type: applied.type as MemberType } : {}),
         ...(tab === 'user' && applied.businessNumber ? { businessNumber: applied.businessNumber } : {}),
-        ...(applied.createdFrom ? { createdFrom: applied.createdFrom } : {}),
-        ...(applied.createdTo ? { createdTo: applied.createdTo } : {}),
+        ...(applied.createdFrom ? { createdFrom: toApiOffsetDateTime(applied.createdFrom) } : {}),
+        ...(applied.createdTo ? { createdTo: toApiOffsetDateTime(applied.createdTo, '23:59:59.999999') } : {}),
       };
       return tab === 'admin' ? AdminMemberService.searchAdmins(params) : AdminMemberService.searchUsers(params);
     },
@@ -211,16 +225,29 @@ export default function ManagerMemberPage() {
     },
   ];
 
+  const partnerCreateButton = canManagePartner && (
+    <button
+      type="button"
+      onClick={() => {
+        setPartnerCreated(null);
+        setShowPartnerCreate(true);
+      }}
+      className="rounded-md border border-brand-blue bg-white px-4 py-2 text-sm font-semibold text-brand-blue hover:bg-brand-blue-soft"
+    >
+      + 파트너 계정 만들기
+    </button>
+  );
+
   return (
     <>
       <PageHeader
         title="회원 관리"
-        description="관리자·일반 회원을 검색하고 상태를 관리합니다."
+        description="관리자·일반·파트너 회원을 검색하고 상태를 관리합니다."
       />
 
       {/* 탭 */}
       <div className="flex gap-0 rounded-lg border border-brand-gray-200 bg-brand-gray-50 p-1 w-fit">
-        {([['admin', '관리자 회원'], ['user', '일반 회원']] as [Tab, string][]).map(([t, label]) => (
+        {([['admin', '관리자 회원'], ['user', '일반 회원'], ...(canManagePartner ? [['partner', '파트너 회원']] : [])] as [Tab, string][]).map(([t, label]) => (
           <button
             key={t}
             type="button"
@@ -236,138 +263,153 @@ export default function ManagerMemberPage() {
         ))}
       </div>
 
-      {/* 필터 바 */}
-      <form onSubmit={onSearch} className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">검색어</label>
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="이름·아이디·이메일"
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none w-48"
+      {partnerCreated && (
+        <p role="status" className="rounded-md border border-success/30 bg-success-soft px-3 py-2 text-sm text-success-strong">
+          {partnerCreated.message}{' '}
+          <Link href={salesAgencyHref(partnerCreated.agencyId)} className="font-semibold underline">
+            파트너 상세에서 보기
+          </Link>
+        </p>
+      )}
+
+      {tab === 'partner' ? (
+        <PartnerMemberList renderStatus={(status) => <StatusBadge status={status} />} actions={partnerCreateButton} />
+      ) : (
+        <>
+          <form onSubmit={onSearch} className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">검색어</label>
+              <input
+                type="text"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+                placeholder="이름·아이디·이메일"
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none w-48"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">상태</label>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
+              >
+                <option value="">전체</option>
+                {ALL_STATUSES.map((s) => (
+                  <option key={s} value={s}>{MEMBER_STATUS_LABEL[s]}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">유형</label>
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
+              >
+                <option value="">전체</option>
+                {typeOptions.map((t) => (
+                  <option key={t} value={t}>{MEMBER_TYPE_LABEL[t]}</option>
+                ))}
+              </select>
+            </div>
+
+            {tab === 'user' && (
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-semibold text-brand-gray-600">사업자번호</label>
+                <input
+                  type="text"
+                  value={businessNumber}
+                  onChange={(e) => setBusinessNumber(e.target.value)}
+                  placeholder="000-00-00000"
+                  className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none w-36"
+                />
+              </div>
+            )}
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">가입일(부터)</label>
+              <input
+                type="date"
+                value={createdFrom}
+                onChange={(e) => setCreatedFrom(e.target.value)}
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-brand-gray-600">가입일(까지)</label>
+              <input
+                type="date"
+                value={createdTo}
+                onChange={(e) => setCreatedTo(e.target.value)}
+                className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-end gap-2">
+              <button
+                type="submit"
+                className="rounded-md bg-brand-black px-4 py-2 text-sm font-semibold text-white hover:opacity-80"
+              >
+                검색
+              </button>
+              {(hasDraft || hasFilter) && (
+                <button
+                  type="button"
+                  onClick={onReset}
+                  className="text-xs text-brand-gray-500 hover:underline"
+                >
+                  초기화
+                </button>
+              )}
+            </div>
+
+            <div className="ml-auto flex flex-wrap items-end gap-3">
+              {partnerCreateButton}
+              {tab === 'admin' && (
+                <button
+                  type="button"
+                  onClick={() => setShowCreate(true)}
+                  className="rounded-md bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:opacity-80"
+                >
+                  + 관리자 계정 만들기
+                </button>
+              )}
+              <PageSizeSelect
+                value={pageSize}
+                onChange={(s) => { setPage(0); setPageSize(s); }}
+              />
+            </div>
+          </form>
+
+          {error && <ErrorBox message={error} />}
+
+          <DataTable
+            columns={columns}
+            rows={result?.content ?? []}
+            rowKey={(r) => r.memberId}
+            loading={loading}
+            onRowClick={(r) => setSelectedId(r.memberId)}
+            empty={
+              <EmptyState
+                title="회원이 없습니다."
+                description={hasFilter ? '검색 조건을 변경하거나 초기화해보세요.' : '아직 등록된 회원이 없습니다.'}
+              />
+            }
           />
-        </div>
 
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">상태</label>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
-          >
-            <option value="">전체</option>
-            {ALL_STATUSES.map((s) => (
-              <option key={s} value={s}>{MEMBER_STATUS_LABEL[s]}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">유형</label>
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value)}
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
-          >
-            <option value="">전체</option>
-            {typeOptions.map((t) => (
-              <option key={t} value={t}>{MEMBER_TYPE_LABEL[t]}</option>
-            ))}
-          </select>
-        </div>
-
-        {tab === 'user' && (
-          <div className="flex flex-col gap-1">
-            <label className="text-xs font-semibold text-brand-gray-600">사업자번호</label>
-            <input
-              type="text"
-              value={businessNumber}
-              onChange={(e) => setBusinessNumber(e.target.value)}
-              placeholder="000-00-00000"
-              className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none w-36"
-            />
-          </div>
-        )}
-
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">가입일(부터)</label>
-          <input
-            type="date"
-            value={createdFrom}
-            onChange={(e) => setCreatedFrom(e.target.value)}
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
-          />
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label className="text-xs font-semibold text-brand-gray-600">가입일(까지)</label>
-          <input
-            type="date"
-            value={createdTo}
-            onChange={(e) => setCreatedTo(e.target.value)}
-            className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
-          />
-        </div>
-
-        <div className="flex items-end gap-2">
-          <button
-            type="submit"
-            className="rounded-md bg-brand-black px-4 py-2 text-sm font-semibold text-white hover:opacity-80"
-          >
-            검색
-          </button>
-          {(hasDraft || hasFilter) && (
-            <button
-              type="button"
-              onClick={onReset}
-              className="text-xs text-brand-gray-500 hover:underline"
-            >
-              초기화
-            </button>
+          {result && (
+            <div className="flex items-center justify-between text-xs text-brand-gray-500">
+              <span>
+                전체 {result.totalElements.toLocaleString()}명 · {result.page + 1} / {result.totalPages}페이지
+              </span>
+              <Pagination page={result.page} totalPages={result.totalPages} onChange={setPage} />
+            </div>
           )}
-        </div>
-
-        <div className="ml-auto flex items-end gap-3">
-          {tab === 'admin' && (
-            <button
-              type="button"
-              onClick={() => setShowCreate(true)}
-              className="rounded-md bg-brand-blue px-4 py-2 text-sm font-semibold text-white hover:opacity-80"
-            >
-              + 관리자 계정 만들기
-            </button>
-          )}
-          <PageSizeSelect
-            value={pageSize}
-            onChange={(s) => { setPage(0); setPageSize(s); }}
-          />
-        </div>
-      </form>
-
-      {error && <ErrorBox message={error} />}
-
-      <DataTable
-        columns={columns}
-        rows={result?.content ?? []}
-        rowKey={(r) => r.memberId}
-        loading={loading}
-        onRowClick={(r) => setSelectedId(r.memberId)}
-        empty={
-          <EmptyState
-            title="회원이 없습니다."
-            description={hasFilter ? '검색 조건을 변경하거나 초기화해보세요.' : '아직 등록된 회원이 없습니다.'}
-          />
-        }
-      />
-
-      {result && (
-        <div className="flex items-center justify-between text-xs text-brand-gray-500">
-          <span>
-            전체 {result.totalElements.toLocaleString()}명 · {result.page + 1} / {result.totalPages}페이지
-          </span>
-          <Pagination page={result.page} totalPages={result.totalPages} onChange={setPage} />
-        </div>
+        </>
       )}
 
       {selectedId && (
@@ -385,11 +427,25 @@ export default function ManagerMemberPage() {
           onCreated={() => { setShowCreate(false); load(); }}
         />
       )}
+
+      {showPartnerCreate && (
+        <PartnerAccountCreateDrawer
+          onClose={() => setShowPartnerCreate(false)}
+          onCreated={(created) => {
+            setShowPartnerCreate(false);
+            setPartnerCreated(created);
+            onTabChange('partner');
+            void refreshPartnerMembers();
+          }}
+        />
+      )}
     </>
   );
 }
 
 // ─── 회원 상세 모달 ───────────────────────────────────────────────────────────
+
+type MemberAction = 'suspend' | 'unsuspend' | 'logout' | 'resetPassword';
 
 function MemberDetailModal({
   memberId,
@@ -400,24 +456,28 @@ function MemberDetailModal({
   onClose: () => void;
   onUpdated: () => void;
 }) {
-  const [activeAction, setActiveAction] = useState<'suspend' | 'unsuspend' | 'logout' | null>(null);
-  const [loggedOut, setLoggedOut] = useState(false);
+  const [activeAction, setActiveAction] = useState<MemberAction | null>(null);
+  const [doneMessage, setDoneMessage] = useState('');
   const [showHistory, setShowHistory] = useState(false);
   const { data, isLoading: loading, error: queryError, mutate: loadDetail } = useSWR(
     ['admin-member-detail', memberId] as const,
     ([, id]) => Promise.all([AdminMemberService.fullDetail(id), AdminMemberService.statusHistory(id)]),
   );
   const [detail, history] = data ?? [null, []];
+  const myId = useAuthStore((s) => s.user?.id);
+  const resetAccess = detail
+    ? memberPasswordResetAccess({ id: memberId, memberType: detail.memberType, status: detail.status }, myId)
+    : 'unavailable';
   const error = queryError && extractApiError(queryError, '회원 정보를 불러오지 못했습니다.');
 
-  const toggleAction = (action: 'suspend' | 'unsuspend' | 'logout') => {
-    setLoggedOut(false);
+  const toggleAction = (action: MemberAction) => {
+    setDoneMessage('');
     setActiveAction(activeAction === action ? null : action);
   };
 
-  const handleLogoutDone = () => {
+  const handleSessionsEnded = (message: string) => {
     setActiveAction(null);
-    setLoggedOut(true);
+    setDoneMessage(message);
   };
 
   const handleActionDone = () => {
@@ -548,11 +608,35 @@ function MemberDetailModal({
               >
                 강제 로그아웃
               </button>
+              {resetAccess !== 'unavailable' && (
+                <button
+                  type="button"
+                  onClick={() => toggleAction('resetPassword')}
+                  disabled={resetAccess === 'self'}
+                  aria-describedby={resetAccess === 'self' ? 'reset-password-self' : undefined}
+                  className={`rounded-md border px-3 py-1.5 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                    activeAction === 'resetPassword'
+                      ? 'border-red-500 bg-red-500 text-white'
+                      : 'border-red-300 bg-white text-red-600 enabled:hover:bg-red-50'
+                  }`}
+                >
+                  비밀번호 초기화
+                </button>
+              )}
+              {resetAccess === 'self' && (
+                <p id="reset-password-self" className="w-full text-xs text-brand-gray-500">
+                  본인 비밀번호는 초기화할 수 없습니다.{' '}
+                  <Link href={passwordPathFor('admin')} className="text-brand-blue hover:underline">
+                    비밀번호 변경
+                  </Link>
+                  을 이용하세요.
+                </p>
+              )}
             </div>
           )}
-          {loggedOut && (
+          {doneMessage && (
             <p role="status" className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-              모든 기기에서 로그아웃했습니다.
+              {doneMessage}
             </p>
           )}
 
@@ -574,7 +658,18 @@ function MemberDetailModal({
             <ForceLogoutPanel
               memberId={memberId}
               loginId={detail.loginId}
-              onDone={handleLogoutDone}
+              onDone={() => handleSessionsEnded('모든 기기에서 로그아웃했습니다.')}
+              onCancel={() => setActiveAction(null)}
+            />
+          )}
+          {activeAction === 'resetPassword' && (
+            <ResetPasswordPanel
+              memberId={memberId}
+              loginId={detail.loginId}
+              suspended={detail.status === 'SUSPENDED'}
+              onDone={() =>
+                handleSessionsEnded('비밀번호를 초기화하고 모든 기기에서 로그아웃했습니다. 임시 비밀번호를 회원에게 직접 알려 주세요.')
+              }
               onCancel={() => setActiveAction(null)}
             />
           )}

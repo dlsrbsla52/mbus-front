@@ -8,6 +8,8 @@ import Pagination from '@/components/common/Pagination';
 import PageSizeSelect, { DEFAULT_PAGE_SIZE } from '@/components/common/PageSizeSelect';
 import EmptyState from '@/components/common/EmptyState';
 import Modal from '@/components/common/Modal';
+import NavItemGuard from '@/components/manager/NavItemGuard';
+import { RESERVATION_NAV } from '@/constants/navigation';
 import {
   AdminReservationService,
   type AdminReservationRow,
@@ -69,6 +71,14 @@ function ErrorBox({ message }: { message: string }) {
 // ─── 목록 페이지 ──────────────────────────────────────────────────────────────
 
 export default function ManagerReservationPage() {
+  return (
+    <NavItemGuard item={RESERVATION_NAV}>
+      <ReservationManager />
+    </NavItemGuard>
+  );
+}
+
+function ReservationManager() {
   const [statusFilter, setStatusFilter] = useState('');
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');

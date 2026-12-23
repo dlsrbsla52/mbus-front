@@ -110,7 +110,7 @@ export const SALES_PRICING_NAV = {
 } satisfies ManagerNavItem;
 
 export const SALES_AGENCY_NAV = {
-  label: "대행사",
+  label: "파트너",
   href: "/manager/sales/agency",
   icon: "Building2",
   requirePermission: "MANAGE",
@@ -165,6 +165,69 @@ export function salesRegisterHref(target: SalesRegisterTarget): string {
 export const salesAgencyHref = (agencyId: string): string =>
   `${SALES_AGENCY_NAV.href}?${SALES_AGENCY_PARAM}=${encodeURIComponent(agencyId)}`;
 
+/** 파트너 메뉴. 파트너 화면은 `/manager/partner/` 아래에 둔다(주소로 관리자 쿠키를 고른다). */
+export const PARTNER_NAV: ManagerNavItem[] = [
+  { label: "정류장 찾기", href: "/manager/partner/stops", icon: "MapPin", requireMemberType: ["PARTNER"] },
+  { label: "부킹 현황판", href: "/manager/partner/board", icon: "ClipboardList", requireMemberType: ["PARTNER"] },
+  { label: "내 부킹", href: "/manager/partner/bookings", icon: "CalendarClock", requireMemberType: ["PARTNER"] },
+];
+
+export const RESERVATION_NAV = {
+  label: "예약 관리",
+  href: "/manager/reservation",
+  icon: "CalendarClock",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+export const PARTNER_BOOKING_NAV = {
+  label: "부킹 관리",
+  href: "/manager/partner-booking",
+  icon: "ClipboardCheck",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+/**
+ * 판매 구역. 설계 변경 2(판매 정책 개정)로 파트너는 전 지역을 팔 수 있어 구역은 막는 기준이 아니라 요율을 가르는 기준이다.
+ * 메뉴에 "요율 기준"을 적는다.
+ */
+export const SALES_ZONE_NAV = {
+  label: "판매 구역(요율 기준)",
+  href: "/manager/sales/zone",
+  icon: "Map",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+export const STOP_GRADE_NAV = {
+  label: "정류장 등급",
+  href: "/manager/stop-grade",
+  icon: "Medal",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+/**
+ * 등급별 월 단가 목록·등록·시작 전 줄 지우기(설계 변경 2). 확정할 때 정류장 예외 단가가 없으면 이 단가를 쓴다.
+ */
+export const GRADE_PRICE_NAV = {
+  label: "등급별 단가",
+  href: "/manager/grade-price",
+  icon: "Tags",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
+/** 계약 대상(병원 등) 등록·검색·조회. 확정 때 고르는 대상이다. */
+export const CONTRACT_TARGET_NAV = {
+  label: "계약 대상",
+  href: "/manager/contract-target",
+  icon: "Building2",
+  requirePermission: "MANAGE",
+  requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
+} satisfies ManagerNavItem;
+
 export const MANAGER_NAV: ManagerNavGroup[] = [
   {
     title: "운영",
@@ -188,19 +251,23 @@ export const MANAGER_NAV: ManagerNavGroup[] = [
         icon: "CircleDollarSign",
         requireMemberType: ["ADMIN_MASTER", "ADMIN_DEVELOPER"],
       },
+      STOP_GRADE_NAV,
+      GRADE_PRICE_NAV,
     ],
   },
   {
     title: "예약·계약",
     items: [
-      { label: "예약 관리", href: "/manager/reservation", icon: "CalendarClock" },
+      PARTNER_BOOKING_NAV,
+      CONTRACT_TARGET_NAV,
+      RESERVATION_NAV,
       CONTRACT_MANAGE_NAV,
       CONTRACT_CREATE_NAV,
     ],
   },
   {
     title: "판매 정책",
-    items: [SALES_OVERVIEW_NAV, SALES_PRICING_NAV, COMMISSION_RATE_NAV, SALES_AGENCY_NAV, SELLER_TYPE_NAV],
+    items: [SALES_OVERVIEW_NAV, SALES_PRICING_NAV, COMMISSION_RATE_NAV, SALES_AGENCY_NAV, SALES_ZONE_NAV, SELLER_TYPE_NAV],
   },
   {
     title: "회원·알림",

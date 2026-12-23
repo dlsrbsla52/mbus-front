@@ -9,13 +9,15 @@ import type { ApiResponse, BackendPage, PageResult } from './types';
  * - ADMIN_USER: 일반 관리자
  * - ADMIN_MASTER: 마스터 관리자 (역할/권한 관리 가능)
  * - ADMIN_DEVELOPER: 개발자 관리자
+ * - PARTNER: 파트너 회사 직원(관리자 사이트로 로그인하지만 관리자가 아니다)
  */
 export type MemberType =
   | 'MEMBER'
   | 'BUSINESS'
   | 'ADMIN_USER'
   | 'ADMIN_MASTER'
-  | 'ADMIN_DEVELOPER';
+  | 'ADMIN_DEVELOPER'
+  | 'PARTNER';
 
 export type MemberStatus = 'ACTIVE' | 'INACTIVE' | 'SUSPENDED' | 'WITHDRAWN';
 export type Permission = 'READ' | 'WRITE' | 'MANAGE';
@@ -26,6 +28,7 @@ export const MEMBER_TYPE_LABEL: Record<MemberType, string> = {
   ADMIN_USER: '관리자',
   ADMIN_MASTER: '마스터 관리자',
   ADMIN_DEVELOPER: '개발자 관리자',
+  PARTNER: '파트너',
 };
 
 export const PERMISSION_LABEL: Record<Permission, string> = {
@@ -146,6 +149,8 @@ export interface Member {
   phoneNumber?: string;
   memberType: MemberType;
   status: MemberStatus;
+  /** 비밀번호를 바꾸기 전까지 다른 API를 쓸 수 없는지. */
+  passwordChangeRequired?: boolean;
   businessNumber?: string;
   permissions: Permission[];
   emailVerified: boolean;
@@ -160,6 +165,7 @@ interface MemberResponseRaw {
   phoneNumber?: string;
   memberType: MemberType;
   status: MemberStatus;
+  passwordChangeRequired?: boolean;
   businessNumber?: string;
   emailVerified?: boolean;
   createdAt?: string;
@@ -174,7 +180,7 @@ const deriveMember = (raw: MemberResponseRaw): Member => ({
 
 const derivePermissions = (memberType: MemberType): Permission[] => {
   if (ADMIN_TYPES.has(memberType)) return ['READ', 'WRITE', 'MANAGE'];
-  if (memberType === 'BUSINESS') return ['READ', 'WRITE'];
+  if (memberType === 'BUSINESS' || memberType === 'PARTNER') return ['READ', 'WRITE'];
   return ['READ'];
 };
 
@@ -286,6 +292,10 @@ export const AdminMemberService = {
   /** POST /api/v1/admin/members/{memberId}/logout — 회원을 모든 기기에서 로그아웃 */
   forceLogout: (memberId: string): Promise<null> =>
     unwrap<null>(api.post(`/api/v1/admin/members/${memberId}/logout`)),
+
+  /** POST /api/v1/admin/members/{memberId}/temporary-password — 비밀번호 초기화. 다음 로그인에서 바꿔야 한다. */
+  resetPassword: (memberId: string, password: string): Promise<null> =>
+    unwrap<null>(api.post(`/api/v1/admin/members/${memberId}/temporary-password`, { password })),
 
   /** POST /api/v1/admin/members — 어드민 멤버 생성 */
   createAdmin: (data: CreateAdminMemberRequest): Promise<AdminCreatedMember> =>
