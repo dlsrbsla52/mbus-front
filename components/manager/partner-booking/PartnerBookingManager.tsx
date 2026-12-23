@@ -288,7 +288,7 @@ export default function PartnerBookingManager() {
       failed: [],
       warnings: done.priceMismatches.map(
         ({ stopName, shown, saved }) =>
-          `${stopName}: 확인 화면의 단가 ${formatWon(shown)}와 다른 ${formatWon(saved)}으로 저장됐습니다. 그사이 단가가 바뀌었을 수 있으니 상세에서 확인하고 필요하면 확정 정보를 수정하세요.`,
+          `확인 화면과 다른 단가로 저장됐습니다: ${stopName} (확인 ${formatWon(shown)} → 저장 ${formatWon(saved)}). 그사이 단가가 바뀌었을 수 있으니 상세에서 확인하고 필요하면 확정 정보를 수정하세요.`,
       ),
     });
     setProcessing(null);
