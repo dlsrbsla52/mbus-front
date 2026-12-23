@@ -23,6 +23,7 @@ import {
   type MemberSearchItem,
   type CreateAdminMemberRequest,
 } from '@/lib/api/member';
+import { toApiOffsetDateTime } from '@/lib/api/date-serializer';
 import { extractApiError } from '@/lib/api/result-codes';
 import { EMAIL_MAX_LENGTH, newPasswordSchema } from '@/lib/auth/validation';
 import { useAuthStore } from '@/store/useAuthStore';
@@ -122,8 +123,8 @@ export default function ManagerMemberPage() {
         ...(applied.status ? { status: applied.status as MemberStatus } : {}),
         ...(applied.type ? { type: applied.type as MemberType } : {}),
         ...(tab === 'user' && applied.businessNumber ? { businessNumber: applied.businessNumber } : {}),
-        ...(applied.createdFrom ? { createdFrom: applied.createdFrom } : {}),
-        ...(applied.createdTo ? { createdTo: applied.createdTo } : {}),
+        ...(applied.createdFrom ? { createdFrom: toApiOffsetDateTime(applied.createdFrom) } : {}),
+        ...(applied.createdTo ? { createdTo: toApiOffsetDateTime(applied.createdTo, '23:59:59.999999') } : {}),
       };
       return tab === 'admin' ? AdminMemberService.searchAdmins(params) : AdminMemberService.searchUsers(params);
     },
