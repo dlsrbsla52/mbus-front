@@ -63,6 +63,10 @@ export const AuthService = {
     return unwrap<null>(api.post(AUTH_PATHS[site].logout, undefined, onSite(site)));
   },
 
+  /** 비밀번호로 본인을 다시 확인한다. 계정 비활성화처럼 본인 확인이 필요한 요청을 5분 동안 할 수 있다. */
+  verifyIdentity: (password: string) =>
+    unwrap<null>(api.post('/api/v1/auth/verify', { password })),
+
   verifyEmail: (token: string) =>
     unwrap<null>(api.get('/api/v1/auth/verify-email', { params: { token } })),
 
