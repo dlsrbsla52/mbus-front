@@ -60,7 +60,7 @@ const CONTACT_FIELDS: readonly string[] = ['contactName', 'contactPhone', 'conta
  * 고른 정류장을 한 번에 신청하는 드로어. 희망 시작일은 검색한 날짜를 그대로 쓰고 고치지 못한다. 계약 개월 수는 검색한 값으로
  * 채우고 고칠 수 있다. 병원명, 개월 수, 담당자(명·연락처·메일)는 고른 정류장 모두가 같이 쓰고, 담당자는 내가 마지막 신청에 쓴
  * 값으로 채운다. 정류장 번호나 ID를 넣으면 이 기간에 가부킹할 수 있는지 바로 보이고, 번호가 같은 정류장이 여럿이면 이름을 보고 고른다.
- * 신청하면 정류장별 성공·실패 이유를 보여 주고, 처리 중(`R0014`)이라 실패한 곳은 같은 신청서로 다시 신청할 수 있다.
+ * 신청하면 정류장별 성공·실패 이유를 보여 주고, 서버가 그때 처리하지 못해 실패한 곳(`isRetryableBookingError`)은 같은 신청서로 다시 신청할 수 있다.
  */
 export default function BookingRequestDrawer({
   selection,

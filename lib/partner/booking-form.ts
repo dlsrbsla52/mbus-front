@@ -5,9 +5,8 @@ import type {
   PartnerContact,
 } from '../api/partner-model';
 import { isValidLocalDate } from '../api/date-serializer';
-import { RESULT_CODES } from '../api/result-codes';
 import { bookingErrorMessage } from './messages';
-import type { StopSelection } from './selection';
+import { isRetryableBookingError, type StopSelection } from './selection';
 
 export const ADVERTISER_NAME_MAX_LENGTH = 100;
 export const BOOKING_MEMO_MAX_LENGTH = 500;
@@ -150,7 +149,7 @@ export interface BookingResultRow {
   success: boolean;
   /** 성공이면 `null`, 실패면 이유(`bookingErrorMessage`). */
   message: string | null;
-  /** `R0014`일 때만 참. */
+  /** 다시 신청할 수 있는 이유(`isRetryableBookingError`)로 실패했을 때만 참. */
   retryable: boolean;
 }
 
@@ -161,7 +160,7 @@ export function bookingResultRows(selection: StopSelection, response: PartnerBoo
     stopName: selection.get(stopId)?.stopName ?? stopId,
     success,
     message: success ? null : bookingErrorMessage(errorCode, message, BOOKING_FAILED_FALLBACK),
-    retryable: !success && errorCode === RESULT_CODES.RESERVATION_IN_PROGRESS,
+    retryable: !success && isRetryableBookingError(errorCode),
   }));
 }
 

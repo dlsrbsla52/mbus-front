@@ -52,14 +52,28 @@ export function selectionAfterPeriodChange(selection: StopSelection, prev: StopP
   return prev.startDate === next.startDate && prev.contractMonths === next.contractMonths ? selection : new Map();
 }
 
+const RETRYABLE_BOOKING_ERRORS: ReadonlySet<string> = new Set([
+  RESULT_CODES.RESERVATION_IN_PROGRESS,
+  RESULT_CODES.SERVER_BUSY,
+  RESULT_CODES.SERVER_ERROR,
+]);
+
 /**
- * 신청 뒤 남길 선택. `R0014`로 실패한 곳만 남긴다(다시 신청). 성공한 곳과 다른 이유로 실패한 곳은 뺀다. 순서는 그대로다.
+ * 같은 신청서로 다시 신청해 볼 수 있는 실패인지. 다른 부킹을 처리 중(`R0014`), 동시 요청 초과(`00270`), 서버 오류(`00100`)만 참이다.
+ * 정류장이나 신청 값이 문제가 아니라 서버가 그때 처리하지 못한 것이다. 이미 저장된 정류장이면 서버가 `R0003`으로 거절한다.
+ */
+export function isRetryableBookingError(errorCode: string | undefined): boolean {
+  return errorCode !== undefined && RETRYABLE_BOOKING_ERRORS.has(errorCode);
+}
+
+/**
+ * 신청 뒤 남길 선택. 다시 신청할 수 있는 이유(`isRetryableBookingError`)로 실패한 곳만 남긴다. 성공한 곳과 다른 이유로 실패한 곳은 뺀다. 순서는 그대로다.
  * 응답에 결과가 없는 정류장은 신청됐는지 알 수 없으므로 남겨 다시 신청할 수 있게 한다.
  */
 export function selectionAfterBooking(selection: StopSelection, response: PartnerBookingCreateResponse): StopSelection {
   const settled = new Set(
     response.results
-      .filter((result) => result.success || result.errorCode !== RESULT_CODES.RESERVATION_IN_PROGRESS)
+      .filter((result) => result.success || !isRetryableBookingError(result.errorCode))
       .map((result) => result.stopId),
   );
   return new Map([...selection].filter(([stopId]) => !settled.has(stopId)));
