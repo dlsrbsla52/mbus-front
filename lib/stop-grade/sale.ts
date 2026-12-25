@@ -5,6 +5,7 @@ import {
   type ExistingSaleResult,
   type ExistingSaleRow,
 } from '../api/grade-model';
+import type { ChunkHalt } from './upload';
 
 /**
  * 나눠 보낸 응답을 합친다. 개수는 더하고, `index`는 묶음마다 0부터 오므로 `묶음 순번 × chunkSize`를 더해 전체 순번으로 바꾼다.
@@ -47,7 +48,20 @@ export function saleRowsToCreate(
   });
 }
 
-/** 결과별 줄 수. 열 가지가 항상 있고 없는 것은 0이다. */
+/**
+ * 넣기 응답을 보고 멈출지 정한다. 서버는 넣다가 예상 밖 오류가 나면 200으로 답하고 넣지 못한 줄을 `FAILED`로 준다(앞 줄은 저장돼 있다).
+ * `FAILED`가 하나라도 있으면 멈춘다. `handledRows`는 `FAILED`가 아닌 줄 수다.
+ */
+export function saleCreateHalt({ results }: ExistingSaleResponse): ChunkHalt | null {
+  const failedRows = results.filter(({ outcome }) => outcome === 'FAILED').length;
+  if (failedRows === 0) return null;
+  return {
+    handledRows: results.length - failedRows,
+    error: new Error(`서버에서 오류가 나 ${failedRows.toLocaleString('ko-KR')}줄을 넣지 못했습니다.`),
+  };
+}
+
+/** 결과별 줄 수. 열한 가지가 항상 있고 없는 것은 0이다. */
 export function countByOutcome(results: readonly ExistingSaleResult[]): Record<ExistingSaleOutcome, number> {
   const counts = Object.fromEntries(EXISTING_SALE_OUTCOMES.map((outcome) => [outcome, 0])) as Record<
     ExistingSaleOutcome,

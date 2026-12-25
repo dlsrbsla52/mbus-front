@@ -143,6 +143,7 @@ export interface ManagedStopListParams {
 export const EXISTING_SALE_OUTCOMES = [
   'READY', 'CREATED', 'NAME_DIFFERENT', 'NOT_FOUND', 'AMBIGUOUS',
   'NOT_REGISTERED', 'ALREADY_SOLD', 'ENDED', 'INVALID', 'DUPLICATED',
+  'FAILED',
 ] as const;
 export type ExistingSaleOutcome = (typeof EXISTING_SALE_OUTCOMES)[number];
 
@@ -157,6 +158,7 @@ export const EXISTING_SALE_OUTCOME_LABEL: Record<ExistingSaleOutcome, string> = 
   ENDED: '종료일이 지남',
   INVALID: '형식 오류',
   DUPLICATED: '파일 안에서 겹침',
+  FAILED: '넣지 못함',
 };
 
 export interface ExistingSaleRow {
