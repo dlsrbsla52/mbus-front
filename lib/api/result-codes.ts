@@ -9,6 +9,11 @@
 export const RESULT_CODES = {
   SUCCESS: '00000',
 
+  // 서버에서 예상 밖 오류가 났다. 정류장별 결과의 errorCode 로도 온다.
+  SERVER_ERROR: '00100',
+  // 본인 확인에서 비밀번호가 틀렸다(401). 로그아웃시키지 않는다.
+  AUTHENTICATION_FAILED: '00220',
+
   // 로그인하지 않았거나 로그인이 끝났다. 비밀번호가 틀린 401 등과 구분하는 유일한 기준이다.
   AUTH_LOGIN_REQUIRED: 'A0031',
 
@@ -30,6 +35,8 @@ export const RESULT_CODES = {
   SERVER_BUSY: '00270',
   // 요청 본문이 1MB를 넘었다(413).
   REQUEST_TOO_LARGE: '00283',
+  // 서버가 DB에 연결하지 못했다(503).
+  SERVICE_UNAVAILABLE: '00290',
   FORBIDDEN: '00403',
   NOT_FOUND: '00404',
 
@@ -179,10 +186,14 @@ export const isLoginRequired = (e: unknown): boolean => codeOf(e) === RESULT_COD
 export const isPasswordChangeRequired = (e: unknown): boolean =>
   codeOf(e) === RESULT_CODES.AUTH_PASSWORD_CHANGE_REQUIRED;
 
-/** 요청이 몰려서 난 에러인지 확인한다. 값이 잘못된 것이 아니라 잠시 후 다시 하면 된다. */
+/** 요청이 몰렸거나 서버가 DB에 연결하지 못해서 난 에러인지 확인한다. 값이 잘못된 것이 아니라 잠시 후 다시 하면 된다. */
 export const isRetryLater = (e: unknown): boolean => {
   const code = codeOf(e);
-  return code === RESULT_CODES.AUTH_RATE_LIMITED || code === RESULT_CODES.SERVER_BUSY;
+  return (
+    code === RESULT_CODES.AUTH_RATE_LIMITED ||
+    code === RESULT_CODES.SERVER_BUSY ||
+    code === RESULT_CODES.SERVICE_UNAVAILABLE
+  );
 };
 
 /** 원인을 찾을 때 볼 수 있게 상태·코드·메시지를 한 줄로 만든다. */
