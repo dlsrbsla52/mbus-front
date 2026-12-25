@@ -200,14 +200,6 @@ export interface MemberModifyRequest {
   email?: string;
 }
 
-export interface AdminMemberListParams {
-  page?: number;
-  size?: number;
-  keyword?: string;
-  memberType?: MemberType;
-  status?: MemberStatus;
-}
-
 const unwrap = <T>(p: Promise<{ data: ApiResponse<T> }>): Promise<T> =>
   p.then((res) => res.data.data);
 
@@ -233,18 +225,6 @@ export const MemberService = {
 };
 
 export const AdminMemberService = {
-  list: (params: AdminMemberListParams = {}) =>
-    api
-      .get<ApiResponse<BackendPage<AdminMemberRow & { memberId?: string }>>>(
-        '/api/v1/admin/members',
-        { params },
-      )
-      .then((res) =>
-        toPageResult(res.data.data, (raw) => ({
-          ...raw,
-          id: raw.id ?? raw.memberId ?? '',
-        })),
-      ),
   search: (keyword: string): Promise<AdminMemberRow[]> =>
     api
       .get<ApiResponse<(AdminMemberRow & { memberId?: string })[]>>(
