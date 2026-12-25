@@ -13,8 +13,9 @@ import {
   ReservationService,
   type ReservationCreateResponse,
 } from '@/lib/api/reservation';
-import { toApiOffsetDateTime, toApiLocalDate } from '@/lib/api/date-serializer';
+import { kstToday, toApiOffsetDateTime, toApiLocalDate } from '@/lib/api/date-serializer';
 import { extractApiError } from '@/lib/api/result-codes';
+import { desiredStartDateError } from '@/lib/reservation/start-date';
 
 const STEPS = [
   { id: 1, label: '정류장 선택' },
@@ -38,6 +39,7 @@ export default function ReservationNewPage() {
   const [stopPage, setStopPage] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+  const [startDateError, setStartDateError] = useState<string | null>(null);
   // 일부 정류장만 예약된 경우의 정류장별 결과. 전부 성공하면 바로 목록으로 이동하므로 쓰지 않는다.
   const [result, setResult] = useState<ReservationCreateResponse | null>(null);
 
@@ -55,8 +57,20 @@ export default function ReservationNewPage() {
     });
   };
 
+  const checkStartDate = (): boolean => {
+    const message = desiredStartDateError(draft.desiredContractStartDate, kstToday());
+    setStartDateError(message);
+    return message === null;
+  };
+
   const onSubmitReservation = async () => {
     if (!draft.stops.length || !draft.consultationDate || !draft.desiredContractStartDate) return;
+    // 확인 화면을 연 채 자정을 넘겼으면 고른 날짜가 지났을 수 있다. 날짜 칸으로 돌려보낸다.
+    if (!checkStartDate()) {
+      setSubmitError('');
+      setStep(2);
+      return;
+    }
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -273,13 +287,22 @@ export default function ReservationNewPage() {
                 </span>
                 <input
                   type="date"
+                  min={kstToday()}
                   value={draft.desiredContractStartDate ?? ''}
-                  onChange={(e) =>
-                    setDraft({ ...draft, desiredContractStartDate: e.target.value })
-                  }
+                  onChange={(e) => {
+                    setStartDateError(null);
+                    setDraft({ ...draft, desiredContractStartDate: e.target.value });
+                  }}
+                  aria-invalid={startDateError !== null}
+                  aria-describedby={startDateError ? 'desired-start-date-error' : undefined}
                   className="mt-1 rounded-md border border-brand-gray-300 px-3 py-2 text-sm focus:border-brand-blue focus:outline-none focus:ring-1 focus:ring-brand-blue"
                 />
               </label>
+              {startDateError && (
+                <p id="desired-start-date-error" role="alert" className="text-xs text-danger">
+                  {startDateError}
+                </p>
+              )}
             </div>
 
             <div className="flex justify-end gap-2">
@@ -293,7 +316,9 @@ export default function ReservationNewPage() {
               <button
                 type="button"
                 disabled={!draft.consultationDate || !draft.desiredContractStartDate}
-                onClick={() => setStep(3)}
+                onClick={() => {
+                  if (checkStartDate()) setStep(3);
+                }}
                 className="rounded-md bg-brand-black px-4 py-2 text-sm font-semibold text-white hover:bg-brand-gray-800 disabled:opacity-40"
               >
                 다음 — 확인
