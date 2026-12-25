@@ -90,8 +90,8 @@ function ReservationManager() {
     ([, page, size, status, from, to]) => AdminReservationService.list({
       page, size,
       ...(status ? { status: status as ReservationStatus } : {}),
-      ...(from ? { createdFrom: from } : {}),
-      ...(to ? { createdTo: to } : {}),
+      ...(from ? { createdFrom: toApiOffsetDateTime(from) } : {}),
+      ...(to ? { createdTo: toApiOffsetDateTime(to, '23:59:59.999999') } : {}),
     }),
   );
   const error = listError && extractApiError(listError, '예약 목록을 불러오지 못했습니다.');
@@ -185,7 +185,7 @@ function ReservationManager() {
           <input
             type="date"
             value={createdFrom}
-            onChange={(e) => setCreatedFrom(e.target.value)}
+            onChange={(e) => { setPage(0); setCreatedFrom(e.target.value); }}
             className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
           />
         </div>
@@ -195,7 +195,7 @@ function ReservationManager() {
           <input
             type="date"
             value={createdTo}
-            onChange={(e) => setCreatedTo(e.target.value)}
+            onChange={(e) => { setPage(0); setCreatedTo(e.target.value); }}
             className="rounded-md border border-brand-gray-200 bg-white px-3 py-2 text-sm focus:border-brand-blue focus:outline-none"
           />
         </div>
