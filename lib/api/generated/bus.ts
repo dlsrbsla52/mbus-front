@@ -83,7 +83,7 @@ export interface paths {
         get?: never;
         /**
          * 파트너 계정 정지 해제
-         * @description 이 회사의 파트너 계정이 아니면 A0051이다.
+         * @description 이 회사의 파트너 계정이 아니면 A0051, 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         put: operations["unsuspend"];
         post?: never;
@@ -103,7 +103,7 @@ export interface paths {
         get?: never;
         /**
          * 파트너 계정 정지
-         * @description 정지하면 모든 세션이 끝난다. 이 회사의 파트너 계정이 아니면 A0051이다.
+         * @description 정지하면 모든 세션이 끝난다. 이미 정지된 계정이면 200이고 남은 세션만 다시 끊는다. 이 회사의 파트너 계정이 아니면 A0051, 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         put: operations["suspend"];
         post?: never;
@@ -163,7 +163,7 @@ export interface paths {
         get?: never;
         /**
          * 예약 담당자 배정
-         * @description 특정 예약에 담당 어드민을 배정 또는 변경합니다.
+         * @description 특정 예약에 담당 어드민을 배정 또는 변경합니다. 담당자는 활성 상태인 관리자여야 합니다(아니면 400 A0029, 없는 회원이면 404 00256).
          */
         put: operations["assignReservation"];
         post?: never;
@@ -251,7 +251,7 @@ export interface paths {
         get?: never;
         /**
          * 회원 정지 해제
-         * @description 정지된 회원의 계정을 다시 활성화합니다. 해제 사유를 필수로 입력해야 합니다.
+         * @description 정지된 회원의 계정을 다시 활성화합니다. 해제 사유를 필수로 입력해야 합니다. 본인의 정지는 해제할 수 없습니다(400 A0068). 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         put: operations["unsuspendMember"];
         post?: never;
@@ -271,7 +271,7 @@ export interface paths {
         get?: never;
         /**
          * 회원 정지
-         * @description 대상 회원의 계정을 정지합니다. 정지 사유를 필수로 입력해야 합니다. 마지막 활성 최고 관리자는 정지할 수 없습니다(409 A0067).
+         * @description 대상 회원의 계정을 정지합니다. 정지 사유를 필수로 입력해야 합니다. 이미 정지된 회원이면 200이고 남은 세션만 다시 끊습니다. 마지막 활성 최고 관리자는 정지할 수 없습니다(409 A0067). 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         put: operations["suspendMember"];
         post?: never;
@@ -457,7 +457,7 @@ export interface paths {
         get: operations["getManagerCommission"];
         /**
          * 영업사원 기본 정산 비율 수정
-         * @description 특정 영업사원의 기본 정산 비율을 수정합니다. 변경 이력이 기록됩니다.
+         * @description 특정 영업사원의 기본 정산 비율을 수정합니다. 변경 이력이 기록됩니다. 지금과 같은 비율이면 바꾸지 않고 이력도 남기지 않습니다.
          */
         put: operations["updateManagerCommission"];
         post?: never;
@@ -481,7 +481,7 @@ export interface paths {
         get: operations["getContractCommissionOverride"];
         /**
          * 계약별 정산 비율 오버라이드 등록/수정
-         * @description 특정 계약의 정산 비율을 오버라이드합니다. 없으면 생성, 있으면 수정합니다. 변경 이력이 기록됩니다.
+         * @description 특정 계약의 정산 비율을 오버라이드합니다. 없으면 생성, 있으면 수정합니다. 변경 이력이 기록됩니다. 같은 관리자가 같은 비율과 담당자로 다시 저장하면 바꾸지 않고 이력도 남기지 않습니다. 같은 계약의 첫 등록이 겹치면 409 A0070입니다.
          */
         put: operations["upsertContractCommissionOverride"];
         post?: never;
@@ -505,7 +505,7 @@ export interface paths {
         get: operations["getMemberRole"];
         /**
          * 회원 역할 변경
-         * @description 지정된 회원의 역할을 변경합니다. 본인의 역할(400 A0065)과 마지막 활성 최고 관리자의 역할(409 A0067)은 바꿀 수 없습니다.
+         * @description 지정된 회원의 역할을 변경합니다. 본인의 역할(400 A0065)과 마지막 활성 최고 관리자의 역할(409 A0067)은 바꿀 수 없습니다. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         put: operations["changeMemberRole"];
         post?: never;
@@ -930,7 +930,7 @@ export interface paths {
         put?: never;
         /**
          * 정류소 일괄 등록
-         * @description 공공 API 전체 정류소를 가져와 저장·갱신합니다. 받을 수 없는 행은 건너뛰고 failedCount로 셉니다. 모든 행이 거부되면 아무것도 저장하지 않고 500으로 끝납니다. 공공 API가 정류소를 모자라게 돌려줘도 500으로 끝나며, 그 앞까지 저장한 정류소는 남으므로 다시 실행합니다.
+         * @description 공공 API 전체 정류소를 가져와 저장·갱신합니다. 받을 수 없는 행은 건너뛰고 failedCount로 셉니다. 모든 행이 거부되면 아무것도 저장하지 않고 500으로 끝납니다. 공공 API가 정류소를 모자라게 돌려주면 409 S0031로 끝나며, 그 앞까지 저장한 정류소는 남으므로 다시 실행합니다. 다른 일괄 등록이 실행 중이어도 409입니다.
          */
         post: operations["registerBulk"];
         delete?: never;
@@ -1154,7 +1154,7 @@ export interface paths {
         put?: never;
         /**
          * 파트너 계정 만들기
-         * @description 첫 로그인 뒤 비밀번호를 바꾸기 전까지는 비밀번호 변경만 할 수 있다. 응답에 비밀번호는 없다.
+         * @description 첫 로그인 뒤 비밀번호를 바꾸기 전까지는 비밀번호 변경만 할 수 있다. 응답에 비밀번호는 없다. 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         post: operations["createAccount"];
         delete?: never;
@@ -1174,7 +1174,7 @@ export interface paths {
         put?: never;
         /**
          * 임시 비밀번호 다시 발급
-         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 한다. 정지 상태는 풀리지 않는다.
+         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 한다. 정지 상태는 풀리지 않는다. 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         post: operations["reissuePassword"];
         delete?: never;
@@ -1194,7 +1194,7 @@ export interface paths {
         put?: never;
         /**
          * 파트너 계정 강제 로그아웃
-         * @description 계정은 정지되지 않는다. 이 회사의 파트너 계정이 아니면 A0051이다.
+         * @description 계정은 정지되지 않는다. 이 회사의 파트너 계정이 아니면 A0051, 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         post: operations["logout_2"];
         delete?: never;
@@ -1214,7 +1214,7 @@ export interface paths {
         put?: never;
         /**
          * 예약 완료 및 계약 생성
-         * @description 예약을 상담 완료(COMPLETED) 처리하고 연계된 광고 계약(Contract)을 신규 생성합니다.
+         * @description 예약을 상담 완료(COMPLETED) 처리하고 연계된 광고 계약(Contract)을 신규 생성합니다. 배정된 담당자가 활성 상태인 관리자가 아니면 전환하지 않습니다(400 A0029, 없는 회원이면 404 00256). 배정이 없으면 담당자 없이 전환합니다.
          */
         post: operations["completeReservationToContract"];
         delete?: never;
@@ -1374,7 +1374,7 @@ export interface paths {
         put?: never;
         /**
          * 가부킹 승인
-         * @description 건별로 처리하고 결과는 요청 순서다. 없음(R0017) → 가부킹 신청이 아님(R0006) → 거래 중지(A0063) → 등급 없음(R0015) 순서로 하나만 준다.
+         * @description 건별로 처리하고 결과는 요청 순서다. 없음(R0017) → 가부킹 신청이 아님(R0006) → 거래 중지(A0063) → 등급 없음(R0015) 순서로 하나만 준다. 만료 시각이 지난 신청이면 이어서 같은 회사의 다른 요청과 겹침(R0014) → 회사 한도 초과(R0009)를 본다.
          */
         post: operations["approve"];
         delete?: never;
@@ -1422,7 +1422,7 @@ export interface paths {
         put?: never;
         /**
          * 어드민 멤버 생성
-         * @description 어드민 사이트에서 새 어드민 계정을 생성합니다. ADMIN_MASTER + MANAGE 권한 필요.
+         * @description 어드민 사이트에서 새 어드민 계정을 생성합니다. ADMIN_MASTER + MANAGE 권한 필요. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         post: operations["createAdminMember"];
         delete?: never;
@@ -1442,7 +1442,7 @@ export interface paths {
         put?: never;
         /**
          * 회원 비밀번호 초기화
-         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 합니다. 정지 상태는 풀리지 않습니다. 본인(A0064)과 탈퇴 회원(A0013)은 거절됩니다.
+         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 합니다. 정지 상태는 풀리지 않습니다. 본인(A0064)과 탈퇴 회원(A0013)은 거절됩니다. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         post: operations["resetPassword"];
         delete?: never;
@@ -1462,7 +1462,7 @@ export interface paths {
         put?: never;
         /**
          * 회원 강제 로그아웃
-         * @description 대상 회원을 모든 기기에서 바로 로그아웃시킵니다. 계정은 정지되지 않습니다.
+         * @description 대상 회원을 모든 기기에서 바로 로그아웃시킵니다. 계정은 정지되지 않습니다. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         post: operations["forceLogout"];
         delete?: never;
@@ -1746,7 +1746,7 @@ export interface paths {
         put?: never;
         /**
          * 역할에 권한 할당
-         * @description 지정된 역할에 권한을 할당합니다.
+         * @description 지정된 역할에 권한을 할당합니다. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         post: operations["assignPermission"];
         delete?: never;
@@ -2791,7 +2791,7 @@ export interface paths {
         post?: never;
         /**
          * 역할에서 권한 해제
-         * @description 지정된 역할에서 권한을 해제합니다. 최고 관리자 역할의 MANAGE는 해제할 수 없습니다(400 A0066).
+         * @description 지정된 역할에서 권한을 해제합니다. 최고 관리자 역할의 MANAGE는 해제할 수 없습니다(400 A0066). 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         delete: operations["revokePermission"];
         options?: never;
