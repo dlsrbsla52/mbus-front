@@ -21,6 +21,7 @@ import {
   countByOutcome,
   mergeSaleResponses,
   saleCreateActions,
+  saleCreateHalt,
   saleRowsToCreate,
   salesWithActiveBooking,
 } from '@/lib/stop-grade/sale';
@@ -38,6 +39,7 @@ const OUTCOME_HINT: Partial<Record<ExistingSaleOutcome, string>> = {
   ENDED: '넣을 필요가 없는 줄입니다.',
   INVALID: '코드와 종료일을 확인해 주세요. 종료일은 2030-06-15, 2030.06.15, 30.06.15처럼 적습니다.',
   DUPLICATED: '같은 정류장이 앞에 또 있습니다.',
+  FAILED: '넣는 중에 서버 오류가 났습니다. 다시 확인한 뒤 넣어 주세요.',
 };
 
 const CODE_COLUMN: DataTableColumn<ExistingSaleResult> = {
@@ -328,7 +330,7 @@ export default function ExistingSalePanel({ hasCurrentTable }: { hasCurrentTable
         onConfirm={async () => {
           setAsking(false);
           setActionError('');
-          finishCreate(await creating.start(rowsToCreate, AdminExistingSaleService.create));
+          finishCreate(await creating.start(rowsToCreate, AdminExistingSaleService.create, saleCreateHalt));
         }}
         onCancel={() => setAsking(false)}
       />

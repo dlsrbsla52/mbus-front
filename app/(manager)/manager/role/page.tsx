@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import PageHeader from '@/components/common/PageHeader';
 import EmptyState from '@/components/common/EmptyState';
@@ -11,6 +11,7 @@ import {
 } from '@/lib/api/admin/authorization';
 import { AdminMemberService, type AdminMemberRow } from '@/lib/api/member';
 import { extractApiError } from '@/lib/api/result-codes';
+import { createLatestGate, memberSearchNotice } from '@/lib/member/search';
 import { assignableRoles } from '@/lib/partner/account-form';
 
 export default function ManagerRolePage() {
@@ -31,7 +32,7 @@ export default function ManagerRolePage() {
 
 function MemberRolePanel() {
   const [keyword, setKeyword] = useState('');
-  const [searchResults, setSearchResults] = useState<AdminMemberRow[]>([]);
+  const [searchResults, setSearchResults] = useState<AdminMemberRow[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [selectedMember, setSelectedMember] = useState<AdminMemberRow | null>(null);
   const [roleLoading, setRoleLoading] = useState(false);
@@ -43,6 +44,8 @@ function MemberRolePanel() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [searchGate] = useState(createLatestGate);
+  const [roleGate] = useState(createLatestGate);
 
   useEffect(() => {
     AuthorizationService.listRoles().then((list) => {
@@ -65,41 +68,74 @@ function MemberRolePanel() {
     }).catch(() => {});
   }, []);
 
-  const doSearch = useCallback(async (kw: string) => {
-    if (!kw.trim()) { setSearchResults([]); return; }
-    setSearching(true);
-    setError('');
-    try {
-      const result = await AdminMemberService.list({ keyword: kw.trim(), size: 20 });
-      setSearchResults(result.content);
-    } catch (e) {
-      setError(extractApiError(e, '회원 검색에 실패했습니다.'));
-    } finally { setSearching(false); }
-  }, []);
+  useEffect(
+    () => () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      searchGate.cancel();
+      roleGate.cancel();
+    },
+    [searchGate, roleGate],
+  );
 
+  const cancelSearch = () => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    searchGate.cancel();
+    setSearching(false);
+    setSearchResults(null);
+  };
+
+  const doSearch = async (kw: string) => {
+    const isLatest = searchGate.begin();
+    try {
+      const members = await AdminMemberService.search(kw);
+      if (isLatest()) setSearchResults(members);
+    } catch (e) {
+      if (isLatest()) setError(extractApiError(e, '회원 검색에 실패했습니다.'));
+    } finally {
+      if (isLatest()) setSearching(false);
+    }
+  };
+
+  // 앞서 고른 회원을 비운다. 그 회원의 역할을 불러오던 응답도 버린다.
+  const clearSelection = () => {
+    roleGate.cancel();
+    setSelectedMember(null);
+    setSelectedRoleName('');
+    setCurrentPermissions([]);
+    setRoleLoading(false);
+    setError('');
+    setSuccess('');
+  };
+
+  // 검색어가 바뀌면 선택도 푼다. 다른 회원을 찾는 동안 앞서 고른 회원에게 저장하지 않게 한다.
   const onKeywordChange = (value: string) => {
     setKeyword(value);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => doSearch(value), 300);
+    clearSelection();
+    cancelSearch();
+    const kw = value.trim();
+    if (!kw) return;
+    setSearching(true);
+    debounceRef.current = setTimeout(() => doSearch(kw), 300);
   };
 
   const selectMember = async (member: AdminMemberRow) => {
     if (!member.id) { setError('회원 ID를 확인할 수 없습니다. 잠시 후 다시 검색해주세요.'); return; }
+    cancelSearch();
+    clearSelection();
     setSelectedMember(member);
-    setSearchResults([]);
     setKeyword(member.loginId);
-    setSelectedRoleName('');
-    setCurrentPermissions([]);
     setRoleLoading(true);
-    setError('');
-    setSuccess('');
+    const isLatest = roleGate.begin();
     try {
       const summary = await AuthorizationService.getMemberRole(member.id);
+      if (!isLatest()) return;
       setSelectedRoleName(summary.role?.name ?? '');
       setCurrentPermissions(summary.permissions ?? []);
     } catch (e) {
-      setError(extractApiError(e, '역할 정보를 불러오지 못했습니다.'));
-    } finally { setRoleLoading(false); }
+      if (isLatest()) setError(extractApiError(e, '역할 정보를 불러오지 못했습니다.'));
+    } finally {
+      if (isLatest()) setRoleLoading(false);
+    }
   };
 
   const onSave = async () => {
@@ -116,6 +152,8 @@ function MemberRolePanel() {
       setError(extractApiError(e, '역할 저장에 실패했습니다.'));
     } finally { setSaving(false); }
   };
+
+  const searchNotice = memberSearchNotice(searchResults?.length ?? 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -140,32 +178,39 @@ function MemberRolePanel() {
             type="text"
             value={keyword}
             onChange={(e) => onKeywordChange(e.target.value)}
-            placeholder="아이디·이메일로 검색"
+            // 저장하는 동안 선택이 바뀌지 않게 막는다.
+            disabled={saving}
+            placeholder="아이디·이메일·이름의 앞부분으로 검색"
             className="w-full rounded-lg border border-brand-gray-300 py-2 pl-9 pr-3 text-sm focus:border-brand-black focus:outline-none"
           />
         </div>
-        {(searching || searchResults.length > 0) && (
-          <ul className="absolute z-10 mt-1 w-full rounded-lg border border-brand-gray-200 bg-white shadow-md">
+        {(searching || searchResults) && (
+          <ul className="absolute z-10 mt-1 max-h-80 w-full overflow-y-auto rounded-lg border border-brand-gray-200 bg-white shadow-md">
             {searching ? (
               <li className="px-4 py-3 text-sm text-brand-gray-500">검색 중…</li>
-            ) : searchResults.length === 0 ? (
+            ) : !searchResults?.length ? (
               <li className="px-4 py-3 text-sm text-brand-gray-500">결과 없음</li>
             ) : (
-              searchResults.map((m) => (
-                <li key={m.id ?? m.loginId}>
-                  <button
-                    type="button"
-                    onClick={() => selectMember(m)}
-                    className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-brand-gray-50"
-                  >
-                    <span className="text-sm font-semibold text-brand-black">{m.loginId}</span>
-                    <span className="text-xs text-brand-gray-500">{m.email}</span>
-                    <span className="ml-auto rounded-full bg-brand-gray-100 px-2 py-0.5 text-[10px] font-semibold text-brand-gray-600">
-                      {m.memberType}
-                    </span>
-                  </button>
-                </li>
-              ))
+              <>
+                {searchNotice && (
+                  <li className="border-b border-brand-gray-200 px-4 py-2 text-xs text-brand-gray-500">{searchNotice}</li>
+                )}
+                {searchResults.map((m) => (
+                  <li key={m.id ?? m.loginId}>
+                    <button
+                      type="button"
+                      onClick={() => selectMember(m)}
+                      className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-brand-gray-50"
+                    >
+                      <span className="text-sm font-semibold text-brand-black">{m.loginId}</span>
+                      <span className="text-xs text-brand-gray-500">{m.email}</span>
+                      <span className="ml-auto rounded-full bg-brand-gray-100 px-2 py-0.5 text-[10px] font-semibold text-brand-gray-600">
+                        {m.memberType}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </>
             )}
           </ul>
         )}

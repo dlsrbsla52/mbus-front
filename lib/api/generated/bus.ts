@@ -83,7 +83,7 @@ export interface paths {
         get?: never;
         /**
          * 파트너 계정 정지 해제
-         * @description 이 회사의 파트너 계정이 아니면 A0051이다.
+         * @description 이 회사의 파트너 계정이 아니면 A0051, 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         put: operations["unsuspend"];
         post?: never;
@@ -103,7 +103,7 @@ export interface paths {
         get?: never;
         /**
          * 파트너 계정 정지
-         * @description 정지하면 모든 세션이 끝난다. 이 회사의 파트너 계정이 아니면 A0051이다.
+         * @description 정지하면 모든 세션이 끝난다. 이미 정지된 계정이면 200이고 남은 세션만 다시 끊는다. 이 회사의 파트너 계정이 아니면 A0051, 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         put: operations["suspend"];
         post?: never;
@@ -123,7 +123,7 @@ export interface paths {
         get?: never;
         /**
          * 예약 상태 변경
-         * @description 예약의 상태를 변경하고 상담 로그(메모)를 누적 기록합니다.
+         * @description 예약의 상태를 변경하고 상담 로그(메모)를 누적 기록합니다. COMPLETED는 받지 않습니다(R0006). 완료는 계약 전환 API로만 합니다.
          */
         put: operations["updateReservationStatus"];
         post?: never;
@@ -163,7 +163,7 @@ export interface paths {
         get?: never;
         /**
          * 예약 담당자 배정
-         * @description 특정 예약에 담당 어드민을 배정 또는 변경합니다.
+         * @description 특정 예약에 담당 어드민을 배정 또는 변경합니다. 담당자는 활성 상태인 관리자여야 합니다(아니면 400 A0029, 없는 회원이면 404 00256).
          */
         put: operations["assignReservation"];
         post?: never;
@@ -251,7 +251,7 @@ export interface paths {
         get?: never;
         /**
          * 회원 정지 해제
-         * @description 정지된 회원의 계정을 다시 활성화합니다. 해제 사유를 필수로 입력해야 합니다.
+         * @description 정지된 회원의 계정을 다시 활성화합니다. 해제 사유를 필수로 입력해야 합니다. 본인의 정지는 해제할 수 없습니다(400 A0068). 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         put: operations["unsuspendMember"];
         post?: never;
@@ -271,7 +271,7 @@ export interface paths {
         get?: never;
         /**
          * 회원 정지
-         * @description 대상 회원의 계정을 정지합니다. 정지 사유를 필수로 입력해야 합니다.
+         * @description 대상 회원의 계정을 정지합니다. 정지 사유를 필수로 입력해야 합니다. 이미 정지된 회원이면 200이고 남은 세션만 다시 끊습니다. 마지막 활성 최고 관리자는 정지할 수 없습니다(409 A0067). 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         put: operations["suspendMember"];
         post?: never;
@@ -457,7 +457,7 @@ export interface paths {
         get: operations["getManagerCommission"];
         /**
          * 영업사원 기본 정산 비율 수정
-         * @description 특정 영업사원의 기본 정산 비율을 수정합니다. 변경 이력이 기록됩니다.
+         * @description 특정 영업사원의 기본 정산 비율을 수정합니다. 변경 이력이 기록됩니다. 지금과 같은 비율이면 바꾸지 않고 이력도 남기지 않습니다.
          */
         put: operations["updateManagerCommission"];
         post?: never;
@@ -481,7 +481,7 @@ export interface paths {
         get: operations["getContractCommissionOverride"];
         /**
          * 계약별 정산 비율 오버라이드 등록/수정
-         * @description 특정 계약의 정산 비율을 오버라이드합니다. 없으면 생성, 있으면 수정합니다. 변경 이력이 기록됩니다.
+         * @description 특정 계약의 정산 비율을 오버라이드합니다. 없으면 생성, 있으면 수정합니다. 변경 이력이 기록됩니다. 같은 관리자가 같은 비율과 담당자로 다시 저장하면 바꾸지 않고 이력도 남기지 않습니다. 같은 계약의 첫 등록이 겹치면 409 A0070입니다.
          */
         put: operations["upsertContractCommissionOverride"];
         post?: never;
@@ -505,7 +505,7 @@ export interface paths {
         get: operations["getMemberRole"];
         /**
          * 회원 역할 변경
-         * @description 지정된 회원의 역할을 변경합니다.
+         * @description 지정된 회원의 역할을 변경합니다. 본인의 역할(400 A0065)과 마지막 활성 최고 관리자의 역할(409 A0067)은 바꿀 수 없습니다. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         put: operations["changeMemberRole"];
         post?: never;
@@ -550,7 +550,7 @@ export interface paths {
         put?: never;
         /**
          * 부킹 신청
-         * @description 정류장마다 선착순으로 잡고 정류장별 결과를 요청 순서로 돌려준다. 부킹할 수 있는 정류장이 하나도 없으면 bookingGroupId가 없다.
+         * @description 정류장마다 선착순으로 잡고 정류장별 결과를 요청 순서로 돌려준다. 모두 없는 정류장이거나 부킹할 수 없는 정류장이면 bookingGroupId가 없다.
          */
         post: operations["create"];
         delete?: never;
@@ -610,7 +610,7 @@ export interface paths {
         put?: never;
         /**
          * 계정 비활성화
-         * @description 2차 본인 인증 완료 후 계정을 일시 비활성화 상태(INACTIVE)로 전환합니다.
+         * @description 2차 본인 인증 완료 후 계정을 일시 비활성화 상태(INACTIVE)로 전환합니다. 마지막 활성 최고 관리자는 비활성화할 수 없습니다(409 A0067).
          */
         post: operations["deactivate"];
         delete?: never;
@@ -930,7 +930,7 @@ export interface paths {
         put?: never;
         /**
          * 정류소 일괄 등록
-         * @description 공공 API 전체 정류소를 가져와 저장·갱신합니다. 표준 정류소 ID(9자리)·좌표 형식이 맞지 않는 행은 건너뛰고 failedCount로 셉니다. 모든 행이 거부되면 아무것도 저장하지 않고 500으로 끝납니다.
+         * @description 공공 API 전체 정류소를 가져와 저장·갱신합니다. 받을 수 없는 행은 건너뛰고 failedCount로 셉니다. 모든 행이 거부되면 아무것도 저장하지 않고 500으로 끝납니다. 공공 API가 정류소를 모자라게 돌려주면 409 S0031로 끝나며, 그 앞까지 저장한 정류소는 남으므로 다시 실행합니다. 다른 일괄 등록이 실행 중이어도 409입니다.
          */
         post: operations["registerBulk"];
         delete?: never;
@@ -1154,7 +1154,7 @@ export interface paths {
         put?: never;
         /**
          * 파트너 계정 만들기
-         * @description 첫 로그인 뒤 비밀번호를 바꾸기 전까지는 비밀번호 변경만 할 수 있다. 응답에 비밀번호는 없다.
+         * @description 첫 로그인 뒤 비밀번호를 바꾸기 전까지는 비밀번호 변경만 할 수 있다. 응답에 비밀번호는 없다. 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         post: operations["createAccount"];
         delete?: never;
@@ -1174,7 +1174,7 @@ export interface paths {
         put?: never;
         /**
          * 임시 비밀번호 다시 발급
-         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 한다. 정지 상태는 풀리지 않는다.
+         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 한다. 정지 상태는 풀리지 않는다. 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         post: operations["reissuePassword"];
         delete?: never;
@@ -1194,7 +1194,7 @@ export interface paths {
         put?: never;
         /**
          * 파트너 계정 강제 로그아웃
-         * @description 계정은 정지되지 않는다. 이 회사의 파트너 계정이 아니면 A0051이다.
+         * @description 계정은 정지되지 않는다. 이 회사의 파트너 계정이 아니면 A0051, 요청한 관리자가 활성 상태가 아니면 403 A0069다.
          */
         post: operations["logout_2"];
         delete?: never;
@@ -1214,7 +1214,7 @@ export interface paths {
         put?: never;
         /**
          * 예약 완료 및 계약 생성
-         * @description 예약을 상담 완료(COMPLETED) 처리하고 연계된 광고 계약(Contract)을 신규 생성합니다.
+         * @description 예약을 상담 완료(COMPLETED) 처리하고 연계된 광고 계약(Contract)을 신규 생성합니다. 배정된 담당자가 활성 상태인 관리자가 아니면 전환하지 않습니다(400 A0029, 없는 회원이면 404 00256). 배정이 없으면 담당자 없이 전환합니다.
          */
         post: operations["completeReservationToContract"];
         delete?: never;
@@ -1374,7 +1374,7 @@ export interface paths {
         put?: never;
         /**
          * 가부킹 승인
-         * @description 건별로 처리하고 결과는 요청 순서다. 없음(R0017) → 가부킹 신청이 아님(R0006) → 거래 중지(A0063) → 등급 없음(R0015) 순서로 하나만 준다.
+         * @description 건별로 처리하고 결과는 요청 순서다. 없음(R0017) → 가부킹 신청이 아님(R0006) → 거래 중지(A0063) → 등급 없음(R0015) 순서로 하나만 준다. 만료 시각이 지난 신청이면 이어서 같은 회사의 다른 요청과 겹침(R0014) → 회사 한도 초과(R0009)를 본다.
          */
         post: operations["approve"];
         delete?: never;
@@ -1422,7 +1422,7 @@ export interface paths {
         put?: never;
         /**
          * 어드민 멤버 생성
-         * @description 어드민 사이트에서 새 어드민 계정을 생성합니다. ADMIN_MASTER + MANAGE 권한 필요.
+         * @description 어드민 사이트에서 새 어드민 계정을 생성합니다. ADMIN_MASTER + MANAGE 권한 필요. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         post: operations["createAdminMember"];
         delete?: never;
@@ -1442,7 +1442,7 @@ export interface paths {
         put?: never;
         /**
          * 회원 비밀번호 초기화
-         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 합니다. 정지 상태는 풀리지 않습니다. 본인(A0064)과 탈퇴 회원(A0013)은 거절됩니다.
+         * @description 모든 세션을 끝내고 다음 로그인 때 비밀번호를 바꾸게 합니다. 정지 상태는 풀리지 않습니다. 본인(A0064)과 탈퇴 회원(A0013)은 거절됩니다. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         post: operations["resetPassword"];
         delete?: never;
@@ -1462,7 +1462,7 @@ export interface paths {
         put?: never;
         /**
          * 회원 강제 로그아웃
-         * @description 대상 회원을 모든 기기에서 바로 로그아웃시킵니다. 계정은 정지되지 않습니다.
+         * @description 대상 회원을 모든 기기에서 바로 로그아웃시킵니다. 계정은 정지되지 않습니다. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         post: operations["forceLogout"];
         delete?: never;
@@ -1478,7 +1478,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 전체 계약 검색 */
+        /**
+         * 전체 계약 검색
+         * @description keyword가 100자를 넘으면 400(C0005), contractStartFrom이 contractStartTo보다 늦으면 400(C0006)이다. page와 size는 허용 범위로 맞춘다.
+         */
         get: operations["searchContracts"];
         put?: never;
         /** 계약 생성 */
@@ -1524,7 +1527,7 @@ export interface paths {
         put?: never;
         /**
          * 기존 판매분 넣기
-         * @description 넣을 수 있는 줄만 넣는 날 0시부터 종료일 23:59:59까지의 0원 계약으로 넣는다. 겹치는 계약이 있으면 ALREADY_SOLD이고 부킹이 잡힌 정류장도 넣고 hasActiveBooking을 켠다. 이름이 다른 줄은 confirmed를 켜야 넣는다. 한 번에 1~1,000줄(00260).
+         * @description 넣을 수 있는 줄만 넣는 날 0시부터 종료일 23:59:59까지의 0원 계약으로 넣는다. 겹치는 계약이 있으면 ALREADY_SOLD이고 부킹이 잡힌 정류장도 넣고 hasActiveBooking을 켠다. 이름이 다른 줄은 confirmed를 켜야 넣는다. 도중에 실패하면 거기서 멈추고 그 줄부터 끝까지 FAILED로 준다. 앞 줄은 저장돼 있으니 전체를 다시 보내면 된다(이미 넣은 줄은 ALREADY_SOLD). 한 번에 1~1,000줄(00260).
          */
         post: operations["importAll"];
         delete?: never;
@@ -1609,7 +1612,7 @@ export interface paths {
         put?: never;
         /**
          * 이미지 업로드 URL 발급
-         * @description 브라우저가 저장소(R2)로 직접 PUT 할 presigned URL을 발급한다.
+         * @description 브라우저가 저장소(S3)로 직접 PUT 할 presigned URL을 발급한다.
          */
         post: operations["issueUploadUrl"];
         delete?: never;
@@ -1743,7 +1746,7 @@ export interface paths {
         put?: never;
         /**
          * 역할에 권한 할당
-         * @description 지정된 역할에 권한을 할당합니다.
+         * @description 지정된 역할에 권한을 할당합니다. 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         post: operations["assignPermission"];
         delete?: never;
@@ -2270,7 +2273,7 @@ export interface paths {
         };
         /**
          * 전체 예약 조건 검색
-         * @description 상태, 담당자 ID, 정류소 ID, 상담 신청 기간 등을 필터링하여 전체 예약을 페이징 검색합니다.
+         * @description 상태, 담당자 ID, 정류소 ID, 상담 신청 기간 등을 필터링하여 전체 예약을 페이징 검색합니다. 신청 기간은 ISO-8601 일시이고, 비우면 조건이 없습니다.
          */
         get: operations["searchAdminReservations"];
         put?: never;
@@ -2648,7 +2651,7 @@ export interface paths {
         post?: never;
         /**
          * 회원 탈퇴
-         * @description 2차 본인 인증 완료 후 회원 탈퇴를 처리합니다.
+         * @description 2차 본인 인증 완료 후 회원 탈퇴를 처리합니다. 마지막 활성 최고 관리자는 탈퇴할 수 없습니다(409 A0067).
          */
         delete: operations["withdraw"];
         options?: never;
@@ -2788,7 +2791,7 @@ export interface paths {
         post?: never;
         /**
          * 역할에서 권한 해제
-         * @description 지정된 역할에서 권한을 해제합니다.
+         * @description 지정된 역할에서 권한을 해제합니다. 최고 관리자 역할의 MANAGE는 해제할 수 없습니다(400 A0066). 요청한 관리자가 활성 상태가 아니면 403 A0069입니다.
          */
         delete: operations["revokePermission"];
         options?: never;
@@ -3100,7 +3103,7 @@ export interface components {
             visible?: boolean | null;
             /**
              * Format: date-time
-             * @description 게시일. 비우면 등록 시각
+             * @description 게시일. 비우면 등록할 때는 지금 시각, 수정할 때는 기존 값 유지
              */
             publishedAt?: string | null;
             /** @description 본문 아래 표시할 이미지 키(순서대로, 최대 10장). 생략하면 이미지 없음 */
@@ -3603,7 +3606,7 @@ export interface components {
             skippedCount: number;
             /**
              * Format: int32
-             * @description 표준 정류소 ID 형식·좌표 불량으로 등록이 거부된 정류소 수. 모든 행이 거부되면 이 응답 대신 500 오류다
+             * @description 등록이 거부된 정류소 수. 표준 정류소 ID 형식이나 좌표가 틀렸거나, 모르는 유형이거나, 이름이 50자를 넘거나, 한 페이지에 같은 ID가 또 나온 경우다. 모든 행이 거부되면 이 응답 대신 500 오류다
              */
             failedCount: number;
             /**
@@ -4310,7 +4313,7 @@ export interface components {
             stopName?: string | null;
             endDate?: string | null;
             /** @enum {string} */
-            outcome: "READY" | "CREATED" | "NAME_DIFFERENT" | "NOT_FOUND" | "AMBIGUOUS" | "NOT_REGISTERED" | "ALREADY_SOLD" | "ENDED" | "INVALID" | "DUPLICATED";
+            outcome: "READY" | "CREATED" | "NAME_DIFFERENT" | "NOT_FOUND" | "AMBIGUOUS" | "NOT_REGISTERED" | "ALREADY_SOLD" | "ENDED" | "INVALID" | "DUPLICATED" | "FAILED";
             matchedStopName?: string | null;
             standardStopId?: string | null;
             hasActiveBooking: boolean;

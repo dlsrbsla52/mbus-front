@@ -291,6 +291,14 @@ function BulkPanel({ onCompleted, bare }: { onCompleted?: () => void; bare: bool
           {result.data.totalCount.toLocaleString()}건)
         </div>
       )}
+      {result && result.ok && result.data.failedCount > 0 && (
+        <div className="mt-2 rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-sm text-warning-strong">
+          <p className="font-semibold">{result.data.failedCount.toLocaleString()}건은 등록하지 못했습니다.</p>
+          <p className="mt-0.5">
+            서울시 자료의 표준 정류소 ID, 좌표, 유형, 이름이 등록할 수 없는 값이거나 같은 정류장이 겹쳐 있어 제외했습니다.
+          </p>
+        </div>
+      )}
       {result && !result.ok && (
         <div className="mt-4 rounded-md border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger">
           {result.message}
