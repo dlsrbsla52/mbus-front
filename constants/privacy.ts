@@ -246,7 +246,7 @@ export const PRIVACY_POLICY: PrivacyBlock[] = [
   },
   {
     "kind": "text",
-    "text": "이메일 : ym.choi@mbus.co.kr"
+    "text": "이메일 : mediabus@mbus.co.kr"
   },
   {
     "kind": "text",
