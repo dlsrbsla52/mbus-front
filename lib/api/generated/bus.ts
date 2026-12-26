@@ -3330,6 +3330,10 @@ export interface components {
             /** Format: email */
             contactEmail: string;
             memo?: string | null;
+            /** @description 정류장마다 다른 계약 개월 수(정류장 ID → 1~60). 없는 정류장은 contractMonths를 쓴다 */
+            stopContractMonths?: {
+                [key: string]: number;
+            } | null;
         };
         ApiResponsePartnerBookingCreateResponse: {
             code: string;

@@ -58,7 +58,7 @@ export default function BookingBoard() {
     <>
       <PageHeader
         title="부킹 현황판"
-        description="부킹되거나 판매된 정류장을 최근에 잡힌 순서로 보여 줍니다. 다른 회사 것도 함께 나옵니다. 광고 종료일은 확정과 계약 중일 때만 나옵니다."
+        description="부킹되거나 판매된 정류장을 최근에 잡힌 순서로 보여 줍니다. 다른 회사 것도 함께 나옵니다. 광고 종료일은 부킹 확정과 계약 중일 때만 나옵니다."
       />
 
       <div className="flex flex-col gap-4">

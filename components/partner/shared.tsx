@@ -11,8 +11,8 @@ const NEUTRAL = 'bg-brand-gray-100 text-brand-gray-600';
 
 const STOP_STATE_BADGE: Record<StopState, string> = {
   AVAILABLE: 'bg-success-soft text-success-strong',
-  BOOKED: NEUTRAL,
-  OURS: 'bg-brand-blue-soft text-brand-blue',
+  BOOKED: 'bg-danger-soft text-danger',
+  OURS: 'bg-danger-soft text-danger',
 };
 
 /** 희망 시작일 기준 정류장 상태. 모르는 상태는 값을 그대로 보여 준다. */
@@ -23,11 +23,11 @@ export function StopStateBadge({ state }: { state: StopState }) {
 const BOARD_STATUS_BADGE: Record<BoardStatus, string> = {
   PENDING: 'bg-warning-soft text-warning-strong',
   APPROVED: 'bg-success-soft text-success-strong',
-  CONFIRMED: 'bg-brand-blue text-white',
-  CONTRACTED: 'bg-brand-blue-soft text-brand-blue',
+  CONFIRMED: 'bg-brand-blue-soft text-brand-blue',
+  CONTRACTED: 'bg-brand-blue text-white',
 };
 
-/** 현황판의 상태. 색은 내 부킹의 상태와 같고, 판매된 계약만 따로 있다. */
+/** 현황판의 상태. 판매된 계약을 가장 진한 색으로 보여 준다. */
 export function BoardStatusBadge({ status }: { status: BoardStatus }) {
   return <span className={`${BADGE} ${BOARD_STATUS_BADGE[status] ?? NEUTRAL}`}>{BOARD_STATUS_LABEL[status] ?? status}</span>;
 }

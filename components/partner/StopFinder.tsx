@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import DataTable, { type DataTableColumn } from '@/components/common/DataTable';
 import EmptyState from '@/components/common/EmptyState';
 import FormField, { TextInput } from '@/components/common/FormField';
@@ -12,8 +12,8 @@ import StopNumber from '@/components/common/StopNumber';
 import { QueryState, primaryButton, rowActionButton, secondaryButton } from '@/components/manager/sales/shared';
 import { usePartnerStops, useRevalidatePartner } from '@/hooks/partner/usePartner';
 import { kstToday } from '@/lib/api/date-serializer';
-import { BOOKING_STATUS_LABEL, type PartnerStop, type PartnerStopListParams } from '@/lib/api/partner-model';
-import { stopOptionLabel } from '@/lib/api/stop-model';
+import type { PartnerStop, PartnerStopListParams } from '@/lib/api/partner-model';
+import { stopNumberLabel, stopOptionLabel } from '@/lib/api/stop-model';
 import { MAX_CONTRACT_MONTHS, MIN_CONTRACT_MONTHS, parseContractMonths } from '@/lib/partner/booking-form';
 import {
   MAX_BOOKING_STOPS,
@@ -24,7 +24,6 @@ import {
   type StopPeriod,
   type StopSelection,
 } from '@/lib/partner/selection';
-import { holdExpiryText } from '@/lib/partner/hold-expiry';
 import { stopsOfPeriod } from '@/lib/partner/stop-list';
 import { isValidLocalDate } from '@/lib/api/date-serializer';
 import BookingRequestDrawer from './BookingRequestDrawer';
@@ -34,8 +33,7 @@ type StopQuery = PartnerStopListParams & { page: number; size: number };
 
 /**
  * 부킹 신청(정류장 찾기): 희망 시작일과 계약 개월 수(선택)로 정한 기간 기준으로 정류장 상태를 보고, 부킹 가능한 곳을 100곳까지 골라 한 번에
- * 신청한다. 고른 정류장은 페이지나 검색어를 바꿔도 남고, 기간을 바꾸면 비운다(상태가 기간에 따라 다르다). 신청 팝업에서는 정류장
- * 번호로 바로 확인해 더할 수도 있다.
+ * 신청한다. 고른 정류장은 페이지나 검색어를 바꿔도 남고, 기간을 바꾸면 비운다(상태가 기간에 따라 다르다).
  */
 export default function StopFinder() {
   const [today] = useState(kstToday);
@@ -50,18 +48,23 @@ export default function StopFinder() {
   const filterId = useId();
   const filtered = !!query.keyword || query.startDate !== today || query.contractMonths !== undefined;
 
-  // 모두 신청해 고른 정류장이 없어지면 "신청서 쓰기"가 꺼져 드로어가 포커스를 돌려줄 곳이 없다. 고른 정류장 수로 옮긴다.
-  // 드로어가 닫히며 포커스를 돌려준 뒤에 실행되도록 이펙트에서 옮긴다.
-  useEffect(() => {
-    if (requesting || !focusSummaryOnClose.current) return;
-    focusSummaryOnClose.current = false;
-    summaryRef.current?.focus();
-  }, [requesting]);
+  /** 누른 "빼기"가 사라지므로 고른 정류장 수로 포커스를 옮긴다. */
+  const changeSelection = (next: StopSelection) => {
+    setSelection(next);
+    summaryRef.current?.focus({ preventScroll: true });
+  };
 
   const closeRequest = () => {
     focusSummaryOnClose.current = selection.size === 0;
     setRequesting(false);
   };
+
+  // 고른 정류장이 없어지면 "부킹 신청하기"가 꺼져 드로어가 포커스를 돌려줄 곳이 없다. 드로어가 닫힌 뒤 고른 정류장 수로 옮긴다.
+  useEffect(() => {
+    if (requesting || !focusSummaryOnClose.current) return;
+    focusSummaryOnClose.current = false;
+    summaryRef.current?.focus({ preventScroll: true });
+  }, [requesting]);
 
   const search = (period: StopPeriod, keyword: string | undefined) => {
     setSelection((current) => selectionAfterPeriodChange(current, query, period));
@@ -98,17 +101,7 @@ export default function StopFinder() {
     {
       key: 'state',
       header: '상태',
-      cell: (stop) => (
-        <div className="flex flex-col items-start gap-1">
-          <StopStateBadge state={stop.state} />
-          {stop.ourBooking && (
-            <p className="whitespace-nowrap text-xs tabular-nums text-brand-gray-600">
-              {BOOKING_STATUS_LABEL[stop.ourBooking.status] ?? stop.ourBooking.status} · {holdExpiryText(stop.ourBooking)}
-              {stop.ourBooking.holdExpiresAt && ' 만료'}
-            </p>
-          )}
-        </div>
-      ),
+      cell: (stop) => <StopStateBadge state={stop.state} />,
     },
   ];
 
@@ -127,17 +120,6 @@ export default function StopFinder() {
           hasSelection={selection.size > 0}
           onSearch={search}
           onReset={() => search({ startDate: today }, undefined)}
-        />
-
-        <SelectionBar
-          count={selection.size}
-          period={periodText(query)}
-          onRequest={() => setRequesting(true)}
-          summaryRef={summaryRef}
-          onClear={() => {
-            setSelection(new Map());
-            summaryRef.current?.focus();
-          }}
         />
 
         <QueryState error={error} hasData={data != null} fallback="정류장 목록을 불러오지 못했습니다." onRetry={() => void mutate()}>
@@ -181,6 +163,13 @@ export default function StopFinder() {
             />
           )}
         </QueryState>
+
+        <RequestBar
+          selection={selection}
+          summaryRef={summaryRef}
+          onRequest={() => setRequesting(true)}
+          onChange={changeSelection}
+        />
       </div>
 
       {requesting && (
@@ -329,50 +318,79 @@ function StopFilter({
   );
 }
 
-/** 고른 정류장 수와 신청서 열기. 100곳을 채우면 더 고를 수 없다는 것을 알린다. */
-function SelectionBar({
-  count,
-  period,
+/** 화면 아래에 붙어 있는 신청 바. 고른 정류장을 모두 보여 주고 여기서 신청서를 연다. 고른 곳이 없으면 열 수 없다. */
+function RequestBar({
+  selection,
   summaryRef,
   onRequest,
-  onClear,
+  onChange,
 }: {
-  count: number;
-  /** 정류장 상태를 정한 기간(글자). */
-  period: string;
-  /** 누른 버튼이 꺼지거나 사라졌을 때 포커스를 받는 고른 정류장 수. */
+  selection: StopSelection;
+  /** "빼기"가 사라졌을 때 포커스를 받는 고른 정류장 수. */
   summaryRef: RefObject<HTMLParagraphElement | null>;
   onRequest: () => void;
-  onClear: () => void;
+  onChange: (next: StopSelection) => void;
 }) {
+  const stops = [...selection.values()];
+
+  const remove = (stopId: string) => {
+    const next = new Map(selection);
+    next.delete(stopId);
+    onChange(next);
+  };
+
   return (
     <section
-      aria-label="고른 정류장"
-      className="flex flex-col gap-2 rounded-lg border border-brand-gray-200 bg-white px-4 py-3"
+      aria-label="고른 정류장 신청"
+      className="sticky bottom-4 z-10 flex flex-col gap-3 rounded-lg border border-brand-gray-200 bg-white px-4 py-3 shadow-lg"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <p
-          ref={summaryRef}
-          tabIndex={-1}
-          className="mr-2 text-sm font-semibold text-brand-black focus:outline-none"
-          aria-live="polite"
-        >
-          고른 정류장 <span className="tabular-nums">{count}</span> / {MAX_BOOKING_STOPS}곳
-        </p>
-        <button type="button" onClick={onRequest} className={primaryButton}>
-          신청서 쓰기
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <p ref={summaryRef} tabIndex={-1} aria-live="polite" className="text-sm font-semibold text-brand-black focus:outline-none">
+            고른 정류장 <span className="tabular-nums">{stops.length}</span> / {MAX_BOOKING_STOPS}곳
+          </p>
+          {stops.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange(new Map())}
+              className={`${rowActionButton} text-brand-gray-700 hover:bg-brand-gray-100`}
+            >
+              모두 빼기
+            </button>
+          )}
+        </div>
+        <button type="button" onClick={onRequest} disabled={stops.length === 0} className={primaryButton}>
+          부킹 신청하기
         </button>
-        {count > 0 && (
-          <button type="button" onClick={onClear} className={`${rowActionButton} text-brand-gray-700 hover:bg-brand-gray-100`}>
-            모두 빼기
-          </button>
-        )}
       </div>
-      <p className="text-xs text-brand-gray-600">
-        {count >= MAX_BOOKING_STOPS
-          ? `한 번에 ${MAX_BOOKING_STOPS}곳까지 신청할 수 있습니다. 더 고르려면 고른 정류장을 빼세요.`
-          : `${period} 기준으로 부킹 가능한 정류장만 고를 수 있습니다. 페이지나 검색어를 바꿔도 고른 정류장은 남습니다. 신청서에서 정류장 번호로 바로 확인해 더할 수도 있습니다.`}
-      </p>
+      {stops.length === 0 ? (
+        <p className="text-xs text-brand-gray-600">목록에서 신청할 정류장을 고르세요.</p>
+      ) : (
+        <ul aria-label="고른 정류장 목록" className="flex max-h-28 flex-wrap gap-2 overflow-y-auto">
+          {stops.map((stop) => (
+            <li
+              key={stop.stopId}
+              className="flex items-center gap-1 rounded-md bg-brand-gray-100 py-1 pl-2 pr-1 text-xs text-brand-black"
+            >
+              <span className="font-semibold">{stop.stopName}</span>
+              <span className="font-mono text-brand-gray-600">{stopNumberLabel({ arsNo: stop.arsNo ?? null })}</span>
+              <button
+                type="button"
+                onClick={() => remove(stop.stopId)}
+                aria-label={`${stop.stopName} 빼기`}
+                className="rounded p-0.5 text-brand-gray-600 hover:bg-brand-gray-200 focus:outline-none focus:ring-2 focus:ring-brand-blue"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {stops.length >= MAX_BOOKING_STOPS && (
+        <p className="text-xs text-brand-gray-600">
+          한 번에 {MAX_BOOKING_STOPS}곳까지 신청할 수 있습니다. 더 고르려면 고른 정류장을 빼세요.
+        </p>
+      )}
     </section>
   );
 }
