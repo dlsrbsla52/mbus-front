@@ -10,7 +10,7 @@ export const COMPANY_INFO = {
   address: '서울특별시 강남구 선릉로 511, L101',
   tel: '02-6398-1200',
   fax: '02-6951-5890',
-  email: 'ym.choi@mbus.co.kr',
+  email: 'mediabus@mbus.co.kr',
   businessNumber: '381-87-04003',
   ceo: '최영미',
   privacyOfficer: '김용환',
