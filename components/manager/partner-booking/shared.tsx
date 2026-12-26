@@ -16,11 +16,11 @@ const NEUTRAL = 'bg-brand-gray-100 text-brand-gray-600';
 const STATUS_BADGE: Record<BookingStatus, string> = {
   PENDING: 'bg-warning-soft text-warning-strong',
   APPROVED: 'bg-success-soft text-success-strong',
-  CONFIRMED: 'bg-brand-blue text-white',
+  CONFIRMED: 'bg-brand-blue-soft text-brand-blue',
   REJECTED: 'bg-danger-soft text-danger',
   CANCELLED: NEUTRAL,
   EXPIRED: NEUTRAL,
-  COMPLETED: 'bg-brand-blue-soft text-brand-blue',
+  COMPLETED: 'bg-brand-blue text-white',
 };
 
 export function BookingStatusBadge({ status }: { status: BookingStatus }) {

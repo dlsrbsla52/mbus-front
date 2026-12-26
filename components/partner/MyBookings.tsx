@@ -215,10 +215,10 @@ export default function MyBookings() {
               ) : (
                 <EmptyState
                   title="아직 신청한 부킹이 없습니다."
-                  description="정류장 찾기에서 부킹할 정류장을 골라 신청하세요."
+                  description="부킹 신청에서 부킹할 정류장을 골라 신청하세요."
                   action={
                     <Link href={PARTNER_HOME} className={primaryButton}>
-                      정류장 찾기
+                      부킹 신청
                     </Link>
                   }
                 />

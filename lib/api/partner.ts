@@ -56,7 +56,7 @@ export const PartnerService = {
       }),
     ).then((list) => requireListOf(list, '정류장', toPartnerStop)),
 
-  /** `GET /api/v1/partner/booking-board` — 모든 회사의 부킹된 정류장. 회사 이름은 오지 않는다. */
+  /** `GET /api/v1/partner/booking-board` — 모든 회사의 부킹과 판매된 계약. 회사와 병원 이름은 오지 않는다. */
   board: ({ keyword, page, size }: BookingBoardParams = {}): Promise<PageResult<BookingBoardStop>> =>
     unwrap<BackendPage<unknown>>(
       api.get('/api/v1/partner/booking-board', { params: { keyword: keyword?.trim() || undefined, page, size } }),

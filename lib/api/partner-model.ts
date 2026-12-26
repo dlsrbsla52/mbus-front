@@ -47,7 +47,7 @@ export type UnitPriceSource = 'MANUAL' | 'STOP' | 'GRADE';
 export const BOOKING_STATUS_LABEL: Record<BookingStatus, string> = {
   PENDING: '가부킹 신청',
   APPROVED: '가부킹 완료',
-  CONFIRMED: '확정',
+  CONFIRMED: '부킹 확정',
   REJECTED: '반려',
   CANCELLED: '취소',
   EXPIRED: '기한 지남',
@@ -74,10 +74,11 @@ export const ACTOR_TYPE_LABEL: Record<ActorType, string> = {
   SYSTEM: '자동',
 };
 
+/** 파트너에게는 부킹할 수 있는지만 보여 준다. 다른 회사가 잡았든 우리 회사가 잡았든 부킹 불가다. */
 export const STOP_STATE_LABEL: Record<StopState, string> = {
   AVAILABLE: '부킹 가능',
-  BOOKED: '부킹됨',
-  OURS: '우리 부킹',
+  BOOKED: '부킹 불가',
+  OURS: '부킹 불가',
 };
 
 export const UNIT_PRICE_SOURCE_LABEL: Record<UnitPriceSource, string> = {
@@ -123,12 +124,29 @@ export interface PartnerStop {
   ourBooking?: PartnerStopBooking;
 }
 
+/** 현황판의 상태. 판매된 계약(`CONTRACTED`)은 부킹이 아니라 계약이라 부킹 상태에 없다. */
+export type BoardStatus = 'PENDING' | 'APPROVED' | 'CONFIRMED' | 'CONTRACTED';
+
+export const BOARD_STATUS_LABEL: Record<BoardStatus, string> = {
+  PENDING: BOOKING_STATUS_LABEL.PENDING,
+  APPROVED: BOOKING_STATUS_LABEL.APPROVED,
+  CONFIRMED: BOOKING_STATUS_LABEL.CONFIRMED,
+  CONTRACTED: '계약 중',
+};
+
 export interface BookingBoardStop {
   stopId: string;
   arsNo?: string;
   stopName: string;
-  ours: boolean;
+  status: BoardStatus;
+  /** 광고 종료일(`YYYY-MM-DD`, 포함). 확정과 계약에만 있다. */
+  adEndDate?: string;
+  /** 지역 전체 이름("서울특별시 종로구"). 지역이 없는 정류장에는 없다. */
+  regionName?: string;
 }
+
+/** 현황판의 지역 구분. 대부분 서울이라 서울은 구 이름만 보여 준다. */
+export const boardRegionLabel = (regionName: string | undefined): string => regionName?.replace(/^서울특별시 /, '') || '—';
 
 export interface PartnerBookingCreateResult {
   stopId: string;
@@ -310,14 +328,16 @@ export interface PartnerBookingListParams {
   size?: number;
 }
 
-/** 신청. 고른 정류장 모두가 병원명, 개월 수, 시작일, 담당자를 같이 쓴다. 글자는 앞뒤 공백을 뺀 값이다. */
+/** 신청. 고른 정류장 모두가 병원명, 시작일, 담당자를 같이 쓰고, 개월 수는 정류장마다 다를 수 있다. 글자는 앞뒤 공백을 뺀 값이다. */
 export interface PartnerBookingCreateInput extends PartnerContact {
   stopIds: string[];
   desiredStartDate: string;
   /** 병원명(1~100자). */
   advertiserName: string;
-  /** 계약 개월 수(1~60). */
+  /** 계약 개월 수(1~60). `stopContractMonths`에 없는 정류장이 쓴다. */
   contractMonths: number;
+  /** 정류장마다 다른 계약 개월 수(`stopId` → 1~60). */
+  stopContractMonths?: Record<string, number>;
   memo?: string;
 }
 
@@ -482,14 +502,14 @@ export function toPartnerStop(raw: unknown): PartnerStop {
   };
 }
 
-/** 네 칸만 남긴다. 서버가 회사 이름이나 부킹 ID를 잘못 보내도 결과에 없어야 한다. `ours`가 boolean이 아니면 던진다. */
+/** 화면에 쓰는 칸만 남긴다. 서버가 회사 이름이나 부킹 ID를 잘못 보내도 결과에 없어야 한다. */
 export function toBookingBoardStop(raw: unknown): BookingBoardStop {
   const fields = requireFields(raw, '정류장');
   return {
     stopId: requireText(fields, 'stopId'),
     stopName: requireText(fields, 'stopName'),
-    ours: requireBoolean(fields, 'ours'),
-    ...optionalFields(fields, requireText, 'arsNo'),
+    status: requireText<BoardStatus>(fields, 'status'),
+    ...optionalFields(fields, requireText, 'arsNo', 'adEndDate', 'regionName'),
   };
 }
 

@@ -1932,7 +1932,7 @@ export interface paths {
         };
         /**
          * 부킹 현황판
-         * @description 잡혀 있는 정류장마다 정류장 ID, 번호, 이름과 우리 회사 것인지만 돌려준다.
+         * @description 다른 회사의 부킹과 판매된 계약까지 정류장, 지역, 상태, 광고 종료일을 최신순으로 돌려준다. 회사와 병원 이름은 없다.
          */
         get: operations["findBoard"];
         put?: never;
@@ -3330,6 +3330,10 @@ export interface components {
             /** Format: email */
             contactEmail: string;
             memo?: string | null;
+            /** @description 정류장마다 다른 계약 개월 수(정류장 ID → 1~60). 없는 정류장은 contractMonths를 쓴다 */
+            stopContractMonths?: {
+                [key: string]: number;
+            } | null;
         };
         ApiResponsePartnerBookingCreateResponse: {
             code: string;
@@ -4894,26 +4898,34 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        ApiResponsePageResultBookingBoardStop: {
+        ApiResponsePageResultPartnerBoardStop: {
             code: string;
             message: string;
-            data?: components["schemas"]["PageResultBookingBoardStop"] | null;
+            data?: components["schemas"]["PageResultPartnerBoardStop"] | null;
         };
-        BookingBoardStop: {
-            /** Format: uuid */
-            stopId: string;
-            arsNo?: string | null;
-            stopName: string;
-            ours: boolean;
-        };
-        PageResultBookingBoardStop: {
-            items: components["schemas"]["BookingBoardStop"][];
+        PageResultPartnerBoardStop: {
+            items: components["schemas"]["PartnerBoardStop"][];
             /** Format: int64 */
             totalCnt: number;
             /** Format: int32 */
             pageRows: number;
             /** Format: int32 */
             pageNum: number;
+        };
+        PartnerBoardStop: {
+            /** Format: uuid */
+            stopId: string;
+            arsNo?: string | null;
+            stopName: string;
+            ours: boolean;
+            /** @description PENDING | APPROVED | CONFIRMED | CONTRACTED */
+            status: string;
+            /**
+             * Format: date
+             * @description 광고 종료일(포함). CONFIRMED와 CONTRACTED에만 있다
+             */
+            adEndDate?: string | null;
+            regionName?: string | null;
         };
         ApiResponseMemberResponse: {
             code: string;
@@ -9133,7 +9145,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ApiResponsePageResultBookingBoardStop"];
+                    "*/*": components["schemas"]["ApiResponsePageResultPartnerBoardStop"];
                 };
             };
         };

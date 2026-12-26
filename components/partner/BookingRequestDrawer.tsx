@@ -14,11 +14,10 @@ import {
   useModeHeadingFocus,
 } from '@/components/manager/sales/shared';
 import { Notice } from '@/components/manager/sales/version/VersionCompare';
-import { usePartnerMe, usePartnerStopCheck } from '@/hooks/partner/usePartner';
-import { useDebouncedValue } from '@/hooks/useDebouncedValue';
+import { usePartnerMe } from '@/hooks/partner/usePartner';
 import { PartnerService } from '@/lib/api/partner';
 import { kstToday } from '@/lib/api/date-serializer';
-import type { PartnerBookingCreateResponse, PartnerContact, PartnerStop } from '@/lib/api/partner-model';
+import type { PartnerBookingCreateResponse, PartnerContact } from '@/lib/api/partner-model';
 import { extractApiError, resultCodeOf } from '@/lib/api/result-codes';
 import { stopNumberLabel } from '@/lib/api/stop-model';
 import {
@@ -27,26 +26,26 @@ import {
   MAX_CONTRACT_MONTHS,
   MIN_CONTRACT_MONTHS,
   bookingResultRows,
+  commonMonthsOf,
   fillLastContact,
-  normalizeStopCode,
-  parseContractMonths,
+  stopsWithInvalidMonths,
   toBookingRequest,
   validateBookingForm,
   type BookingFormErrors,
   type BookingFormValues,
   type BookingResultRow,
   type ContactField,
+  type StopMonths,
 } from '@/lib/partner/booking-form';
 import { requestFailureMessage } from '@/lib/partner/request-failure';
-import { MAX_BOOKING_STOPS, canSelectStop, toggleStop, type SelectedStop, type StopSelection } from '@/lib/partner/selection';
-import { StopStateBadge } from './shared';
+import type { SelectedStop, StopSelection } from '@/lib/partner/selection';
 
 type TextValues = Omit<BookingFormValues, 'startDate'>;
 
 /** 오류가 있으면 화면 순서로 먼저 나오는 칸에 포커스를 둔다. */
 const FIELD_ORDER: (keyof BookingFormValues)[] = [
-  'startDate',
   'contractMonths',
+  'startDate',
   'advertiserName',
   'contactName',
   'contactPhone',
@@ -58,8 +57,8 @@ const CONTACT_FIELDS: readonly string[] = ['contactName', 'contactPhone', 'conta
 
 /**
  * 고른 정류장을 한 번에 신청하는 드로어. 희망 시작일은 검색한 날짜를 그대로 쓰고 고치지 못한다. 계약 개월 수는 검색한 값으로
- * 채우고 고칠 수 있다. 병원명, 개월 수, 담당자(명·연락처·메일)는 고른 정류장 모두가 같이 쓰고, 담당자는 내가 마지막 신청에 쓴
- * 값으로 채운다. 정류장 번호나 ID를 넣으면 이 기간에 가부킹할 수 있는지 바로 보이고, 번호가 같은 정류장이 여럿이면 이름을 보고 고른다.
+ * 채우고 고칠 수 있다. 병원명과 담당자(명·연락처·메일)는 고른 정류장 모두가 같이 쓰고, 개월 수는 정류장마다 바꿀 수 있다. 담당자는 내가 마지막 신청에 쓴
+ * 값으로 채운다.
  * 신청하면 정류장별 성공·실패 이유를 보여 주고, 서버가 그때 처리하지 못해 실패한 곳(`isRetryableBookingError`)은 같은 신청서로 다시 신청할 수 있다.
  */
 export default function BookingRequestDrawer({
@@ -76,7 +75,7 @@ export default function BookingRequestDrawer({
   startDate: string;
   /** 정류장 찾기에서 넣은 계약 개월 수. 없으면 비워 둔다. */
   contractMonths: number | undefined;
-  /** 정류장 확인으로 더하거나 신청서에서 뺀 선택. */
+  /** 신청서에서 뺀 선택. */
   onSelectionChange: (next: StopSelection) => void;
   onClose: () => void;
   onBooked: (response: PartnerBookingCreateResponse) => void;
@@ -101,7 +100,10 @@ export default function BookingRequestDrawer({
   );
   const [edited, setEdited] = useState<ReadonlySet<ContactField>>(new Set());
   const [filledFrom, setFilledFrom] = useState<PartnerContact | undefined>(me?.lastContact);
+  const [stopMonths, setStopMonths] = useState<StopMonths>(new Map());
   const [errors, setErrors] = useState<BookingFormErrors>({});
+  // 한 번 신청해 본 뒤부터 정류장별 개월 수 오류를 보인다.
+  const [checkedMonths, setCheckedMonths] = useState(false);
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState<BookingResultRow[] | null>(null);
@@ -115,7 +117,18 @@ export default function BookingRequestDrawer({
     setValues((current) => fillLastContact(current, me.lastContact, edited));
   }
 
-  const formValues = (next: TextValues): BookingFormValues => ({ startDate, ...next });
+  const formValues = (next: TextValues, months: StopMonths = stopMonths): BookingFormValues => ({
+    startDate,
+    ...next,
+    contractMonths: commonMonthsOf(selection, next.contractMonths, months),
+  });
+  const invalidStops = stopsWithInvalidMonths(selection, values.contractMonths, stopMonths);
+
+  const changeStopMonths = (stopId: string, value: string) => {
+    const next = new Map(stopMonths).set(stopId, value);
+    setStopMonths(next);
+    if (errors.contractMonths) setErrors(validateBookingForm(formValues(values, next), kstToday()));
+  };
 
   const change = (field: keyof TextValues, value: string) => {
     const next = { ...values, [field]: value };
@@ -128,10 +141,13 @@ export default function BookingRequestDrawer({
     const current = formValues(values);
     const invalid = validateBookingForm(current, kstToday());
     setErrors(invalid);
-    if (Object.keys(invalid).length > 0) {
+    setCheckedMonths(true);
+    if (Object.keys(invalid).length > 0 || invalidStops.length > 0) {
       if (results === null) {
         const field = FIELD_ORDER.find((name) => invalid[name]);
-        if (field) document.getElementById(`${formId}-${field}`)?.focus();
+        const monthsFirst = invalidStops.length > 0 && field !== 'contractMonths';
+        const target = monthsFirst ? stopMonthsId(formId, invalidStops[0]) : `${formId}-${field}`;
+        document.getElementById(target)?.focus();
       }
       setResults(null);
       return;
@@ -139,7 +155,7 @@ export default function BookingRequestDrawer({
     setServerError('');
     setSubmitting(true);
     try {
-      const response = await PartnerService.book(toBookingRequest(selection, current));
+      const response = await PartnerService.book(toBookingRequest(selection, current, stopMonths));
       setResults(bookingResultRows(selection, response));
       onBooked(response);
     } catch (e) {
@@ -167,7 +183,6 @@ export default function BookingRequestDrawer({
   };
 
   const retryCount = selection.size;
-  const months = parseContractMonths(values.contractMonths);
 
   return (
     <Drawer
@@ -209,8 +224,20 @@ export default function BookingRequestDrawer({
         {results === null ? (
           <>
             <ModeHeading>신청서</ModeHeading>
+            <SelectedStops
+              formId={formId}
+              stops={stops}
+              commonMonths={values.contractMonths}
+              commonError={errors.contractMonths}
+              stopMonths={stopMonths}
+              invalidStops={checkedMonths ? invalidStops : []}
+              disabled={submitting}
+              onCommonMonthsChange={(value) => change('contractMonths', value)}
+              onStopMonthsChange={changeStopMonths}
+              onRemove={removeStop}
+            />
             <form id={formId} onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-4">
                 <FormField
                   label="희망 시작일"
                   htmlFor={`${formId}-startDate`}
@@ -224,26 +251,6 @@ export default function BookingRequestDrawer({
                     readOnly
                     className="bg-brand-gray-50 tabular-nums"
                   />
-                </FormField>
-                <FormField
-                  label="계약 개월 수"
-                  htmlFor={`${formId}-contractMonths`}
-                  required
-                  error={errors.contractMonths}
-                  hint={`${MIN_CONTRACT_MONTHS}~${MAX_CONTRACT_MONTHS}개월. 이 기간과 겹치는 계약이 있는 정류장은 신청되지 않습니다.`}
-                >
-                  <div className="flex items-center gap-2">
-                    <TextInput
-                      id={`${formId}-contractMonths`}
-                      name="contractMonths"
-                      inputMode="numeric"
-                      maxLength={2}
-                      value={values.contractMonths}
-                      onChange={(event) => change('contractMonths', event.target.value)}
-                      className="text-right tabular-nums"
-                    />
-                    <span className="shrink-0 text-sm text-brand-gray-600">개월</span>
-                  </div>
                 </FormField>
               </div>
               <FormField
@@ -320,13 +327,6 @@ export default function BookingRequestDrawer({
                 />
               </FormField>
             </form>
-            <StopCheck
-              startDate={startDate}
-              contractMonths={months ?? undefined}
-              selection={selection}
-              onToggle={(stop) => onSelectionChange(toggleStop(selection, stop))}
-            />
-            <SelectedStops stops={stops} disabled={submitting} onRemove={removeStop} />
           </>
         ) : (
           <BookingResults rows={results} retryCount={retryCount} />
@@ -336,145 +336,105 @@ export default function BookingRequestDrawer({
   );
 }
 
-/**
- * 정류장 번호(4·5자리)나 정류장 ID(9자리)를 넣으면 이 기간에 가부킹할 수 있는지 바로 보인다. 번호가 같은 정류장이 여럿이면 모두 보여
- * 이름을 보고 고른다. 없거나 등급이 없으면 "부킹할 수 없는 정류장입니다"라고 보인다.
- */
-function StopCheck({
-  startDate,
-  contractMonths,
-  selection,
-  onToggle,
+const stopMonthsId = (formId: string, stopId: string) => `${formId}-months-${stopId}`;
+
+/** 고른 정류장과 정류장별 계약 개월 수. 따로 적지 않은 정류장은 위의 공통 개월 수를 따라간다. */
+function SelectedStops({
+  formId,
+  stops,
+  commonMonths,
+  commonError,
+  stopMonths,
+  invalidStops,
+  disabled,
+  onCommonMonthsChange,
+  onStopMonthsChange,
+  onRemove,
 }: {
-  startDate: string;
-  contractMonths: number | undefined;
-  selection: StopSelection;
-  onToggle: (stop: PartnerStop) => void;
+  formId: string;
+  stops: SelectedStop[];
+  commonMonths: string;
+  commonError: string | undefined;
+  stopMonths: StopMonths;
+  invalidStops: string[];
+  disabled: boolean;
+  onCommonMonthsChange: (value: string) => void;
+  onStopMonthsChange: (stopId: string, value: string) => void;
+  onRemove: (stopId: string) => void;
 }) {
-  const inputId = useId();
-  const [code, setCode] = useState('');
-  const typed = useDebouncedValue(code.trim());
-  const normalized = normalizeStopCode(typed);
-  const { data, error, isLoading, mutate } = usePartnerStopCheck(
-    normalized ? { code: normalized, startDate, ...(contractMonths === undefined ? {} : { contractMonths }) } : null,
-  );
-  const invalid = typed !== '' && normalized === null;
+  const monthsRange = `${MIN_CONTRACT_MONTHS}~${MAX_CONTRACT_MONTHS}개월`;
 
   return (
-    <section aria-labelledby={`${inputId}-heading`} className="flex flex-col gap-3 rounded-md border border-brand-gray-200 px-3 py-3">
-      <h3 id={`${inputId}-heading`} className="text-sm font-bold text-brand-black">
-        정류장 번호로 더하기
+    <section aria-labelledby="booking-request-stops" className="flex flex-col gap-3">
+      <h3 id="booking-request-stops" className="text-sm font-bold text-brand-black">
+        신청할 정류장 {stops.length}곳
       </h3>
       <FormField
-        label="정류장 번호 또는 정류장 ID"
-        htmlFor={inputId}
-        error={invalid ? '정류장 번호 4·5자리나 정류장 ID 9자리를 숫자로 넣으세요.' : undefined}
-        hint={
-          contractMonths === undefined
-            ? '넣으면 희망 시작일 기준으로 가부킹할 수 있는지 바로 보입니다.'
-            : `넣으면 희망 시작일부터 ${contractMonths}개월 동안 가부킹할 수 있는지 바로 보입니다.`
-        }
+        label="계약 개월 수(공통)"
+        htmlFor={`${formId}-contractMonths`}
+        error={commonError}
+        hint={`${monthsRange}. 정류장마다 다르면 아래 목록에서 고치세요. 그 기간과 겹치는 계약이 있는 정류장은 신청되지 않습니다.`}
       >
-        <TextInput
-          id={inputId}
-          type="search"
-          inputMode="numeric"
-          maxLength={20}
-          value={code}
-          placeholder="예: 정류장 번호 5자리"
-          className="font-mono"
-          onChange={(event) => setCode(event.target.value)}
-          // 신청서와 같은 드로어에 있어 Enter가 신청을 보내지 않게 한다. 확인은 적는 대로 된다.
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') event.preventDefault();
-          }}
-        />
+        <div className="flex items-center gap-2">
+          <TextInput
+            id={`${formId}-contractMonths`}
+            name="contractMonths"
+            inputMode="numeric"
+            maxLength={2}
+            value={commonMonths}
+            onChange={(event) => onCommonMonthsChange(event.target.value)}
+            className="max-w-24 text-right tabular-nums"
+          />
+          <span className="shrink-0 text-sm text-brand-gray-600">개월</span>
+        </div>
       </FormField>
-      <div aria-live="polite" className="flex flex-col gap-2">
-        {normalized && isLoading && <p className="text-xs text-brand-gray-500">확인하는 중…</p>}
-        {normalized && error && !data && (
-          <p className="text-xs text-danger">
-            확인하지 못했습니다.{' '}
-            <button type="button" onClick={() => void mutate()} className="font-semibold underline">
-              다시 시도
-            </button>
-          </p>
-        )}
-        {normalized && data && data.length === 0 && (
-          <p className="text-sm font-semibold text-danger">부킹할 수 없는 정류장입니다.</p>
-        )}
-        {normalized && data && data.length > 0 && (
-          <ul aria-label="확인한 정류장" className="flex flex-col divide-y divide-brand-gray-100 rounded-md border border-brand-gray-200">
-            {data.length > 1 && (
-              <li className="px-3 py-2 text-xs text-brand-gray-600">번호가 같은 정류장이 {data.length}곳 있습니다. 이름을 보고 고르세요.</li>
-            )}
-            {data.map((stop) => {
-              const selected = selection.has(stop.stopId);
-              const selectable = canSelectStop(selection, stop);
-              return (
-                <li key={stop.stopId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-brand-black">{stop.stopName}</p>
-                    <p className="font-mono text-xs text-brand-gray-500">
-                      {stopNumberLabel({ arsNo: stop.arsNo ?? null })} · {stop.standardStopId}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <StopStateBadge state={stop.state} />
-                    {(selected || stop.state === 'AVAILABLE') && (
-                      <button
-                        type="button"
-                        disabled={!selectable}
-                        onClick={() => onToggle(stop)}
-                        aria-label={`${stop.stopName} ${selected ? '빼기' : '더하기'}`}
-                        className={`${rowActionButton} ${selected ? 'text-brand-gray-700 hover:bg-brand-gray-100' : 'text-brand-blue hover:bg-brand-blue-soft'}`}
-                      >
-                        {selected ? '빼기' : '더하기'}
-                      </button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {selection.size >= MAX_BOOKING_STOPS && (
-          <p className="text-xs text-brand-gray-600">한 번에 {MAX_BOOKING_STOPS}곳까지 신청할 수 있습니다. 더 고르려면 고른 정류장을 빼세요.</p>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function SelectedStops({ stops, disabled, onRemove }: { stops: SelectedStop[]; disabled: boolean; onRemove: (stopId: string) => void }) {
-  return (
-    <section aria-labelledby="booking-request-stops" className="flex flex-col gap-2">
-      <h3 id="booking-request-stops" className="text-sm font-bold text-brand-black">
-        고른 정류장 {stops.length}곳
-      </h3>
       {stops.length === 0 ? (
         <p className="rounded-md border border-dashed border-brand-gray-200 px-3 py-3 text-sm text-brand-gray-600">
-          아직 고른 정류장이 없습니다. 위에서 정류장 번호로 더하거나, 창을 닫고 목록에서 고르세요.
+          아직 고른 정류장이 없습니다. 창을 닫고 목록에서 고르세요.
         </p>
       ) : (
         <ul className="flex max-h-80 flex-col divide-y divide-brand-gray-100 overflow-y-auto rounded-md border border-brand-gray-200">
-          {stops.map((stop) => (
-            <li key={stop.stopId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-              <span className="min-w-0 font-semibold text-brand-black">{stop.stopName}</span>
-              <span className="flex shrink-0 items-center gap-2">
-                <span className="font-mono text-xs text-brand-gray-500">{stopNumberLabel({ arsNo: stop.arsNo ?? null })}</span>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onRemove(stop.stopId)}
-                  aria-label={`${stop.stopName} 빼기`}
-                  className={`${rowActionButton} text-brand-gray-700 hover:bg-brand-gray-100`}
-                >
-                  빼기
-                </button>
-              </span>
-            </li>
-          ))}
+          {stops.map((stop) => {
+            const invalid = invalidStops.includes(stop.stopId);
+            const inputId = stopMonthsId(formId, stop.stopId);
+            return (
+              <li key={stop.stopId} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                <div className="min-w-0">
+                  <p className="font-semibold text-brand-black">{stop.stopName}</p>
+                  <p className="font-mono text-xs text-brand-gray-500">{stopNumberLabel({ arsNo: stop.arsNo ?? null })}</p>
+                  {invalid && (
+                    <p id={`${inputId}-error`} className="text-xs text-danger">
+                      {monthsRange}로 입력하세요.
+                    </p>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <TextInput
+                    id={inputId}
+                    inputMode="numeric"
+                    maxLength={2}
+                    disabled={disabled}
+                    invalid={invalid}
+                    aria-label={`${stop.stopName} 계약 개월 수`}
+                    aria-describedby={invalid ? `${inputId}-error` : undefined}
+                    value={stopMonths.get(stop.stopId) ?? commonMonths}
+                    onChange={(event) => onStopMonthsChange(stop.stopId, event.target.value)}
+                    className="max-w-16 text-right tabular-nums"
+                  />
+                  <span className="text-xs text-brand-gray-600">개월</span>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onRemove(stop.stopId)}
+                    aria-label={`${stop.stopName} 빼기`}
+                    className={`${rowActionButton} text-brand-gray-700 hover:bg-brand-gray-100`}
+                  >
+                    빼기
+                  </button>
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

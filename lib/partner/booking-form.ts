@@ -83,22 +83,49 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * 요청 본문. 정류장은 고른 순서, 글자는 앞뒤 공백을 뺀다. 병원명·담당자 셋은 늘 넣고, 개월 수는 숫자로 넣는다.
+ * `stopMonths`는 정류장마다 따로 적은 개월 수(글자)다. 공통 개월 수와 다른 정류장만 `stopContractMonths`에 담고, 없으면 칸을 만들지 않는다.
  * 비었거나 공백뿐인 메모는 칸을 만들지 않는다. 개월 수가 `parseContractMonths`를 통과하지 않으면 던진다. 받은 값은 바꾸지 않는다.
  */
-export function toBookingRequest(selection: StopSelection, values: BookingFormValues): PartnerBookingCreateInput {
+export function toBookingRequest(
+  selection: StopSelection,
+  values: BookingFormValues,
+  stopMonths: StopMonths = new Map(),
+): PartnerBookingCreateInput {
   const contractMonths = parseContractMonths(values.contractMonths);
   if (contractMonths === null) throw new Error('계약 개월 수가 맞지 않습니다.');
+  const stopContractMonths: Record<string, number> = {};
+  for (const stopId of selection.keys()) {
+    const months = parseContractMonths(stopMonths.get(stopId) ?? values.contractMonths);
+    if (months === null) throw new Error('정류장의 계약 개월 수가 맞지 않습니다.');
+    if (months !== contractMonths) stopContractMonths[stopId] = months;
+  }
   const memo = values.memo.trim();
   return {
     stopIds: [...selection.keys()],
     desiredStartDate: values.startDate,
     advertiserName: values.advertiserName.trim(),
     contractMonths,
+    ...(Object.keys(stopContractMonths).length > 0 ? { stopContractMonths } : {}),
     contactName: values.contactName.trim(),
     contactPhone: values.contactPhone.trim(),
     contactEmail: values.contactEmail.trim(),
     ...(memo ? { memo } : {}),
   };
+}
+
+/** 정류장마다 따로 적은 계약 개월 수 칸의 글자. 키는 `stopId`이고, 적지 않은 정류장은 없다(공통 개월 수를 쓴다). */
+export type StopMonths = ReadonlyMap<string, string>;
+
+/** 개월 수가 1~60이 아닌 고른 정류장(`stopId`). 따로 적지 않은 정류장은 공통 개월 수로 본다. 선택에서 뺀 정류장은 보지 않는다. */
+export function stopsWithInvalidMonths(selection: StopSelection, commonMonths: string, stopMonths: StopMonths): string[] {
+  return [...selection.keys()].filter((stopId) => parseContractMonths(stopMonths.get(stopId) ?? commonMonths) === null);
+}
+
+/** 요청에 넣을 공통 개월 수. 비워 두고 정류장마다 따로 적었으면 첫 정류장의 값을 쓴다. */
+export function commonMonthsOf(selection: StopSelection, commonMonths: string, stopMonths: StopMonths): string {
+  if (commonMonths.trim()) return commonMonths;
+  const [first] = selection.keys();
+  return (first === undefined ? undefined : stopMonths.get(first)) ?? commonMonths;
 }
 
 /**
