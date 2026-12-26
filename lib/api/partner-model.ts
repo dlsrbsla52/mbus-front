@@ -123,12 +123,29 @@ export interface PartnerStop {
   ourBooking?: PartnerStopBooking;
 }
 
+/** 현황판의 상태. 판매된 계약(`CONTRACTED`)은 부킹이 아니라 계약이라 부킹 상태에 없다. */
+export type BoardStatus = 'PENDING' | 'APPROVED' | 'CONFIRMED' | 'CONTRACTED';
+
+export const BOARD_STATUS_LABEL: Record<BoardStatus, string> = {
+  PENDING: BOOKING_STATUS_LABEL.PENDING,
+  APPROVED: BOOKING_STATUS_LABEL.APPROVED,
+  CONFIRMED: BOOKING_STATUS_LABEL.CONFIRMED,
+  CONTRACTED: '계약 중',
+};
+
 export interface BookingBoardStop {
   stopId: string;
   arsNo?: string;
   stopName: string;
-  ours: boolean;
+  status: BoardStatus;
+  /** 광고 종료일(`YYYY-MM-DD`, 포함). 확정과 계약에만 있다. */
+  adEndDate?: string;
+  /** 지역 전체 이름("서울특별시 종로구"). 지역이 없는 정류장에는 없다. */
+  regionName?: string;
 }
+
+/** 현황판의 지역 구분. 대부분 서울이라 서울은 구 이름만 보여 준다. */
+export const boardRegionLabel = (regionName: string | undefined): string => regionName?.replace(/^서울특별시 /, '') || '—';
 
 export interface PartnerBookingCreateResult {
   stopId: string;
@@ -482,14 +499,14 @@ export function toPartnerStop(raw: unknown): PartnerStop {
   };
 }
 
-/** 네 칸만 남긴다. 서버가 회사 이름이나 부킹 ID를 잘못 보내도 결과에 없어야 한다. `ours`가 boolean이 아니면 던진다. */
+/** 화면에 쓰는 칸만 남긴다. 서버가 회사 이름이나 부킹 ID를 잘못 보내도 결과에 없어야 한다. */
 export function toBookingBoardStop(raw: unknown): BookingBoardStop {
   const fields = requireFields(raw, '정류장');
   return {
     stopId: requireText(fields, 'stopId'),
     stopName: requireText(fields, 'stopName'),
-    ours: requireBoolean(fields, 'ours'),
-    ...optionalFields(fields, requireText, 'arsNo'),
+    status: requireText<BoardStatus>(fields, 'status'),
+    ...optionalFields(fields, requireText, 'arsNo', 'adEndDate', 'regionName'),
   };
 }
 

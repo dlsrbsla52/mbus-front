@@ -33,7 +33,7 @@ import { PARTNER_PAGE_SIZES, StopStateBadge } from './shared';
 type StopQuery = PartnerStopListParams & { page: number; size: number };
 
 /**
- * 정류장 찾기: 희망 시작일과 계약 개월 수(선택)로 정한 기간 기준으로 정류장 상태를 보고, 부킹 가능한 곳을 100곳까지 골라 한 번에
+ * 부킹 신청(정류장 찾기): 희망 시작일과 계약 개월 수(선택)로 정한 기간 기준으로 정류장 상태를 보고, 부킹 가능한 곳을 100곳까지 골라 한 번에
  * 신청한다. 고른 정류장은 페이지나 검색어를 바꿔도 남고, 기간을 바꾸면 비운다(상태가 기간에 따라 다르다). 신청 팝업에서는 정류장
  * 번호로 바로 확인해 더할 수도 있다.
  */
@@ -115,7 +115,7 @@ export default function StopFinder() {
   return (
     <>
       <PageHeader
-        title="정류장 찾기"
+        title="부킹 신청"
         description="희망 시작일에 부킹할 수 있는 정류장을 찾아 여러 곳을 한 번에 신청합니다."
       />
 

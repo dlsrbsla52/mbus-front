@@ -1,6 +1,6 @@
 'use client';
 
-import { STOP_STATE_LABEL, type StopState } from '@/lib/api/partner-model';
+import { BOARD_STATUS_LABEL, STOP_STATE_LABEL, type BoardStatus, type StopState } from '@/lib/api/partner-model';
 import { stopNumberLabel } from '@/lib/api/stop-model';
 
 /** 파트너 목록 API의 `size`는 100까지다. */
@@ -20,9 +20,16 @@ export function StopStateBadge({ state }: { state: StopState }) {
   return <span className={`${BADGE} ${STOP_STATE_BADGE[state] ?? NEUTRAL}`}>{STOP_STATE_LABEL[state] ?? state}</span>;
 }
 
-/** 현황판에서 우리 회사 부킹을 가리키는 표시. */
-export function OursBadge() {
-  return <span className={`${BADGE} bg-brand-blue-soft text-brand-blue`}>우리 회사</span>;
+const BOARD_STATUS_BADGE: Record<BoardStatus, string> = {
+  PENDING: 'bg-warning-soft text-warning-strong',
+  APPROVED: 'bg-success-soft text-success-strong',
+  CONFIRMED: 'bg-brand-blue text-white',
+  CONTRACTED: 'bg-brand-blue-soft text-brand-blue',
+};
+
+/** 현황판의 상태. 색은 내 부킹의 상태와 같고, 판매된 계약만 따로 있다. */
+export function BoardStatusBadge({ status }: { status: BoardStatus }) {
+  return <span className={`${BADGE} ${BOARD_STATUS_BADGE[status] ?? NEUTRAL}`}>{BOARD_STATUS_LABEL[status] ?? status}</span>;
 }
 
 /** 정류장 이름과 번호. 번호가 없으면 "번호 없음"이다(파트너 응답은 번호가 없으면 칸을 빼고 보낸다). */

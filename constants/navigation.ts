@@ -167,7 +167,7 @@ export const salesAgencyHref = (agencyId: string): string =>
 
 /** 파트너 메뉴. 파트너 화면은 `/manager/partner/` 아래에 둔다(주소로 관리자 쿠키를 고른다). */
 export const PARTNER_NAV: ManagerNavItem[] = [
-  { label: "정류장 찾기", href: "/manager/partner/stops", icon: "MapPin", requireMemberType: ["PARTNER"] },
+  { label: "부킹 신청", href: "/manager/partner/stops", icon: "MapPin", requireMemberType: ["PARTNER"] },
   { label: "부킹 현황판", href: "/manager/partner/board", icon: "ClipboardList", requireMemberType: ["PARTNER"] },
   { label: "내 부킹", href: "/manager/partner/bookings", icon: "CalendarClock", requireMemberType: ["PARTNER"] },
 ];
