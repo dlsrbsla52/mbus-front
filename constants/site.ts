@@ -6,15 +6,16 @@
 export const COMPANY_INFO = {
   name: '미디어버스',
   tagline: '버스 내부TV 광고 | 정류장 도착 안내 광고·디지털사이니지 미디어버스',
-  postalCode: '07797',
-  address: '서울특별시 강남구 선릉로 511, L101',
+  postalCode: '06061',
+  address: '서울특별시 강남구 언주로 134길 18',
+  addressDetail: '5층라47호(논현동,신승빌딩)',
   tel: '02-6398-1200',
   fax: '02-6951-5890',
   email: 'mediabus@mbus.co.kr',
   businessNumber: '381-87-04003',
   ceo: '최영미',
   privacyOfficer: '김용환',
-  directions: '수인분당선 선릉역 7번출구 도보 5분',
+  directions: '강남구청역 3번출구 도보 4분',
   hours: ['월 ~ 금 : 오전9시 ~ 오후6시', '토, 일, 공휴일 : 휴무'],
 } as const;
 

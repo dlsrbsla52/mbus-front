@@ -4,9 +4,8 @@ import { COMPANY_INFO } from '@/constants/site';
 
 export const metadata: Metadata = { title: '오시는 길 ｜ 미디어버스' };
 
-/** 기존 사이트가 쓰던 Google 지도 임베드(키 불필요). */
-const MAP_EMBED_URL =
-  'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3165.119337672217!2d127.04570967719931!3d37.5051034276462!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x357ca40fa1d84dd3%3A0x249113d51a6e3047!2z7ISc7Jq47Yq567OE7IucIOqwleuCqOq1rCDsl63sgrzrj5kgNzA1LTIy!5e0!3m2!1sko!2skr!4v1767877226979!5m2!1sko!2skr';
+/** Google 지도 임베드(키 불필요). 회사 주소로 위치를 찾는다. */
+const MAP_EMBED_URL = `https://www.google.com/maps?q=${encodeURIComponent(COMPANY_INFO.address)}&hl=ko&z=17&output=embed`;
 
 export default function LocationPage() {
   return (
@@ -33,6 +32,8 @@ export default function LocationPage() {
               <dt className="text-[13px] font-bold text-[#111]">주소</dt>
               <dd className="mt-1">
                 ({COMPANY_INFO.postalCode}) {COMPANY_INFO.address}
+                <br />
+                {COMPANY_INFO.addressDetail}
               </dd>
             </div>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

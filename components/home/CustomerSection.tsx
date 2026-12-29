@@ -157,7 +157,7 @@ export default function CustomerSection() {
                   <MapPin aria-hidden className="mt-[3px] size-[18px] shrink-0 text-site-navy" />
                   <span className="break-keep">
                     <span className="sr-only">주소 </span>
-                    {COMPANY_INFO.address}
+                    {COMPANY_INFO.address} {COMPANY_INFO.addressDetail}
                     <span className="mt-0.5 block text-[14px] text-site-subtle">{COMPANY_INFO.directions}</span>
                   </span>
                 </li>

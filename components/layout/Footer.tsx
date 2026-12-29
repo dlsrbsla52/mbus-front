@@ -24,7 +24,7 @@ const Footer = () => {
         <div className="mt-10 flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <address className="space-y-2 not-italic leading-relaxed">
             <p>
-              ({COMPANY_INFO.postalCode}) {COMPANY_INFO.address} {COMPANY_INFO.tagline}
+              ({COMPANY_INFO.postalCode}) {COMPANY_INFO.address} {COMPANY_INFO.addressDetail} {COMPANY_INFO.tagline}
               <Divider />
               전화 : {COMPANY_INFO.tel}
               <Divider />
