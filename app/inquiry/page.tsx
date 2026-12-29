@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
 import SubPageLayout from '@/components/site/SubPageLayout';
 import InquiryForm from '@/components/site/InquiryForm';
+import { publicPageMetadata } from '@/lib/site/metadata';
 
-export const metadata: Metadata = { title: '온라인 문의 ｜ 미디어버스' };
+export const metadata = publicPageMetadata('/inquiry/');
 
 export default function InquiryPage() {
   return (

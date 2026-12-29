@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import SubPageLayout from '@/components/site/SubPageLayout';
+import { publicPageMetadata } from '@/lib/site/metadata';
 
-export const metadata: Metadata = { title: '매체안내 ｜ 미디어버스' };
+export const metadata = publicPageMetadata('/media/guide/');
 
 interface GuideSection {
   title: string;

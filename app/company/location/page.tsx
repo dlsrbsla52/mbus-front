@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
 import SubPageLayout from '@/components/site/SubPageLayout';
 import { COMPANY_INFO } from '@/constants/site';
+import { publicPageMetadata } from '@/lib/site/metadata';
 
-export const metadata: Metadata = { title: '오시는 길 ｜ 미디어버스' };
+export const metadata = publicPageMetadata('/company/location/');
 
 /** 기존 사이트가 쓰던 Google 지도 임베드(키 불필요). */
 const MAP_EMBED_URL =

@@ -3,6 +3,7 @@ import { Noto_Sans_KR } from "next/font/google";
 import "./globals.css";
 import SiteChrome from "@/components/layout/SiteChrome";
 import AuthGate from "@/components/auth/AuthGate";
+import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site/metadata";
 
 const notoHighlight = Noto_Sans_KR({
   variable: "--font-noto-sans-kr",
@@ -11,9 +12,14 @@ const notoHighlight = Noto_Sans_KR({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "미디어버스 ｜ 서울버스TV 정류장 안내 광고",
-  description: "버스 내부TV 광고 | 정류장 도착 안내 광고·디지털사이니지 미디어버스",
+  description: SITE_DESCRIPTION,
   keywords: ["미디어버스", "서울버스TV", "정류장 안내 광고", "버스 내부TV 광고", "디지털사이니지"],
+  verification: {
+    google: "pVFPCFQPuLnwkkLY-di1cJDYBiasMrN4lXN5cjiyH0U",
+    other: { "naver-site-verification": "1ba469e0a7ff2d104ae3ef417f7f1632bb0557a2" },
+  },
 };
 
 export default function RootLayout({

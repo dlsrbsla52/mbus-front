@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
 import SubPageLayout from '@/components/site/SubPageLayout';
 import { PRIVACY_POLICY } from '@/constants/privacy';
+import { publicPageMetadata } from '@/lib/site/metadata';
 
-export const metadata: Metadata = { title: '개인정보처리방침 ｜ 미디어버스' };
+export const metadata = publicPageMetadata('/privacy/');
 
 export default function PrivacyPage() {
   return (

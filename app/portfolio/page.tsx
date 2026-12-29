@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
-import type { Metadata } from 'next';
 import SubPageLayout from '@/components/site/SubPageLayout';
 import PortfolioBoard from '@/components/site/PortfolioBoard';
+import { publicPageMetadata } from '@/lib/site/metadata';
 
-export const metadata: Metadata = { title: '포트폴리오 ｜ 미디어버스' };
+export const metadata = publicPageMetadata('/portfolio/');
 
 export default function PortfolioPage() {
   return (

@@ -1,9 +1,9 @@
 import { Suspense } from 'react';
-import type { Metadata } from 'next';
 import SubPageLayout from '@/components/site/SubPageLayout';
 import FaqList from '@/components/site/FaqList';
+import { publicPageMetadata } from '@/lib/site/metadata';
 
-export const metadata: Metadata = { title: 'FAQ ｜ 미디어버스' };
+export const metadata = publicPageMetadata('/support/faq/');
 
 export default function Page() {
   return (

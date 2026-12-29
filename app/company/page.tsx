@@ -1,8 +1,8 @@
-import type { Metadata } from 'next';
 import SubPageLayout from '@/components/site/SubPageLayout';
 import { COMPANY_GREETING } from '@/constants/site';
+import { publicPageMetadata } from '@/lib/site/metadata';
 
-export const metadata: Metadata = { title: '인사말 ｜ 미디어버스' };
+export const metadata = publicPageMetadata('/company/');
 
 export default function GreetingPage() {
   return (
