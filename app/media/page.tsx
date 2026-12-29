@@ -1,7 +1,7 @@
-import type { Metadata } from 'next';
 import SubPageLayout from '@/components/site/SubPageLayout';
+import { publicPageMetadata } from '@/lib/site/metadata';
 
-export const metadata: Metadata = { title: '매체소개 ｜ 미디어버스' };
+export const metadata = publicPageMetadata('/media/');
 
 const POINTS = [
   { title: 'POINT 1', text: '병행 송출되는 시스템 독점 판매', image: '/images/site/media-point-1.webp' },
