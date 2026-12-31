@@ -5,6 +5,7 @@ import CompanySection from '@/components/home/CompanySection';
 import CustomerSection from '@/components/home/CustomerSection';
 import SiteSWRConfig from '@/components/site/SiteSWRConfig';
 import { publicPageMetadata } from '@/lib/site/metadata';
+import { siteStructuredData, toJsonLd } from '@/lib/site/structured-data';
 
 export const metadata = publicPageMetadata('/');
 
@@ -12,6 +13,7 @@ export const metadata = publicPageMetadata('/');
 export default function Home() {
   return (
     <SiteSWRConfig>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(siteStructuredData()) }} />
       <div className="flex w-full flex-col">
         <HomeHero />
         <CommitmentSection />
